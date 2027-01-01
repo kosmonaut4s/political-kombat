@@ -50,7 +50,7 @@ function lookOf(kind: number, seed: number, high: number, x: number, z: number):
   if (kind === KIND.canopy) return x > -245 && x < -140 && z > -30 && z < 110 ? LOOK.state : LOOK.canopy; // the porch of the Reichstag counts as a canopy
   for (const [kx, kz, l] of KNOWN) if (Math.hypot(kx - x, kz - z) < 16) return l;
   if (Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) < 20) return LOOK.state; // its terrace is of stone
-  if (kind === KIND.other) return LOOK.plain;
+  if (kind === KIND.other && high < 9) return LOOK.plain; // whatever is higher than a shed is a house of its quarter
   if (Math.hypot(x - REICHSTAG.x, z - REICHSTAG.z) < 20) return LOOK.palace;
   if (x > 500) return eastOf(kind, high, x, z, pick);
   if (kind === KIND.state || kind === KIND.culture) return z < -20 && x < 120 ? LOOK.modern : LOOK.state;
@@ -268,15 +268,22 @@ function hungOn(p: Place, wide: number, s: ArrayLike<number>): Hung[] {
 
 /** The houses of a piece, seen from its middle, and the small lights on and between them, see BULB. Without `fine` the small things are left out. */
 export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = []): { geometry: BufferGeometry; /** what of its index is only for those who are near */ trifles: Trifles[]; bulbs: number[]; /** the models, FIT numbers each, see BuildingsParts */ fits: Float32Array } {
-  const { a } = c.city!, { pos, u, b, n, idx, signs } = a, count = b.length, out = new Corners(count, idx), ox = (c.cx + 0.5) * CHUNK, oz = (c.cz + 0.5) * CHUNK, half = CHUNK / 2, houses: House[] = [], bulbs: number[] = [], fronts: Front[] = [];
+  const { a } = c.city!, { pos, u, b, n, idx, signs } = a, count = b.length, out = new Corners(count, idx), ox = (c.cx + 0.5) * CHUNK, oz = (c.cz + 0.5) * CHUNK, half = CHUNK / 2, houses: House[] = [], boxes: [number, number, number, number][] = [], added: number[] = [], bulbs: number[] = [], fronts: Front[] = [];
   const step = CHUNK / CELLS, near = (v: number) => Math.min(CELLS, Math.max(0, Math.round((v + half) / step))), level = (x: number, z: number) => c.heights[near(z) * (CELLS + 1) + near(x)];
   const road = (x: number, z: number) => { const i = Math.round((x + half) * 2), j = Math.round((z + half) * 2); return i < 0 || j < 0 || i >= SURF || j >= SURF || a.surf[j * SURF + i] > 128; };
   for (let s = 0; s < count;) { // cellars reach below the street, so the foot of a house is where the ground around it is
-    const h = b[s]; let e = s, sum = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    for (; e < count && b[e] === h; e++) { const x = pos[e * 3] / WIDE, z = pos[e * 3 + 2] / WIDE; sum += level(x, z); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    const h = b[s]; let e = s, sum = 0, low = Infinity, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (; e < count && b[e] === h; e++) { const x = pos[e * 3] / WIDE, z = pos[e * 3 + 2] / WIDE; sum += level(x, z); low = Math.min(low, pos[e * 3 + 1] / WIDE); if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
     const x = ox + (x0 + x1) / 2, z = oz + (z0 + z1) / 2, base = a.base[h] / 100, top = a.top[h] / 100, foot = Math.max(base, Math.min(top, sum / (e - s)));
     houses[h] = { foot, high: top - foot, seed: a.seed[h], look: lookOf(a.kind[h], a.seed[h], top - foot, x, z), bits: quietAt(x, z) ? QUIET : 0, wide: !stillAt(x, z), gone: top - foot > 200 /* the television tower, see LandmarksFar */ || isOurs(x, z) || a.kind[h] === KIND.canopy && ((top - foot > TENT.high && Math.hypot(x - TENT.x, z - TENT.z) < TENT.r) || REPLACED.some(([px, pz]) => Math.hypot(x - px, z - pz) < 2)) };
+    boxes[h] = [x0, x1, z0, z1]; if (houses[h].look === LOOK.canopy && low < foot + 1.5 && top - foot > 4) added.push(h);
     s = e;
+  }
+  // The data call everything a canopy that is built on to a house, arcades and whole wings as well. What stands on the ground has the look and the colours of the house that it belongs to: of all that it touches the one that is as high as it is.
+  for (const h of added) {
+    const [x0, x1, z0, z1] = boxes[h]; let best = Infinity, of: House | null = null;
+    for (const [i, o] of houses.entries()) { if (!o || o.gone || o.high < 4 || o.look === LOOK.canopy || o.look === LOOK.memorial || added.includes(i)) continue; const [a0, a1, c0, c1] = boxes[i], gap = Math.hypot(Math.max(0, a0 - x1, x0 - a1), Math.max(0, c0 - z1, z0 - c1)), d = gap * 9 + Math.abs(o.high - houses[h].high); if (gap < 1.5 && d < best) { best = d; of = o; } }
+    if (of) { houses[h].look = of.look; houses[h].seed = of.seed; } else if (houses[h].high > 9) houses[h].look = LOOK.glass;
   }
   const place: Place = { x: 0, z: 0, tx: 1, tz: 0, nx: 0, nz: 1 }, turned = new Float32Array(houses.length * 2);
   const widest = new Uint16Array(houses.length); for (let v = 0; v < count; v++) if (Math.abs(n[v * 3 + 1]) < 13 && u[v] > widest[b[v]]) widest[b[v]] = u[v];

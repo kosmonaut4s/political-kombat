@@ -58,7 +58,9 @@ ${AROUND_GLSL}
 vec3 pkGlow, pkN;`;
 const FRAG = /* glsl */`
 {
-  vec4 c = texture2D( uSheet, vPic ), s = texture2D( uSkin, vPic ); if ( c.a < 0.16 - 0.08 * smoothstep( 0.0012, 0.003, fwidth( vPic.x ) + fwidth( vPic.y ) ) ) discard; // further away thin bars are a part of a point only
+  vec4 c = texture2D( uSheet, vPic ), s = texture2D( uSkin, vPic );
+  // panes and the gaps of railings are holes: their edge is as soft as a dot is large, and bars that are thinner than a dot cover a part of it
+  float cover = clamp( ( c.a / 0.3 - 0.5 ) * clamp( 0.0008 / ( fwidth( vPic.x ) + fwidth( vPic.y ) ), 1.0, 4.0 ) + 0.5, 0.0, 1.0 ); if ( cover < 0.03 ) discard;
   float y = vAt.y, smooth1 = clamp( s.g * 2.0 - 0.5, 0.0, 1.0 ), shine = clamp( c.a * 1.4286 - 0.4286, 0.0, 1.0 ), still = mod( vHome.z, 2.0 ) > 0.5 ? 0.3 : 1.0; vec3 V = normalize( vRay ), lin = c.rgb * c.rgb;
   #ifdef PLAIN
   pkN = normalize( vNormalAt );
@@ -84,7 +86,7 @@ const FRAG = /* glsl */`
   #endif
   // what shines by itself: lamps, panes, the eyes of machines. In houses that are to be silent it is weak
   pkGlow += lin * shine * 3.4 * still * power * ( 1.0 - 0.6 * uCalm );
-  pkGlow = clamp( pkGlow + base * wakeWall( vAt.xz, y ), 0.0, 40.0 ); diffuseColor.rgb = base;
+  pkGlow = clamp( pkGlow + base * wakeWall( vAt.xz, y ), 0.0, 40.0 ); diffuseColor = vec4( base, cover );
 }`;
 
 /** One kind, with all its corners or with few. `data` are the n around the player, `held` those of them that are in the picture. */
@@ -107,7 +109,7 @@ export class Fittings {
     this.root.userData.layer = true; s.world.add(this.root);
     const shared: Uniforms = { ...around, ...this.sheets, uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uLife, uVeil, uWake, uPlate: this.plate, uPetal: { value: PETALS.map((c) => new Color(c)) }, uPaint: { value: PAINTS.map((c) => { const p = paint(c); return p.multiplyScalar(0.46); }) as Color[] } };
     const make = (roof: number) => {
-      const m = new MeshLambertMaterial({ color: '#ffffff' }); m.customProgramCacheKey = () => 'pk-fittings';
+      const m = new MeshLambertMaterial({ color: '#ffffff', transparent: true }); // laid over the finished walls, but before all rain and light m.customProgramCacheKey = () => 'pk-fittings';
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, shared, { uRoof: { value: roof } });
         sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n${LIFE_GLSL}${VERT_HEAD}\nvarying vec3 vNormalAt;`).replace('#include <beginnormal_vertex>', `${VERT}\nvNormalAt = objectNormal;`).replace('#include <begin_vertex>', PLACE);
@@ -126,7 +128,7 @@ export class Fittings {
       if (name === 'plate') this.plate.value.set(at[0], at[1], at[2] - at[0], at[3] - at[1]);
       for (const far of [false, true]) {
         const g = new InstancedBufferGeometry(), [, , from, count] = lod[far ? 1 : 0]; g.setIndex(all); g.setAttribute('position', shapes[0]); g.setAttribute('aSheet', shapes[1]); g.setAttribute('aLean', shapes[2]); g.setAttribute('normal', shapes[2]); g.setDrawRange(from, count); g.boundingSphere = new Sphere(); // nobody asks where it is, and to work it out for each would take time
-        const mesh = new Mesh(g, ON_ROOF.has(name as never) ? this.roof : this.wall); mesh.frustumCulled = mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.visible = false; // all of them stand where the city stands
+        const mesh = new Mesh(g, ON_ROOF.has(name as never) ? this.roof : this.wall); mesh.frustumCulled = mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; mesh.visible = false; mesh.renderOrder = mesh.material === this.roof ? -8 : -9; // all of them stand where the city stands
         this.sets.push({ mesh, data: new Float32Array(64 * EACH), held: null, n: 0 }); this.root.add(mesh);
       }
     }

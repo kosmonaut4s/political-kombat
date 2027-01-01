@@ -18,7 +18,7 @@ import type { Frame, Layer, Shared } from './shared';
 /** What the files of the builders add to the shapes. */
 const EXTRAS = [wlExtra, wnExtra, artExtra, ltExtra, cyExtra, fitExtra];
 /** So many metres around the camera sills, gutters and pipes are drawn; further away they are thinner than a dot. The second is for LOW, whose dots are larger. */
-const CLOSE = [90, 50] as const;
+const CLOSE = [90, 36] as const;
 /** The horizon is cut into fields of so many pieces each way, so that what lies behind the player is not drawn. */
 const FIELD = 8;
 
