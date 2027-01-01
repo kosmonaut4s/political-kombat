@@ -50,17 +50,17 @@ export const fitExtra: Extra = {
     const { ground, storey, n, bay, floors } = gridOf(h, wide, eaves);
     if (low < 1.5 && !blind) {
       if (look === LOOK.plain) {
-        // a shed has a gate that rolls up, or a plain door where there is no room for one
-        if (wide > 3.4 && eaves > 2.6 && (main || any(1) < (front ? 0.9 : 0.35))) { const s = Math.min(1, (eaves - 0.25) / 3), x = Math.min(wide - 1.6, Math.max(1.6, wide * (0.3 + 0.4 * any(2)))); if (x - 1.35 * s > from && x + 1.35 * s < to) { out.fit(p, h, 'shutter', x, foot, 0, s, s, 8); out.stand(p, h, MATTER.metal, HANGS, x - 1.3 * s, x + 1.3 * s, foot, foot + 2.9 * s, 0, 0.1, x, 0); if (!(h.bits & QUIET)) out.fit(p, h, 'lamp', x, foot + 3 * s + 0.02, 0, 1, 1); } }
-        else if (wide > 2 && eaves > 2.3 && (main || any(3) < (front ? 0.8 : 0.3))) { const x = wide * 0.5, s = Math.min(1, (eaves - 0.2) / 2.8); if (x - 0.8 > from && x + 0.8 < to) out.fit(p, h, 'front', x, foot, 0, s, s, leafOf(h)); }
+        // a shed has a gate that rolls up, a small one where there is no room for more
+        if (wide > 3.4 && eaves > 2.6 && (main || any(1) < (front ? 0.9 : 0.35))) { const s = Math.min(1, (eaves - 0.25) / 3), x = Math.min(wide - 1.6, Math.max(1.6, wide * (0.3 + 0.4 * any(2)))); if (x - 1.35 * s > from && x + 1.35 * s < to && !out.doorBy(p, h, x, 8)) { out.fit(p, h, 'shutter', x, foot, 0, s, s, 8); out.stand(p, h, MATTER.metal, HANGS, x - 1.3 * s, x + 1.3 * s, foot, foot + 2.9 * s, 0, 0.1, x, 0); if (!(h.bits & QUIET)) out.fit(p, h, 'lamp', x, foot + 3 * s + 0.02, 0, 1, 1); } }
+        else if (wide > 2 && eaves > 2.3 && (main || any(3) < (front ? 0.8 : 0.3))) { const x = wide * 0.5, s = Math.min(1, (eaves - 0.2) / 2.8); if (x - 0.8 > from && x + 0.8 < to && !out.doorBy(p, h, x, 14)) out.fit(p, h, 'shutter', x, foot, 0, 0.5, s * 0.8, 8); }
       } else if (front && ground < eaves && wide > (look < LOOK.state ? 4 : 7)) {
         entrance(out, w);
         // a door in the front of every shop
         if (look < LOOK.state) for (const { x0, x1 } of shopsOf(wide, DOORS[doorOf(h)!].wide / 2).shops) { const half = shopDoor(h, x1 - x0), x = (x0 + x1) / 2; if (half && x - half > from && x + half < to) out.fit(p, h, half > 1 ? 'slide' : 'glass', x, foot, 0, half > 1 ? 0.97 : 1, 1, half > 1 || lots(seed).own[2] < 0.5 ? 8 : 9); }
-      } else if (wide > 2 && eaves > 2.3 && (front || main || (wide > 5 && any(4) < 0.62))) {
+      } else if (wide > 2 && eaves > (wide > 16 || look === LOOK.state ? 4 : 2.3) /* a low wall of stone, or a long one, holds up a terrace */ && (front || main || (wide > 5 && any(4) < 0.62))) {
         // the way into the yard, or into a house that is too small for more: a door, or the gate of a garage
         const narrow = wide < 5 || ground >= eaves, garage = !narrow && look !== LOOK.baroque && look < LOOK.palace && any(6) < 0.35 && wide > 7, half = garage ? 1.35 : 0.75, x = narrow ? wide / 2 : (Math.floor(n * (0.2 + 0.6 * any(5))) + 0.5) * bay, s = Math.min(1, (eaves - 0.1) / 2.84);
-        if (x - half > from + 0.1 && x + half < to - 0.1 && !hides(false, x - half, x + half, foot, foot + 3)) {
+        if (x - half > from + 0.1 && x + half < to - 0.1 && !out.doorBy(p, h, x, 14) && !hides(false, x - half, x + half, foot, foot + 3)) {
           // it takes the place of a window, which is closed with stone around it
           const broad = Math.max(half + 0.16, narrow ? 0 : windowOf(h, bay, storey).half + 0.14), head = Math.max(garage ? 3.5 : 3.3, Math.min(ground - 0.25, 4.2)), deep = 0.07; out.box(p, h, MATTER.trim, ALL, Math.max(from, x - broad), Math.min(to, x + broad), foot - 0.7, foot + Math.min(head, eaves), 0, deep);
           out.fit(p, h, garage ? 'shutter' : 'front', x, foot, deep, 1, s, garage ? 8 : leafOf(h)); if (fine) { if (eaves > 3.4) out.fit(p, h, 'lamp', x, foot + (garage ? 3.02 : 2.84), deep, 1, 1); out.box(p, h, MATTER.trim, ALL, x - half, x + half, foot - 0.7, foot + 0.03, 0, 0.5); }

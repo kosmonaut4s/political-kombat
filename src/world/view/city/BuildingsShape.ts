@@ -4,7 +4,7 @@ import { isOurs, REICHSTAG, REPLACED, toStill, WAR_MEMORIAL, WAR_PLAN } from '..
 import { ROOFS } from '../../city/roofs';
 import type { CityData } from '../../city/source';
 import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
-import { FORM, type Kind, KINDS, LOOK, type Look, RECIPES } from './BuildingsRecipe';
+import { DOORS, FORM, type Kind, KINDS, LOOK, type Look, RECIPES } from './BuildingsRecipe';
 
 export { FORM, LOOK, type Look };
 /** Bits of a wall: it looks at a street, it has no windows, nothing around it may shine or advertise, it is an added part and not a wall at all. */
@@ -114,6 +114,8 @@ export interface Parts { box(p: Readonly<Place>, h: Readonly<House>, matter: num
   plate(p: Readonly<Place>, h: Readonly<House>, matter: number, corners: readonly (readonly [number, number])[], back: number, out: number): void;
   /** a model with its foot at x along the wall, y above sea and so far before it, in such a part of its size; `paint` is one of PAINTS, `own` a number from 0 to 1 of its own, below 0 it looks the other way. See BuildingsParts */
   fit(p: Readonly<Place>, h: Readonly<House>, kind: Kind, x: number, y: number, out: number, wide: number, high: number, paint?: number, own?: number): void;
+  /** whether a door of this house stands less than so many metres from x already */
+  doorBy(p: Readonly<Place>, h: Readonly<House>, x: number, r: number): boolean;
   /** a box that is there as long as the model at x and `at` before the wall is too far away to be drawn: with those on walls, with those on roofs (1), or with the railings (2) */
   stand(p: Readonly<Place>, h: Readonly<House>, matter: number, faces: number, a: number, b: number, y0: number, y1: number, back: number, out: number, x: number, at: number, group?: number): void }
 /** A wall that is at least a metre wide. Metres: its width, from where to where its upper edge runs, the height of that edge and of its lower edge above the foot of the house. `id` is a number of the wall for `chance`, `hides` says whether a sign hangs in a place. */
@@ -190,8 +192,9 @@ class Corners {
       this.tri(first, first + 1, first + 2); this.tri(first, first + 2, first + 3);
     }
   }
-  readonly fits: number[] = [];
-  fit(p: Place, h: House, kind: Kind, x: number, y: number, out: number, wide: number, high: number, paint = 0, own = 0) { const s = own < 0 ? -1 : 1; this.fits.push(KINDS.indexOf(kind), p.x + p.tx * x + p.nx * out, y, p.z + p.tz * x + p.nz * out, p.nx * s, p.nz * s, wide, high, h.foot, h.seed & 0x7fff, h.bits & QUIET, paint, own); }
+  readonly fits: number[] = []; private readonly doors: number[] = [];
+  doorBy({ x: px, z: pz, tx, tz }: Place, { seed }: House, x: number, r: number) { const { doors } = this; for (let i = 0; i < doors.length; i += 3) if (doors[i + 2] === seed && Math.hypot(doors[i] - px - tx * x, doors[i + 1] - pz - tz * x) < r) return true; return false; }
+  fit(p: Place, h: House, kind: Kind, x: number, y: number, out: number, wide: number, high: number, paint = 0, own = 0) { const s = own < 0 ? -1 : 1; if (kind in DOORS || kind === 'shutter') this.doors.push(p.x + p.tx * x, p.z + p.tz * x, h.seed); this.fits.push(KINDS.indexOf(kind), p.x + p.tx * x + p.nx * out, y, p.z + p.tz * x + p.nz * out, p.nx * s, p.nz * s, wide, high, h.foot, h.seed & 0x7fff, h.bits & QUIET, paint, own); }
   stand(p: Place, h: House, matter: number, faces: number, a: number, b: number, y0: number, y1: number, back: number, out: number, x: number, at: number, group = 0) {
     const from = this.n; this.box(p, h, matter, faces, a, b, y0, y1, back, out, 0, group); const { wall } = work, u = (p.x + p.tx * x + p.nx * at + ASIDE) * 200, v = (p.z + p.tz * x + p.nz * at + ASIDE) * 200;
     for (let k = from * 4; k < this.n * 4; k += 4) { wall[k] = u; wall[k + 2] = v; wall[k + 3] |= BLIND; }

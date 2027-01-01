@@ -32,12 +32,14 @@ describe('the recipes of the houses', () => {
   it('reaches every house of every district, near and at the horizon', () => {
     const count: Record<string, Record<string, number[]>> = {}; // all, with a surface, with an edge to its roof or something on it, with windows, with a door
     const add = (where: string, look: number, ...more: boolean[]) => { const c = (count[where] ??= {}), n = (c[NAMES[look]] ??= [0, 0, 0, 0, 0]); [true, done(look), ...more].forEach((is, k) => { if (is) n[k]++; }); }, DOORS = new Set(['portal', 'front', 'gate', 'oak', 'glass', 'slide', 'shutter']);
-    let bays = 0; const whole = [0, 0, 0, 0]; // of those that are higher than 2.5 m and have a wall of more than 2 m on the ground
+    let bays = 0, rows = 0; const whole = [0, 0, 0, 0]; // of those that are higher than 2.5 m and have a wall of more than 2 m on the ground
     for (const [key, file] of Object.entries(list.chunks)) {
       const [i, j] = key.split('_').map(Number), made = housesOf(readCity(open(file), placesIn), true, [wlExtra, fitExtra]), { position: p, aWall: w, aHouse: h, normal: m } = made.geometry.attributes, seen = new Map<number, [string, number]>(), drawn = new Set<number>(), roofs = new Set<number>(), windows = new Set<number>(), doors = new Set<number>(), tall = new Map<number, [number, number]>();
       let next = made.geometry.drawRange.count; for (const { from, count: n, box } of made.trifles) { expect(from, key).toBe(next); expect(box.isEmpty(), key).toBe(false); next += n; } expect(next, key).toBe(made.geometry.index!.count); // what is always drawn and the squares of thin things follow each other without a gap
       const index = made.geometry.index!.array; for (let t = 0; t < index.length; t += 3) if (index[t] !== index[t + 1]) for (let k = 0; k < 3; k++) drawn.add(index[t + k]); // a model of its own stands in the place of some
       for (let o = 0; o < made.fits.length; o += FIT) { const kind = KINDS[made.fits[o]]; expect(kind).toBeDefined(); for (let k = 1; k < FIT; k++) if (!Number.isFinite(made.fits[o + k])) throw new Error(`${key}: ${kind} ${k}`); (DOORS.has(kind) ? doors : roofs).add(made.fits[o + 9]); }
+      const ways: number[][] = []; for (let o = 0; o < made.fits.length; o += FIT) if (KINDS[made.fits[o]] === 'front') ways.push([made.fits[o + 9], made.fits[o + 1], made.fits[o + 3]]);
+      for (const [n, [seed, x, z]] of ways.entries()) if (ways.slice(0, n).some((w) => w[0] === seed && Math.hypot(w[1] - x, w[2] - z) < 6)) rows++; // the same door next to itself
       for (let v = 0; v < w.count; v++) {
         if (!drawn.has(v)) continue;
         if (w.getW(v) & PART) { if (w.getY(v) === MATTER.teeth) expect(h.getW(v)).not.toBe(LOOK.memorial); if (w.getY(v) === PARAPET || w.getY(v) === GUTTER || w.getY(v) === MATTER.trim || (h.getW(v) === LOOK.glass && w.getY(v) === MATTER.metal)) roofs.add(h.getZ(v)); continue; }
@@ -54,6 +56,7 @@ describe('the recipes of the houses', () => {
     for (const [where, looks] of Object.entries(count)) for (const [look, [all, new_]] of Object.entries(looks)) expect(new_, `${where}: ${look}`).toBe(all);
     // an edge or something on its roof, windows with depth, and a door that is a model
     for (const n of whole.slice(1)) expect(n / whole[0]).toBeGreaterThan(0.98);
+    expect(rows).toBeLessThan(1000); // a side door and then the entrance around the corner; it was 23,545 while each bend of a front had its own
     // sides of bay windows, four corners each
     expect(bays).toBeGreaterThan(400);
   }, 100_000);
