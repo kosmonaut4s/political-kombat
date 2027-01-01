@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { live, open, put, type Win, world, worldLive as ready, SLOW } from './helpers';
+import { live, open, put, type Win, world, worldLive as ready, SLOW, undrawn } from './helpers';
 
 test('world: somebody walks, runs, climbs stairs, meets a wall, reads a sign and changes the view', async ({ page }) => {
   const errors = await open(page, {}, { path: '#/berlin/test', shows: 'world' });
@@ -153,6 +153,7 @@ test('Berlin: M shows the city from above, one walks on meanwhile, and Escape br
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' });
   await ready(page);
   await expect(page.getByTestId('mini-map')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 * SLOW });
+  await undrawn(page);
   // `high` and `perspective` change with the key, the lens and the signs only with the next picture: so nothing is read before a whole picture has been made
   const picture = () => page.evaluate(() => new Promise<void>((yes) => { requestAnimationFrame(() => requestAnimationFrame(() => yes())); }));
   /** the camera as seen from the player: metres beside, above and behind them, and its lens */

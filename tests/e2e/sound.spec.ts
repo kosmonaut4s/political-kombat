@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { finish, finishAtOnce, live, open, put, ready, SETTINGS_KEY, wound, worldLive } from './helpers';
+import { finish, finishAtOnce, live, open, put, ready, SETTINGS_KEY, undrawn, wound, worldLive } from './helpers';
 import { files, levels, nodes, note, played, sound } from './sound.kit';
 
 const go = (page: Page, path: string) => page.evaluate((p) => { location.hash = p; }, path);
@@ -90,7 +90,7 @@ test('sound: every blow, block, technique, fall and end of a fight is heard, and
 
 test('sound: Berlin sounds like where one is, and the music opens and closes with it', async ({ page }) => {
   test.setTimeout(420_000);
-  const heard = files(page), errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page); await page.keyboard.press('KeyW');
+  const heard = files(page), errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page); await undrawn(page); await page.keyboard.press('KeyW');
   await expect.poll(async () => (await sound(page)).ready).toBe(true);
   type Inside = { __world: { sound: { loops: Map<string, { level: number }>; mood: Record<string, number>; shots: unknown[] } }; __audio: { intensity: number } };
   const here = () => page.evaluate(() => { const w = window as unknown as Inside, { loops, mood, shots } = w.__world.sound; return { loops: [...loops].filter(([, l]) => l.level > 0).map(([n]) => n).sort(), voices: loops.size + shots.length, mood: { ...mood }, music: w.__audio.intensity }; });

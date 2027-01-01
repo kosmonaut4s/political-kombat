@@ -150,5 +150,5 @@ export const worldLive = (page: Page) => expect(page.getByTestId('world')).toHav
  * GitHub draws with the processor, and two cities at once leave the game about one picture in several seconds. A test that only asks where somebody is
  * turns the drawing off there once the city stands; the game goes on, and so do the places of all bones. Elsewhere everything is drawn.
  */
-export const undrawn = async (page: Page) => { if (process.env.CI && !process.env.PICS) await page.evaluate(() => { (window as unknown as { __world: { gr: { gl: { render(scene: { updateMatrixWorld(): void }): void } } } }).__world.gr.gl.render = (scene) => scene.updateMatrixWorld(); }); };
+export const undrawn = async (page: Page) => { if (process.env.CI && !process.env.PICS) await page.evaluate(() => { (window as unknown as { __world: { gr: { gl: { render(scene: { updateMatrixWorld(): void }, camera: { updateMatrixWorld(): void }): void } } } }).__world.gr.gl.render = (scene, camera) => { scene.updateMatrixWorld(); camera.updateMatrixWorld(); }; }); };
 export const streetLive = (page: Page) => expect(page.getByTestId('street-fight')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });

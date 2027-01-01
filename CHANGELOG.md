@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.19.0 – 31. Dezember 2026
+## 0.19.0 – 1. Januar 2027
 
 * **Berlin lebt wieder (erstes Viertel: Alexanderplatz):** Der Platz beginnt für jeden dunkel, leer und kaputt. Jeder bringt ihn selbst zurück ins Licht, auch allein, ohne Server und ohne Profil, in sieben Bereichen und vier Stufen. Lampen, Fenster, Läden, Laub, Wiesen, Verkehr, Passanten und Klang kommen nach und nach zurück
 * **Reparieren:** 14 Stellen auf dem Platz, golden markiert, mit E. Was jemand repariert, bleibt für diese Person hell und steht im Spielstand. Ein Durchlauf dauert allein etwa fünf bis zehn Minuten. Repariert jemand im Umkreis von 60 m, wird es auch dort hell
@@ -56,6 +56,7 @@
 * Behoben: Auf dem ersten Weg zum Gendarmenmarkt blieb das Bild zweimal stehen, bis zu 1,2 Sekunden lang. Schuld waren die Kampfarena, deren Shader mit jedem neuen Stück Stadt neu entstanden, und der U-Bahn-Eingang. Beide werden jetzt beim Laden der Stadt vorbereitet, das längste Bild auf dem Weg dauert noch 0,1 Sekunden
 * Behoben: Wer in Berlin von Niedrig auf eine höhere Grafikstufe wechselte, sah Mosaik und Reliefs der Siegessäule bis zum Neuladen in halber Auflösung. Sie werden jetzt beim Wechsel neu gezeichnet
 * Behoben: In der Lounge des Luftschiffs ragten Regentropfen durch den Boden, im Schnitt sechs in jedem Bild. Jetzt ist es dort trocken
+* Behoben: Stand auf dem Handy gerade ein Hinweis über der großen Karte, ließ sie sich dort nicht mit zwei Fingern vergrößern. Der Hinweis fängt die Finger nicht mehr ab
 * Behoben: Auf dem Handy im Querformat lagen die unteren Schilder am linken Rand unter dem Steuerknüppel, zum Beispiel der Name eines Mitspielers. Jetzt stehen die Schilder nebeneinander
 * Behoben: Fingen zwei Spieler beim Aktensturm dieselbe Akte gleichzeitig, zählte der Server sie doppelt. Jede Akte zählt jetzt nur einmal und verschwindet bei allen, auch bei denen, die später dazukommen. Braucht den neuen Server
 
