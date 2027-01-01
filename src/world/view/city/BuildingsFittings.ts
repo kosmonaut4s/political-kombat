@@ -1,4 +1,4 @@
-import { BufferAttribute, Color, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, Sphere, type Texture, Vector4 } from 'three';
+import { BufferAttribute, Color, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, type PerspectiveCamera, Sphere, type Texture, Vector4 } from 'three';
 import { readFile, readSheet } from '../../../game/engine/assets';
 import { assetUrl } from '../../../services/assetUrl';
 import { FIT, ON_ROOF, PAINTS } from './BuildingsParts';
@@ -7,12 +7,15 @@ import { QUIET, RAILS, type Uniforms } from './BuildingsShape';
 import { alsoComing } from './BuildingsStuff';
 import { NIGHT_GLSL, paint } from './BuildingsWalls';
 import { LIFE_GLSL, uLife, uVeil, uWake, WAKE_GLSL } from './LifeField';
+import { lookOf } from './PropsNear';
 import { AROUND_GLSL, type Frame, GLOW_GLSL, type Shared } from './shared';
 
 /** How far the models are drawn, in metres around the player: with all their corners, and with few, on walls and on roofs. */
-const REACH = { LOW: [0, 42, 0, 95], MEDIUM: [20, 75, 26, 170], HIGH: [32, 115, 46, 260], ULTRA: [42, 150, 60, 320] } as const;
+const REACH = { LOW: [0, 40, 0, 80], MEDIUM: [18, 75, 24, 170], HIGH: [26, 110, 38, 240], ULTRA: [42, 150, 60, 320] } as const;
 /** They are gathered anew once the player has gone so far, and a little beyond where the plain boxes begin, so that there is never neither of the two. */
 const STEP = 6, MORE = 1;
+/** Of those only the ones that the picture shows are drawn, found out again once the camera has gone so far or turned by so much (radians); around the camera all stay, and at both sides there is room for both. */
+const SHIFT = 1.5, TURN = 0.09, AROUND = 16, ROOM = 0.34;
 /** Numbers of one model for the chip: its foot and where it looks, its size, its own number and its paint, the foot and the number of its house and its bits. */
 const EACH = 12, PLATE = KINDS.indexOf('plate'), FLOWERS = KINDS.indexOf('flowers'), RAIL = KINDS.indexOf('rail');
 /** What blooms in the boxes of a house. */
@@ -84,7 +87,7 @@ const FRAG = /* glsl */`
   pkGlow = clamp( pkGlow + base * wakeWall( vAt.xz, y ), 0.0, 40.0 ); diffuseColor.rgb = base;
 }`;
 
-/** One kind, with all its corners or with few. */
+/** One kind, with all its corners or with few. `data` are the n around the player, `held` those of them that are in the picture. */
 interface Many { mesh: Mesh<InstancedBufferGeometry, MeshLambertMaterial>; data: Float32Array; held: InstancedInterleavedBuffer | null; n: number }
 
 /** Draws the doors, lamps, machines and chimneys around the player: each kind is one shape that is put down many times. */
@@ -98,6 +101,7 @@ export class Fittings {
   private sets: Many[] = []; private size = 0; private stale = true; private gone = false;
   private reach: readonly [number, number, number, number] = REACH.HIGH;
   private readonly plate = { value: new Vector4() };
+  private last = { ex: 0, ez: 0, fx: 0, fz: 0, limit: 0 };
 
   constructor(private readonly s: Shared, around: Uniforms) {
     this.root.userData.layer = true; s.world.add(this.root);
@@ -130,9 +134,9 @@ export class Fittings {
   }
   /** Gives the lists that have grown their room on the chip. All kinds share their corners, and who throws one shape away takes them from the others as well: so all of them go, and come again with the next picture. */
   private room() {
-    if (this.sets.every((s) => s.held?.array === s.data)) return;
+    if (this.sets.every((s) => s.held?.array.length === s.data.length)) return;
     for (const { mesh } of this.sets) mesh.geometry.dispose();
-    for (const s of this.sets) if (s.held?.array !== s.data) { s.held = new InstancedInterleavedBuffer(s.data, EACH); s.held.setUsage(DynamicDrawUsage); for (const [i, name] of ['iAt', 'iBy', 'iOf'].entries()) s.mesh.geometry.setAttribute(name, new InterleavedBufferAttribute(s.held, 4, i * 4)); }
+    for (const s of this.sets) if (s.held?.array.length !== s.data.length) { s.held = new InstancedInterleavedBuffer(new Float32Array(s.data.length), EACH); s.held.setUsage(DynamicDrawUsage); for (const [i, name] of ['iAt', 'iBy', 'iOf'].entries()) s.mesh.geometry.setAttribute(name, new InterleavedBufferAttribute(s.held, 4, i * 4)); }
   }
 
   quality({ q }: Shared) {
@@ -158,9 +162,20 @@ export class Fittings {
 
   update({ lens, floor }: Frame) {
     if (!this.sets.length || !this.sheets.uSkin.value) return;
+    const again = this.gather(lens, floor), { ex, ez, fx, fz, cos } = lookOf(lens, 0, 0), { last } = this, all = cos < -1 || !!this.s.rear?.on, limit = all ? -2 : Math.cos(Math.min(Math.PI, Math.acos(cos) + ROOM));
+    if (!again && Math.hypot(ex - last.ex, ez - last.ez) < SHIFT && Math.abs(limit - last.limit) < 0.03 && (all || fx * last.fx + fz * last.fz > Math.cos(TURN))) return;
+    this.last = { ex, ez, fx, fz, limit };
+    for (const { mesh, data, held, n } of this.sets) {
+      const to = held!.array; let k = 0;
+      for (let i = 0; i < n * EACH; i += EACH) { const dx = data[i] - ex, dz = data[i + 2] - ez, d = Math.hypot(dx, dz); if (d > AROUND && dx * fx + dz * fz < limit * d) continue; for (let j = 0; j < EACH; j++) to[k++] = data[i + j]; }
+      mesh.visible = k > 0; mesh.geometry.instanceCount = k / EACH; if (k) { held!.clearUpdateRanges(); held!.addUpdateRange(0, k); held!.needsUpdate = true; }
+    }
+  }
+  /** Lists what is around the player, if they have gone on since the last time. */
+  private gather(lens: PerspectiveCamera, floor: number): boolean {
     const { x, y, z } = lens.position, at = this.near.value, [fullWall, wall, fullRoof, roof] = this.reach, up = Math.max(0, y - floor - 12);
     // whoever flies is further away from all of it than the map says
-    const low = (r: number, h: number) => (r > h ? Math.sqrt(r * r - h * h) : 0), w = low(wall, up), r = low(roof, Math.max(0, up - 20)); if (!this.stale && Math.hypot(at.x - x, at.y - z) < STEP && Math.abs(at.z - w) < STEP && Math.abs(at.w - r) < STEP) return;
+    const low = (r: number, h: number) => (r > h ? Math.sqrt(r * r - h * h) : 0), w = low(wall, up), r = low(roof, Math.max(0, up - 20)); if (!this.stale && Math.hypot(at.x - x, at.y - z) < STEP && Math.abs(at.z - w) < STEP && Math.abs(at.w - r) < STEP) return false;
     this.stale = false; at.set(x, z, w, r); for (const s of this.sets) s.n = 0;
     const nearWall = low(fullWall, up), nearRoof = low(fullRoof, Math.max(0, up - 20));
     for (const { x: px, z: pz, fits } of this.pieces.values()) {
@@ -173,7 +188,7 @@ export class Fittings {
         to[i + 8] = fits[o + 8]; to[i + 9] = fits[o + 9]; to[i + 10] = fits[o + 10] & QUIET ? 1 : 0; to[i + 11] = kind === PLATE ? 10 : kind === FLOWERS ? 11 + (fits[o + 9] % PETALS.length) : fits[o + 11];
       }
     }
-    this.room(); for (const { mesh, held, n } of this.sets) { mesh.visible = n > 0; mesh.geometry.instanceCount = n; if (n) { held!.clearUpdateRanges(); held!.addUpdateRange(0, n * EACH); held!.needsUpdate = true; } }
+    this.room(); return true;
   }
   dispose() {
     this.gone = true; for (const { mesh } of this.sets) mesh.geometry.dispose(); this.sets = []; this.pieces.clear();

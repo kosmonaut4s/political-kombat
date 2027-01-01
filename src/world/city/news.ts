@@ -15,8 +15,8 @@ export const NEWS: readonly News[] = [
       'Licht sitzt jetzt im Haus statt davor: Es kommt aus Fugen und hinter Gesimsen hervor und streift über den Stuck. Große Lichtbilder tragen nur noch einzelne Häuser, dafür fallen sie auf.',
     ],
     places: [
-      { id: 'haus-erker', x: 965.9, z: 389.0, heading: -3.07, title: 'Neue Häuser mit Erkern', text: 'Schau an den Häusern hoch: Erker, Gesims und Giebel stehen wirklich vor der Wand. Geh dann dicht heran, der Putz hat Körnung und Risse.' },
-      { id: 'haus-kreuzberg', x: 2326.3, z: 1729.3, heading: 2.61, title: 'Neue Häuser in Kreuzberg', text: 'Vergleiche die Häuser nebeneinander: Klinker, Putz und Beton, jedes anders gegliedert, das Licht versteckt hinter den Gesimsen.' },
+      { id: 'haus-erker', x: 2439.8, z: 854.9, heading: 2.4, title: 'Neue Häuser mit Erkern', text: 'Schau an den Häusern hoch: Erker, Gesims und Giebel stehen wirklich vor der Wand. Geh dann dicht heran, der Putz hat Körnung und Risse.' },
+      { id: 'haus-kreuzberg', x: 2306.6, z: 1921.0, heading: -2.98, title: 'Neue Häuser in Kreuzberg', text: 'Vergleiche die Häuser nebeneinander: Klinker, Putz und Beton, jedes anders gegliedert, das Licht versteckt hinter den Gesimsen.' },
     ],
   },
   {

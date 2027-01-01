@@ -147,7 +147,7 @@ PARTS = {
     'gate': dict(file=MINT('wooden-double-door'), size=(2.7, 3.2, .3), views='z', per=160, tris=(1100, 200), look=gate),
     'oak': dict(file=PH('large_castle_door'), size=(2.1, 3.1, .24), views='z', per=170, tris=(900, 160), look=castle),
     'glass': dict(file=MINT('french-doors'), size=(1.55, 2.62, .2), views='z', per=200, tris=(1400, 220), look=panes),
-    'slide': dict(file=MINT('sliding-glass-door'), size=(2.5, 2.66, .13), views='z', per=150, tris=(700, 140), look=panes),
+    'slide': dict(file=MINT('sliding-glass-door'), size=(2.5, 2.66, .07), views='z', per=150, tris=(700, 140), look=panes),
     'shutter': dict(file=MINT('rolling-shutter-door'), size=(2.7, 3.0, .42), views='z', per=120, tris=(600, 120), look=painted),
     # beside and above them
     'bell': dict(file=MINT('video-doorbell'), size=(.17, .35, .035), views='z', per=520, tris=(120, 24), look=bell),

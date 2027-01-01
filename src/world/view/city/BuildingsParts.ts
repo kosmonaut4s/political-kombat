@@ -56,7 +56,7 @@ export const fitExtra: Extra = {
       } else if (front && ground < eaves && wide > (look < LOOK.state ? 4 : 7)) {
         entrance(out, w);
         // a door in the front of every shop
-        if (look < LOOK.state) for (const { x0, x1 } of shopsOf(wide, DOORS[doorOf(h)!].wide / 2).shops) { const half = shopDoor(h, x1 - x0), x = (x0 + x1) / 2; if (half && x - half > from && x + half < to) out.fit(p, h, half > 1 ? 'slide' : 'glass', x, foot, 0, half > 1 ? 0.97 : 1, 1, lots(seed).own[2] < 0.5 ? 8 : 9); }
+        if (look < LOOK.state) for (const { x0, x1 } of shopsOf(wide, DOORS[doorOf(h)!].wide / 2).shops) { const half = shopDoor(h, x1 - x0), x = (x0 + x1) / 2; if (half && x - half > from && x + half < to) out.fit(p, h, half > 1 ? 'slide' : 'glass', x, foot, 0, half > 1 ? 0.97 : 1, 1, half > 1 || lots(seed).own[2] < 0.5 ? 8 : 9); }
       } else if (wide > 2 && eaves > 2.3 && (front || main || (wide > 5 && any(4) < 0.62))) {
         // the way into the yard, or into a house that is too small for more: a door, or the gate of a garage
         const narrow = wide < 5 || ground >= eaves, garage = !narrow && look !== LOOK.baroque && look < LOOK.palace && any(6) < 0.35 && wide > 7, half = garage ? 1.35 : 0.75, x = narrow ? wide / 2 : (Math.floor(n * (0.2 + 0.6 * any(5))) + 0.5) * bay, s = Math.min(1, (eaves - 0.1) / 2.84);

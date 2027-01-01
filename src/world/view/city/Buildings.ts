@@ -17,8 +17,8 @@ import type { Frame, Layer, Shared } from './shared';
 
 /** What the files of the builders add to the shapes. */
 const EXTRAS = [wlExtra, wnExtra, artExtra, ltExtra, cyExtra, fitExtra];
-/** So many metres around the camera sills, gutters and pipes are drawn; further away they are thinner than a dot. */
-const CLOSE = 90;
+/** So many metres around the camera sills, gutters and pipes are drawn; further away they are thinner than a dot. The second is for LOW, whose dots are larger. */
+const CLOSE = [90, 50] as const;
 
 /** The houses with the shapes of their roofs, and behind them the plain blocks of the horizon. */
 export class Buildings implements Layer {
@@ -87,7 +87,7 @@ export class Buildings implements Layer {
   }
   update(f: Frame) {
     this.around.update(f); this.fittings.update(f);
-    for (const { m, small } of this.pieces.values()) { const p = this.eye.copy(f.lens.position).sub(m.position); for (const { mesh, box } of small) mesh.visible = box.distanceToPoint(p) < CLOSE; }
+    for (const { m, small } of this.pieces.values()) { const p = this.eye.copy(f.lens.position).sub(m.position); for (const { mesh, box } of small) mesh.visible = box.distanceToPoint(p) < CLOSE[this.fine ? 0 : 1]; }
   }
   /** the wet ground shows the houses without them */
   hidden() { return [this.fittings.root]; }

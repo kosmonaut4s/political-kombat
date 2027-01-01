@@ -56,10 +56,16 @@ float wlFloor( PkWall F, float h ) { return within( min( F.in2.y, F.storey - F.i
 vec2 wlLean = vec2( 0.0 ); float wlShine = 0.0;
 /** A photographed surface in a colour. at is a place on it in metres, dx and dy how far the next pixel is. Mortar between bricks, bricks below render and old paint have a colour of their own. */
 vec3 wlStuff( int layer, vec2 at, vec2 dx, vec2 dy, vec3 base ) {
+  #ifdef PLAIN
+  float far = smoothstep( 0.06, 0.1, max( length( dx ), length( dy ) ) ); if ( far >= 1.0 ) { wlLean = vec2( 0.0 ); wlShine = uWlKind[ layer ].z; return base; } // across the square only its colour is left
+  #endif
   vec4 k = uWlKind[ layer ], t = textureGrad( uWlStuff, vec3( at / k.xy + vHouse.xy * 7.0, layer ), dx / k.xy, dy / k.xy ); wlLean = vec2( 0.0 ); wlShine = k.z;
   if ( t.a < 0.1 ) return base; // the picture has not come yet
   float tone = dot( t.rgb, vec3( 0.299, 0.587, 0.114 ) ), other = clamp( t.a * 1.4286 - 0.4286, 0.0, 1.0 ); wlLean = vec2( ( t.b - tone ) * 1.88, ( t.r - tone ) * 2.38 ) * k.w;
   if ( other > 0.0 ) base = mix( base, layer == ${STUFF.bare} ? vec3( 0.125, 0.062, 0.045 ) : layer == ${STUFF.worn} ? base * vec3( 0.7, 0.74, 0.72 ) : dot( base, vec3( 0.3, 0.5, 0.2 ) ) < 0.05 ? vec3( 0.17, 0.155, 0.135 ) : vec3( 0.13, 0.115, 0.105 ), other );
+  #ifdef PLAIN
+  tone = mix( tone, 0.5, far );
+  #endif
   return base * tone * 2.0;
 }
 /** How much more or less light falls on what leans so. The lamps stand in the street: near the pavement the light comes from above, higher up from below. */
