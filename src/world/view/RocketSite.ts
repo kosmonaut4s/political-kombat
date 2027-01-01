@@ -10,7 +10,7 @@ import { block, Kit, ramp, type Screen, write } from './EggKit';
 import { FLOODS, ghostLook, jetLook, type Model, padLook, type Piece, piece, rocketLook, site, thingLook, towerLook } from './RocketLook';
 
 /** Metres from which on the site is fetched, and up to which something that lies in the street is seen; within which it can be picked up and is heard. */
-const FAR = 750, SEEN = 95, TAKE = 2.4, HEARD = 32;
+const FAR = 750, SEEN = 95, TAKE = 3.2, HEARD = 32;
 /** Seconds that putting in a part takes, and where the tanks at the sides end. */
 const WELD = 3.4, SIDE = 20.5;
 /** Seconds of the films: when the engines start, when it takes off, and when it has landed. */
