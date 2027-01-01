@@ -8,6 +8,7 @@ import { CHUNK, type Chunk, chunkOf, keyOf } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
 import { RIVALS } from '@/world/fight/rivalList';
 import { findSpot } from '@/world/fight/spot';
+import { Kerb } from '@/world/guide/Taxi';
 import { CAST, MOVES } from '@/world/people/cast';
 import { Crowd, type Person } from '@/world/people/crowd';
 import { BUMPED, REMARKS } from '@/world/people/remarks';
@@ -160,6 +161,14 @@ describe('people in the streets', () => {
     const p = there(c).find((q) => near(q) > 6)!, box = { ring: [p.x - 2, p.z - 2, p.x + 2, p.z - 2, p.x + 2, p.z + 2, p.x - 2, p.z + 2], base: -5, top: 20 }, within = () => there(c).filter((q) => Math.abs(q.x - box.ring[0] - 2) < 1.8 && Math.abs(q.z - box.ring[1] - 2) < 1.8).length;
     expect(within()).toBeGreaterThan(0); c.block([[box]]); for (let i = 0; i < 30; i++) go(1 / 30); expect(within()).toBe(0);
     let back = 0; c.block([]); for (let i = 0; i < 60 * 30; i++) { go(1 / 30); back = Math.max(back, within()); } expect(back).toBeGreaterThan(0); // and the way is free again
+  });
+  it('jump aside where a taxi forms, and walk around it while it stands there', () => {
+    const { c, go } = crowd(-22, 296), kerb = new Kerb(); for (let i = 0; i < 90; i++) go(1 / 30);
+    const p = there(c).reduce((a, q) => (Math.hypot(q.x + 22, q.z - 296) < Math.hypot(a.x + 22, a.z - 296) ? q : a)), cab = { x: p.x, y: p.y + 0.35, z: p.z, yaw: 0.6, pitch: 0, bank: 0, solid: 0, morph: 0 }, s = Math.sin(cab.yaw), k = Math.cos(cab.yaw);
+    const within = () => there(c).filter((q) => q.there > 0.3 && Math.abs((q.x - cab.x) * k - (q.z - cab.z) * s) < 1.2 && Math.abs((q.x - cab.x) * s + (q.z - cab.z) * k) < 2.6).length, tell = () => { const a = kerb.clear([cab], c, (x, z) => ground.height(x, z)); c.block([a]); return a; };
+    expect(within()).toBeGreaterThan(0); let most = 0;
+    for (let i = 0; i < 30 * 40; i++) { cab.morph = Math.max(0, Math.min(1, (i / 30 - 1.5) / 3.2)); tell(); go(1 / 30); if (i > 30 * 3.2) most = Math.max(most, within()); }
+    expect(most).toBe(0); expect(tell()).toBe(tell()); cab.y += 20; expect(tell()).toHaveLength(0);
   });
   it('only keep away from a film', () => {
     const { c, go } = crowd(-22, 296); for (let i = 0; i < 300; i++) go(STEP);

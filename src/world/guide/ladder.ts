@@ -1,6 +1,8 @@
 import { ARENAS } from '../city/arenas';
 import { ROOFS } from '../city/roofs';
 import { RIVALS } from '../fight/rivalList';
+import { PORTS } from './dronePorts';
+import { DRONE_ICON } from './droneTexts';
 import { ARENA_MARKS, type Layer, type Mark, MARKS, ROOF_MARKS, STATION_MARKS } from '../plan/marks';
 import { EGGS } from './eggs';
 import { FILES } from './guide';
@@ -54,6 +56,9 @@ const had = (d: Done, id: string) => d.seen.includes(id) || !!d.arenas[id.replac
 /** From how many per cent on it is open, as long as it is not. */
 export const lockOf = (d: Done, percent: number, id: string): number | undefined => { const at = AT.get(id) ?? 0; return percent >= at || had(d, id) ? undefined : at; };
 
+/** Where the drones land: no job that somebody has to do, but found with them. */
+const PORT_MARKS: readonly Mark[] = PORTS.map(({ id, x, z }) => ({ id: `port-${id}`, layer: 'tasks', x, z, title: 'Drohnenport', text: 'Am Pult bestellst Du eine Drohne. Sie bringt Wahlgeschenke, diesmal wirklich.', calm: false, icon: DRONE_ICON }));
+
 const LADDER = [...MARKS, ...ARENA_MARKS, ...ROOF_MARKS, ...TASK_MARKS];
 export const TITLES: ReadonlyMap<string, string> = new Map([...LADDER.map((m) => [m.id, m.title] as const), ...Object.entries(RADARS)]);
 /** A secret that has not been found yet is somewhere around here, so many metres at most to each side. */
@@ -66,6 +71,7 @@ export function signsOf(d: Done, percent: number): Sign[] {
     ...LADDER.map((mark): Sign => ({ mark, lock: lockOf(d, percent, mark.id), done: mark.rule ? d.arenas[mark.id.slice(6)]?.wins === 5 : d.seen.includes(mark.id) || d.done.includes(mark.id.replace('auftrag-', '')) })),
     // a way to get about, open for everybody
     ...STATION_MARKS.map((mark): Sign => ({ mark, done: false })),
+    ...PORT_MARKS.map((mark): Sign => ({ mark, done: false })),
     // what has been found is gone from the street, and from the map
     ...(files ? FILES : []).filter((f) => !d.found.includes(f.id)).map(({ id, x, z }): Sign => ({ done: false, mark: { id: `akte-${id}`, layer: 'files', x, z, title: 'Geheimakte', text: 'Hier liegt eine Geheimakte. Sie leuchtet golden.', calm: false, icon: FOLDER } })),
     ...(secrets ? EGGS : []).filter((e) => !d.found.includes(e.id)).map(({ id, x, z, riddle }): Sign => ({ done: false, mark: { id: `geheim-${id}`, layer: 'secrets', x: about(x), z: about(z), title: 'Geheimnis in der Nähe', text: riddle, calm: false, icon: QUERY } })),

@@ -12,7 +12,8 @@ import { toMemorial } from '@/world/view/city/BuildingsShape';
 import { Haunts } from '@/world/view/city/Life';
 import { Fox } from '@/world/view/city/LifeFox';
 import { Flocks } from '@/world/view/city/LifePigeons';
-import { CLEAR, Robots } from '@/world/view/city/LifeRobots';
+import { Workers } from '@/world/guide/workers';
+import { ASIDE, CLEAR, Robots } from '@/world/view/city/LifeRobots';
 import { EACH } from '@/world/view/city/LifeShape';
 import { TABLES } from '@/world/view/city/LifeStalls';
 
@@ -82,6 +83,11 @@ describe('delivery robots', () => {
     const r = new Robots(4), fight = { x: 0, z: 296 }; live(20, (dt) => r.update(dt, haunts, 0, 296)); expect(r.all.some((b) => b.there && Math.hypot(b.x, b.z - 296) < CLEAR)).toBe(true);
     let seen = 0, inside = 0; live(300, (dt) => { r.update(dt, haunts, 0, 296, fight); for (const b of r.all) if (b.there) { seen++; if (Math.hypot(b.x - fight.x, b.z - fight.z) <= CLEAR) inside++; } });
     expect(seen).toBeGreaterThan(18000); expect(inside).toBe(0);
+  });
+  it('make room for the robots that work there, and go on', () => {
+    const r = new Robots(4), w = new Workers(); r.workers = w.all; let met = 0, inside = 0, gone = 0;
+    live(600, (dt, t) => { w.update(dt, t, (u, v) => haunts.height(u, v), 0, 330); r.update(dt, haunts, 0, 296); for (const b of r.all) if (b.there) for (const o of w.all) if (o.there) { const d = Math.hypot(b.x - o.x, b.z - o.z); if (d < 3) met++; if (d < ASIDE - 0.05) inside++; } gone = Math.max(...r.all.map((b) => b.gone)); });
+    expect(met).toBeGreaterThan(200); expect(inside / met).toBeLessThan(0.02); expect(gone).toBeGreaterThan(60);
   });
 });
 

@@ -252,7 +252,7 @@ export class Others implements Extra {
     // what was said before the server had let one in, nobody has heard
     this.told = ''; this.onCount?.(m.people.length, m.shard);
   }
-  private park(cabs: readonly Cab[]) { if (this.view?.cars) this.view.cars.cabs = cabs; if (this.view?.life) this.view.life.cabs = cabs; }
+  private park(cabs: readonly Cab[]) { if (this.view?.life) this.view.life.cabs = cabs; }
   /** The player goes below the city or comes back. Only those are seen who are on the same side. */
   dive(root: Object3D) { this.root = root; for (const o of this.all.values()) { if (o.bout) this.part(o); o.walker?.addTo(root); if (o.sign) root.add(o.sign); } this.children = -1; }
   private alone() { this.park([]); if (this.view?.props) this.view.props.onMove = null; if (this.view?.cars) this.view.cars.taken.onMove = null; if (this.view?.rides) this.view.rides.onMove = null; if (this.view?.sky) this.view.sky.taken.onMove = null; this.hulls = false; if (this.view?.life) this.view.life.others = []; }
@@ -312,7 +312,7 @@ export class Others implements Extra {
     this.begun = false; this.park(cabs); this.shine();
     // the people make room for the nearest fight and look on
     const next = [...this.all.values()].filter((o) => o.bout?.live && o.d < SEES).sort((a, b) => a.d - b.d)[0]?.bout ?? null;
-    if (next !== this.staged) { this.staged = next; this.view?.stage?.(next && { x: next.spot.x, z: next.spot.z, yaw: next.spot.yaw + Math.PI, r: 5.5, cheer: true }); }
+    if (next !== this.staged) { this.staged = next; this.view?.stage?.(next && { x: next.spot.x, z: next.spot.z, yaw: next.spot.yaw + Math.PI, r: 5.5, cheer: true, fight: true }); }
     if (this.mover.y > DEEP) this.streets(dt, x, z);
     // the city looks for new figures to light when their number is another: never two changes in one picture
     const { length } = this.root.children, still = length === this.children;

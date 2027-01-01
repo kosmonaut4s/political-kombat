@@ -19,6 +19,7 @@ import { Air } from './Air';
 import { Arenas } from './Arenas';
 import { baking } from './bake';
 import { Buildings } from './Buildings';
+import { stuffCame } from './BuildingsStuff';
 import { Carpet } from './Carpet';
 import { aloft, CityLights } from './CityLights';
 import { Cars } from './Cars';
@@ -33,6 +34,7 @@ import { Media } from './Media';
 import { People } from './People';
 import { Props } from './Props';
 import { Grass } from './PropsGrass';
+import { LiveView } from './LiveView';
 import { RearView } from './RearView';
 import { RideFx } from './RideFx';
 import { Rides } from './Rides';
@@ -104,7 +106,7 @@ export class CityView implements View {
   /** One layer after the other. */
   private *raise(city: CityData): Generator<void, void> {
     const { gr, shared: s, layers } = this; this.mirror(gr.quality); yield;
-    this.air = new Air(s); this.people = new People(s); yield; this.fireworks = new Fireworks(s); this.life = new Life(s); yield; this.cars = new Cars(s, city); this.cars.cab = this.life.taxi; yield; this.rides = new Rides(s, this.cars.relief); yield;
+    this.air = new Air(s); this.people = new People(s); yield; this.fireworks = new Fireworks(s); this.life = new Life(s); yield; this.cars = new Cars(s, city); yield; this.rides = new Rides(s, this.cars.relief); yield;
     const make: (() => Layer)[] = [() => this.glow, () => this.sky = new Sky(s), () => this.streets = new Streets(s), () => new Buildings(s, city), () => new Signs(s), () => this.media = new Media(s), () => this.props = new Props(s), () => new Grass(s), () => new Landmarks(s), () => this.arenas = new Arenas(s), () => this.revival = new Revival(s), () => new Fountain(s), () => this.clock = new WorldClock(s), () => new RoofParties(s), () => new Entrances(s), () => new Hochbahn(s), () => new CityLights(s, city, SIGHT), () => this.fx = new RideFx(s), () => this.cars, () => this.rides, () => new Show(s), () => this.fireworks, () => this.life, () => this.people, () => this.air];
     for (const one of make) { layers.push(one()); yield; }
     for (const _ of this.levels(gr.quality)) yield;
@@ -112,7 +114,7 @@ export class CityView implements View {
 
   private rears: QualityProfile['id'] | null = null;
   private mirror(q: QualityProfile) {
-    const { shared } = this, old = shared.reflection; if (this.rears !== q.id) { this.rears = q.id; shared.rear?.dispose(); shared.rear = RearView.of(q); }
+    const { shared } = this, old = shared.reflection; if (this.rears !== q.id) { this.rears = q.id; shared.rear?.dispose(); shared.rear = RearView.of(q); shared.live?.dispose(); shared.live = LiveView.of(q); }
     if (old && old.target.width === q.reflection) return;
     shared.reflection = q.reflection ? new PlanarReflection(q.reflection, q.reflectWorld) : null; old?.dispose();
   }
@@ -130,7 +132,7 @@ export class CityView implements View {
   spread(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }) { this.carpet?.dispose(); this.carpet = new Carpet(plan, area); this.world.add(this.carpet.mesh); if (this.gr.quality.id !== 'LOW') this.gr.gl.initTexture(this.carpet.texture); const { uPlan, uArea } = this.streets.plain.material.uniforms; uPlan.value = this.carpet.texture; uArea.value.set(area.x0, area.z0, area.x1 - area.x0, area.z1 - area.z0); }
   /** The player is below the city, in light of this colour. */
   under(glow: Color, dt: number) { this.air.under(glow, dt); }
-  stage(at: Stage | null) { this.people.crowd.stage = this.life.fight = at; }
+  stage(at: Stage | null) { this.people.crowd.stage = at; this.life.fight = at?.robots ? null : at; this.life.press.call(at?.fight ? at : null); }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
   /** Walls that are on: in a part of the city that still lies in the dark they are black. The same numbers as in the shader of Media. */
   get fronts(): readonly Front[] { return this.media.fronts.filter((f) => woken(life.at(f.x, f.z, 'strom'), 0.35 + 0.6 * luckAt(f.x, f.z)) > 0.95); }
@@ -197,6 +199,7 @@ export class CityView implements View {
   async hurry(lens: PerspectiveCamera): Promise<void> {
     this.mark(); this.people.hasten(lens); this.sky.hasten();
     while (this.due.length) { this.build(8); await breath(); }
+    await stuffCame(); // or the houses would stand there smooth at first
     const sheets = new Set<Texture>(), take = (v: unknown) => { const t = v as Texture | null; if (t?.isTexture && t.version && !t.isRenderTargetTexture) sheets.add(t); };
     this.world.traverse((o) => { for (const m of ([] as Material[]).concat((o as Mesh).material ?? [])) { for (const v of Object.values(m)) take(v); for (const { value } of Object.values((m as ShaderMaterial).uniforms ?? {})) take(value); } });
     await this.gr.upload(sheets); await this.warm(lens, true);
@@ -234,6 +237,7 @@ export class CityView implements View {
     if (shared.reflection && (up < FEW_MIRRORS || this.mirrors++ % 3 === 0)) shared.reflection.render(gr.gl, scene, lens, this.layers.flatMap((l) => l.hidden?.() ?? []));
     const { press } = this.media; if (shared.rear) shared.rear.also = press.on; if (press.on) press.render(gr.gl, scene, floor, this.layers.flatMap((l) => l.behind?.() ?? []));
     shared.rear?.render(gr.gl, scene, floor, this.layers.flatMap((l) => l.behind?.() ?? []));
+    if (shared.live?.render(gr.gl, scene, floor, () => this.layers.flatMap((l) => l.hidden?.() ?? [])) && shared.rear) shared.rear.on = true;
     // where nothing is alive the picture has less colour as well
     const { post: look } = this, bleak = 1 - (life.at(x, z, 'strom') + life.at(x, z, 'haus') + life.at(x, z, 'natur') + life.at(x, z, 'leute')) / 4; look.saturation = 1.14 - 0.6 * bleak; look.exposure = (1.14 + 0.16 * bleak) * (1 - 0.5 * life.dark(x, z)); look.vignette = 0.34 + 0.16 * bleak;
     gr.render(scene, lens, post ? post(look) : look, time);
@@ -242,6 +246,6 @@ export class CityView implements View {
 
   dispose() {
     for (const l of this.layers) l.dispose();
-    this.carpet?.dispose(); this.shared.reflection?.dispose(); this.shared.rear?.dispose(); this.moon.dispose(); this.scene.clear();
+    this.carpet?.dispose(); this.shared.reflection?.dispose(); this.shared.rear?.dispose(); this.shared.live?.dispose(); this.moon.dispose(); this.scene.clear();
   }
 }

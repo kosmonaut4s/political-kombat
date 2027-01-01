@@ -26,7 +26,7 @@ export async function openStreetFight(gr: GameRenderer, world: { view: View; gro
   const place = new Group(), lens = new PerspectiveCamera(), at = new Vector3(), ahead = new Vector3(), from = new Vector3(), eyes = own(place), { ground } = world, deep = depth(ground, spot);
   let now = time, dt = 0, mid = 0, share = 1;
   // whoever is in the way goes, and whoever is curious comes: the sooner they know the better
-  world.view.stage?.({ x: spot.x, z: spot.z, yaw: spot.yaw + Math.PI, r: AUDIENCE, cheer: true });
+  world.view.stage?.({ x: spot.x, z: spot.z, yaw: spot.yaw + Math.PI, r: AUDIENCE, cheer: true, fight: true });
   place.position.set(spot.x, spot.y, spot.z); place.rotation.set(0, spot.yaw, spot.tilt); place.updateMatrix();
   const hang = (view: FightView, f: () => void) => { place.add(view.scene); try { f(); } finally { place.remove(view.scene); view.scene.updateMatrixWorld(true); } };
   /**

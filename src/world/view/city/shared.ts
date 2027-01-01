@@ -4,6 +4,7 @@ import type { PlanarReflection } from '@/game/rendering/PlanarReflection';
 import type { QualityProfile } from '@/game/rendering/quality';
 import { GLOW, GLOW_MOST, SURF } from '../../city/format';
 import { CHUNK, type Chunk } from '../../core/chunk';
+import type { LiveView } from './LiveView';
 import type { RearView } from './RearView';
 import { inDistrict } from '../../city/life';
 import { type Box, life, luckAt, VEIL_GLSL, woken } from './LifeField';
@@ -23,6 +24,8 @@ export interface Shared {
   reflection: PlanarReflection | null;
   /** what is seen in the mirror of the car the player drives, null on the lowest level */
   rear?: RearView | null;
+  /** what the camera of the press sees, null where that would cost too much */
+  live?: LiveView | null;
 }
 /** 0 is the picture that is there, 1 the one before it: where it was taken, and the walls around it as seen from there. */
 export const around = () => ({ uNow: { value: null as Texture | null }, uWas: { value: null as Texture | null }, uFrom: { value: [new Vector3(), new Vector3()] }, uLow: { value: [new Vector3(), new Vector3()] }, uHigh: { value: [new Vector3(), new Vector3()] }, uTurn: { value: 1 } });

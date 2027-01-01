@@ -8,10 +8,9 @@ import { Rng } from '@/utils/random';
 import { NEON } from '../../city/format';
 import type { CityData } from '../../city/source';
 import { carried, DRIVES } from '../../play/drive';
-import { type Cab, type CarRide, CARS, type Driven, type Lent } from '../../play/seat';
+import { type CarRide, CARS, type Driven, type Lent } from '../../play/seat';
 import { type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { Cabins } from './Cabins';
-import { folded } from './CarsFold';
 import { lightLook, mat, matLook, paintLook, Relief, spriteIndices, sprites, writing } from './CarsLook';
 import { unpackPosts } from './CarsPosts';
 import { models } from './CarsModel';
@@ -24,7 +23,7 @@ import type { Frame, Layer, Shared } from './shared';
 /** Cars in the whole city, and how many of them are drawn at most and how far away, in metres. Within sight are 20 at the lowest level and about 100 at a high one. */
 const COUNT = 900, MOST: Readonly<Record<QualityId, number>> = { LOW: 24, MEDIUM: 56, HIGH: 120, ULTRA: 180 }, REACH: Readonly<Record<QualityId, number>> = { LOW: 170, MEDIUM: 245, HIGH: 365, ULTRA: 500 };
 /** Metres up to which a car is drawn with all its triangles, and how many at most. */
-const CLOSE: Readonly<Record<QualityId, number>> = { LOW: 18, MEDIUM: 24, HIGH: 32, ULTRA: 45 }, CLOSEST = 32, /** taxis of players, and cars that they drive or have left */ CABS = 64, /** taxis that turn into something at once */ FOLDS = 8;
+const CLOSE: Readonly<Record<QualityId, number>> = { LOW: 18, MEDIUM: 24, HIGH: 32, ULTRA: 45 }, CLOSEST = 32, /** cars that players drive or have left */ CABS = 64;
 /** Metres up to which a car shows in the mirror of the road and lights it up; numbers for each car (what follows after the 16th only the cars of the streets have); seconds in which one comes and goes; milliseconds of a picture that looking for the roads may take. */
 const NEAR = 220, EACH = 24, FADE = 1.4, SPARE = 2.5;
 
@@ -68,12 +67,8 @@ export class Cars implements Layer {
   private readonly fleets: Fleet[] = [];
   private readonly of: Fleet[] = []; /** the same with all triangles, once the models are there */ private readonly fine: Fleet[] = [];
   private readonly lights: Fleet; private readonly mats: Fleet;
-  private readonly paint: ShaderMaterial; /** the taxi in plates, for as long as it comes out of a robot */ private readonly plates: ShaderMaterial; private fold: Fleet | null = null; private readonly cabins: Cabins;
+  private readonly paint: ShaderMaterial; private readonly cabins: Cabins;
   private readonly here = new Set<number>();
-  /** somebody's own car, which the traffic knows nothing of; `solid` is how much of it is there */
-  cab: Cab | null = null;
-  /** the same for the other players */
-  cabs: readonly Cab[] = [];
   /** cars that players have taken: what is missing above, what they drive and what they have left */
   readonly taken = new Taken(() => this.miss());
   private readonly bodies: BufferGeometry[] = [];
@@ -92,7 +87,7 @@ export class Cars implements Layer {
 
   constructor(private readonly s: Shared, city: CityData) {
     const { d, root } = this; this.relief = d.add(new Relief());
-    const sheet = writing(d); this.paint = d.add(paintLook(s, sheet)); this.plates = d.add(paintLook(s, sheet, true)); this.cabins = new Cabins(s, d); root.add(this.cabins.root);
+    const sheet = writing(d); this.paint = d.add(paintLook(s, sheet)); this.cabins = new Cabins(s, d); root.add(this.cabins.root);
     for (const { kinds, shape } of bodies()) { const f = new Fleet(d, shape, this.paint, MOST.ULTRA + CABS, 0); this.fleets.push(f); for (const k of kinds) this.of[k] = f; }
     this.mats = new Fleet(d, mat(), d.add(matLook(s, this.relief)), MOST.ULTRA + CABS, 2); this.lights = new Fleet(d, sprites(), d.add(lightLook(s)), MOST.ULTRA + CABS, 6);
     this.fleets.push(this.mats, this.lights); root.userData.layer = true; root.add(...this.fleets.map((f) => f.mesh)); s.world.add(root);
@@ -106,15 +101,14 @@ export class Cars implements Layer {
     const { d, root } = this, [list, body] = await Promise.all([models(), readSheet(assetUrl('assets/cars/cars.webp'))]);
     if (this.gone) { body.dispose(); for (const m of list) { m.near.dispose(); m.far.dispose(); } return; }
     d.add(body); body.colorSpace = SRGBColorSpace; body.anisotropy = Math.min(4, s.q.anisotropy); await s.gr.upload([body]); if (this.gone) return;
-    this.paint.uniforms.uBody.value = this.plates.uniforms.uBody.value = body; this.cabins.dress(body);
+    this.paint.uniforms.uBody.value = body; this.cabins.dress(body);
     for (const f of new Set(this.of)) { this.fleets.splice(this.fleets.indexOf(f), 1); f.mesh.removeFromParent(); }
     for (const { kind, near, far } of list) { this.of[kind] = new Fleet(d, far, this.paint, MOST.ULTRA + CABS, 0); this.fine[kind] = new Fleet(d, near, this.paint, CLOSEST + CABS, 0); this.bodies[kind] = near; for (const f of [this.of[kind], this.fine[kind]]) { this.fleets.push(f); root.add(f.mesh); } }
-    this.fold = new Fleet(d, folded(this.bodies[KIND.taxi]), this.plates, FOLDS, 0); this.fleets.push(this.fold); root.add(this.fold.mesh);
   }
   quality({ q }: Shared) {
     this.close = CLOSE[q.id]; this.most = MOST[q.id]; this.reach = REACH[q.id]; this.lights.geometry.setDrawRange(0, spriteIndices(q.id !== 'LOW'));
     if (q.detail === 'DETAIL' in this.paint.defines) return;
-    for (const m of [this.paint, this.plates]) { m.defines = q.detail ? { DETAIL: 1 } : {}; m.needsUpdate = true; }
+    this.paint.defines = q.detail ? { DETAIL: 1 } : {}; this.paint.needsUpdate = true;
   }
   add(c: Chunk) { if (!c.city) return; this.relief.add(c); this.here.add(number(c.cx, c.cz)); }
   remove(key: string) { const [cx, cz] = key.split('_'); this.here.delete(number(+cx, +cz)); }
@@ -168,11 +162,6 @@ export class Cars implements Layer {
   /** What of them is in somebody's way. */
   solids(x: number, z: number): Solid[] { return this.taken.solids(x, z, [...this.lent]); }
 
-  private float(c: Cab, eye: Vector3) {
-    // nobody looks into it from inside
-    const there = c.solid * Math.min(1, Math.max(0, Math.hypot(eye.x - c.x, eye.y - c.y - 0.8, eye.z - c.z) - 2.4)), [r, g, b] = NEON[1], folds = c.morph < 1 && this.fold && this.fold.count < FOLDS; if (folds ? c.morph <= 0 : there <= 0.01) return;
-    this.one.set([c.x, c.y, c.z, c.yaw, c.pitch, c.bank, folds ? c.morph : there, 0.4, 0.03, 0.2, 0.26, KIND.taxi, r, g, b, 2, 0, 0, 0, 1, 0, 0, 0, 1]); if (folds) { this.fold!.put(this.one, true); if (there <= 0.01) return; this.one[6] = there; } else (this.fine[KIND.taxi] ?? this.of[KIND.taxi]).put(this.one, true); this.lights.put(this.one, true); this.mats.put(this.one, true);
-  }
   private readonly hue = new Float32Array(6);
   private put(c: Driven, eye: Vector3, x: number, z: number) {
     const away = Math.hypot(c.x - x, c.z - z), kind = CARS.indexOf(c.kind); if (away > this.reach || !this.of[kind]) return;
@@ -182,9 +171,7 @@ export class Cars implements Layer {
     const fine = away < this.close * 1.5 ? this.fine[kind] : undefined; if (fine && there > 0.5 && this.cabins.put(c, kind, this.bodies[kind], hue, 3)) { const doors = [c.held?.door ?? 0, c.gate ?? 0]; let cut = 0; for (const [i, open] of doors.entries()) if (open > 0.005) { one[23] = 4 + i + 0.98 * open; fine.put(one, true); cut += 0.3 * (i + 1); } one[23] = (c.within ? 3 : 2) + cut; } (fine ?? this.of[kind]).put(one, true); this.lights.put(one, true); this.mats.put(one, true);
   }
   update(f: Frame) {
-    const { time, dt, x, z, lens, together } = f, { cab } = this, traffic = this.prepare(f); this.cabins.begin(); for (const f of this.fleets) f.count = f.near = 0;
-    if (cab) this.float(cab, lens.position);
-    for (const c of this.cabs) this.float(c, lens.position);
+    const { time, dt, x, z, lens, together } = f, traffic = this.prepare(f); this.cabins.begin(); for (const f of this.fleets) f.count = f.near = 0;
     // the own one first: there is always room for that
     if (this.own) this.put(this.own, lens.position, x, z); let more = CABS - 22; for (const list of [this.lent, this.taken.parked()]) for (const c of list) if (more-- > 0) this.put(c, lens.position, x, z);
     this.cabins.end(); if (!traffic) { for (const f of this.fleets) f.send(lens); return; }
