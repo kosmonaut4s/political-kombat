@@ -320,7 +320,7 @@ export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = [])
         if (fine && bits & FRONT && under < 1.5 && eaves > 7) fronts.push({ ...place, wide: wide / 100, eaves, h });
       }
     }
-    for (let v = s; v < e; v++) { const p = v * 3; out.set(v, pos[p] / WIDE, pos[p + 1] / WIDE, pos[p + 2] / WIDE, nx, ny, nz, u[v], wide, eaves * 100, under * 100, bits, h); }
+    for (let v = s; v < e; v++) { const p = v * 3; out.set(v, pos[p] / WIDE, pos[p + 1] / WIDE, pos[p + 2] / WIDE, nx, ny, nz, u[v], wide || 1 /* a steep piece of a roof can have none, and the shader divides by it */, eaves * 100, under * 100, bits, h); }
     s = e;
   }
   equip(out, a, houses, turned, bulbs, ox, oz, fine, extras);

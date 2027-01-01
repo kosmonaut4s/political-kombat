@@ -32,7 +32,7 @@ describe('the recipes of the houses', () => {
   it('reaches every house of every district, near and at the horizon', () => {
     const count: Record<string, Record<string, number[]>> = {}; // all, with a surface, with an edge to its roof or something on it, with windows, with a door
     const add = (where: string, look: number, ...more: boolean[]) => { const c = (count[where] ??= {}), n = (c[NAMES[look]] ??= [0, 0, 0, 0, 0]); [true, done(look), ...more].forEach((is, k) => { if (is) n[k]++; }); }, DOORS = new Set(['portal', 'front', 'gate', 'oak', 'glass', 'slide', 'shutter']);
-    let bays = 0, rows = 0; const whole = [0, 0, 0, 0]; // of those that are higher than 2.5 m and have a wall of more than 2 m on the ground
+    let bays = 0, rows = 0, naught = 0; const whole = [0, 0, 0, 0]; // of those that are higher than 2.5 m and have a wall of more than 2 m on the ground
     for (const [key, file] of Object.entries(list.chunks)) {
       const [i, j] = key.split('_').map(Number), made = housesOf(readCity(open(file), placesIn), true, [wlExtra, fitExtra]), { position: p, aWall: w, aHouse: h, normal: m } = made.geometry.attributes, seen = new Map<number, [string, number]>(), drawn = new Set<number>(), roofs = new Set<number>(), windows = new Set<number>(), doors = new Set<number>(), tall = new Map<number, [number, number]>();
       let next = made.geometry.drawRange.count; for (const { from, count: n, box } of made.trifles) { expect(from, key).toBe(next); expect(box.isEmpty(), key).toBe(false); next += n; } expect(next, key).toBe(made.geometry.index!.count); // what is always drawn and the squares of thin things follow each other without a gap
@@ -43,6 +43,7 @@ describe('the recipes of the houses', () => {
       for (let v = 0; v < w.count; v++) {
         if (!drawn.has(v)) continue;
         if (w.getW(v) & PART) { if (w.getY(v) === MATTER.teeth) expect(h.getW(v)).not.toBe(LOOK.memorial); if (w.getY(v) === PARAPET || w.getY(v) === GUTTER || w.getY(v) === MATTER.trim || (h.getW(v) === LOOK.glass && w.getY(v) === MATTER.metal)) roofs.add(h.getZ(v)); continue; }
+        if (Math.abs(m.getY(v)) < 0.43 && w.getY(v) === 0) naught++;
         if (!(w.getW(v) & BLIND) && Math.abs(m.getY(v)) < 0.1 && w.getY(v) > 150 && w.getZ(v) > 250) windows.add(h.getZ(v));
         if (h.getW(v) === LOOK.old && w.getY(v) === 95 && Math.abs(m.getY(v)) < 0.1) bays++;
         const seed = h.getZ(v); if (Math.abs(m.getY(v)) < 0.1 && w.getW(v) >> 4 < 15) { const e = tall.get(seed) ?? [0, 0]; tall.set(seed, [Math.max(e[0], w.getZ(v)), Math.max(e[1], w.getW(v) & BLIND ? 0 : w.getY(v))]); }
@@ -56,6 +57,7 @@ describe('the recipes of the houses', () => {
     for (const [where, looks] of Object.entries(count)) for (const [look, [all, new_]] of Object.entries(looks)) expect(new_, `${where}: ${look}`).toBe(all);
     // an edge or something on its roof, windows with depth, and a door that is a model
     for (const n of whole.slice(1)) expect(n / whole[0]).toBeGreaterThan(0.98);
+    expect(naught).toBe(0); // the shader divides by the width of a wall: without one the piece is black
     expect(rows).toBeLessThan(1000); // a side door and then the entrance around the corner; it was 23,545 while each bend of a front had its own
     // sides of bay windows, four corners each
     expect(bays).toBeGreaterThan(400);
