@@ -18,6 +18,9 @@ const CODE = '0123456789ABCDEF{}[]<>()/;:=+*#%&§$?!~^|_-01BERLIN10AMTÄÖÜ0110
 /** And what the budget is written in, where that is what it was dark for. */
 const BUDGET = '§%€§%€+-+-=≠≤≥?!ROTGELBGRÜNJEINHAUSHALT§%€0123456789§%€+-=?!ROTGR';
 
+/** Who of the story talks is not written on, or one could not see their face: where they stand in the city and how wide they are, -1 for nobody. */
+export const SPARED = { lantern: new Vector4(0, 0, 0, -1), fuse: new Vector4(0, 0, 0, -1), clerk: new Vector4(0, 0, 0, -1) }; const ALL = Object.values(SPARED);
+
 const letters = (text: string) => (c: CanvasRenderingContext2D): void => {
   c.fillStyle = '#000'; c.fillRect(0, 0, 512, 512); c.fillStyle = '#fff'; c.font = "700 50px Consolas, 'Courier New', monospace"; c.textAlign = 'center'; c.textBaseline = 'middle';
   for (let i = 0; i < 64; i++) c.fillText(text[i], (i % 8) * 64 + 32, (i >> 3) * 64 + 35);
@@ -43,7 +46,8 @@ function board(c: CanvasRenderingContext2D): void {
 const DICE = 'float dice( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }';
 /** Laid over the finished picture: from its depth it knows where in the city every point is, so the pattern runs over everything that stands there, whatever that is made of. */
 const OVER = /* glsl */`
-varying vec2 vUv; uniform sampler2D tScene, tDepth, tWhen, tCode, tBoard; uniform vec2 uClip, uRay; uniform mat4 uCamera; uniform vec4 uMe; uniform float uNow, uTime, uStill, uRush; ${DICE}${FACE_GLSL}
+varying vec2 vUv; uniform sampler2D tScene, tDepth, tWhen, tCode, tBoard; uniform vec2 uClip, uRay; uniform mat4 uCamera; uniform vec4 uMe, uSpared[ ${ALL.length} ]; uniform float uNow, uTime, uStill, uRush; ${DICE}${FACE_GLSL}
+float around( vec4 me, vec3 p ) { return ( 1.0 - smoothstep( me.w, me.w + 0.4, distance( p.xz, me.xz ) ) ) * step( me.y + 0.07, p.y ) * step( p.y, me.y + 1.1 + me.w * 2.2 ); }
 float sign_( vec2 q, vec2 gx, vec2 gy, float size, float pace, out vec2 id ) {
   q /= size; id = floor( q ); float own = dice( id ), n = floor( dice( id + floor( uTime * pace * ( 0.4 + own ) + own * 17.0 ) * 0.37 ) * 64.0 );
   return textureGrad( tCode, ( vec2( mod( n, 8.0 ), floor( n / 8.0 ) ) + q - id ) / 8.0, gx / ( size * 8.0 ), gy / ( size * 8.0 ) ).r;
@@ -55,7 +59,7 @@ void main() {
   vec2 when = texture2D( tWhen, p.xz / ${SPAN}.0 ).rg; float s = when.y * ( 1.0 - smoothstep( ${SEEN - 60}.0, ${SEEN}.0, distance( p.xz, uMe.xz ) ) ); if ( s < 0.01 ) return;
   float v = uNow - when.x - max( 0.0, p.y ) / ${CLIMB}.0; if ( v < 0.0 || v > ${LASTS} ) return;
   // whoever runs, or what they drive, is not written on
-  s *= 1.0 - ( 1.0 - smoothstep( uMe.w, uMe.w + 0.4, distance( p.xz, uMe.xz ) ) ) * step( uMe.y + 0.07, p.y ) * step( p.y, uMe.y + 1.1 + uMe.w * 2.2 );
+  s *= 1.0 - around( uMe, p ); for ( int i = 0; i < ${ALL.length}; i ++ ) s *= 1.0 - around( uSpared[ i ], p );
   vec3 n = normalize( cross( px, py ) ); if ( dot( n, ray ) > 0.0 ) n = - n; bool flat_ = n.y > 0.72, across = abs( n.x ) > abs( n.z );
   vec2 q, gx, gy; if ( flat_ ) { q = vec2( p.x, - p.z ); gx = vec2( px.x, - px.z ); gy = vec2( py.x, - py.z ); } else { float k = across ? - sign( n.x ) : sign( n.z ); q = vec2( k * ( across ? p.z : p.x ), p.y ); gx = vec2( k * ( across ? px.z : px.x ), px.y ); gy = vec2( k * ( across ? py.z : py.x ), py.y ); }
   float own = dice( floor( p.xz / 22.0 ) + 7.0 ), wild = clamp( uRush * 0.2, 0.0, 1.0 ), dark = smoothstep( 0.55, 0.95, s ), out_ = 1.0 - smoothstep( ${(LASTS - 3).toFixed(1)}, ${LASTS}, v );
@@ -87,7 +91,7 @@ export class CodeTrail {
   /** the seconds of this trail, and those from which the picture counts: it only has room for small numbers */
   private clock = 0; private from = 0; private until = -1; private n = 0; private drawn = 0;
   private readonly way = Array.from({ length: WAY }, () => new Vector4(0, 0, 0, -1e3)); private readonly points: Points; private readonly over: ShaderMaterial; private readonly code: { value: CanvasTexture }; private readonly texts: Readonly<Record<'code' | 'ampel', CanvasTexture>>;
-  private readonly u = { uNow: { value: 0 }, uTime: { value: 0 }, uRush: { value: 0 }, uMe: { value: new Vector4(0, 0, 0, 0.6) }, uStill };
+  private readonly u = { uNow: { value: 0 }, uTime: { value: 0 }, uRush: { value: 0 }, uMe: { value: new Vector4(0, 0, 0, 0.6) }, uSpared: { value: ALL.map((a) => a.clone()) }, uStill };
   /** nothing of it is in the picture of a film */
   hidden = false;
 
@@ -132,7 +136,7 @@ export class CodeTrail {
     // the first pictures have it, so that nothing has to be compiled when somebody sets out
     const first = this.drawn < 3; if (first) this.drawn++; this.clock += dt; const { u } = this, live = first || (on && !this.hidden && this.clock < this.until);
     if (this.clock - this.from > 20) { this.from += 16; for (const w of this.way) w.w -= 16; for (let k = 0; k < this.is.length; k++) this.write(k); this.texture.needsUpdate = true; }
-    u.uNow.value = this.clock - this.from; u.uTime.value = this.clock % 1000; u.uMe.value.set(x, y - floor, z, u.uMe.value.w); this.points.visible = live; if (live) this.s.gr.post.over = this.over;
+    u.uNow.value = this.clock - this.from; u.uTime.value = this.clock % 1000; u.uMe.value.set(x, y - floor, z, u.uMe.value.w); ALL.forEach((a, i) => { u.uSpared.value[i].copy(a).y -= floor; }); this.points.visible = live; if (live) this.s.gr.post.over = this.over;
   }
   dispose(): void { this.points.removeFromParent(); this.d.dispose(); }
 }
