@@ -4657,4 +4657,9 @@ export const LT: Record<string, string> = {
   'Sprechblasen rutschen von selbst zur Seite, wenn sonst eine Anzeige oder die Minikarte darüber läge, auch am Handy im Querformat.': 'Kalbos burbulai patys pasislenka į šoną, kad jų neuždengtų rodikliai ar minimapas, ir telefone, kai laikai jį horizontaliai.',
   'Der neue Stromkasten': 'Naujas elektros skydelis',
   'Lauf um den Kasten herum und sieh Dir Nieten, Rost und Schilder an. Die Türen gehen in Kapitel zwei auf, die Schalter und den Hauptschalter findest Du in den Kapiteln vier und fünf.': 'Apeik skydelį ratu ir apžiūrėk kniedes, rūdis ir lenteles. Durelės atsidaro antrame skyriuje, langelius ir pagrindinį jungiklį rasi ketvirtame ir penktame.',
+  'Alexanderplatz: echte Blumen, Cafés und Marktstände': 'Alexanderplatz: tikros gėlės, kavinės ir turgaus kioskai',
+  'Was der Platz zurückbekommt, sind jetzt echte Modelle: Blumenbeete mit Sitzbank, Kaffeetische unter Schirmen mit Lichterketten, Marktstände mit Obst in Kisten und Bänke mit einer Wand aus Licht.': 'Tai, ką aikštė atgauna, dabar yra tikri modeliai: gėlynai su suoliuku, kavinės staliukai po skėčiais su lempučių girliandomis, turgaus kioskai su vaisių dėžėmis ir suolai su šviesos siena.',
+  'Vorher liegt dort Gerümpel: ein altes Sofa, Fernseher, Reifen, Müllsäcke und Kartons. In den Beeten steht Vertrocknetes, und die Stühle stehen auf den Tischen.': 'Prieš tai ten guli šlamštas: sena sofa, telikai, padangos, šiukšlių maišai ir dėžės. Gėlynuose viskas nudžiūvę, o kėdės sukeltos ant stalų.',
+  'Blumen, Kaffee, Obst': 'Gėlės, kava, vaisiai',
+  'Stell Dich an die Kreidetafel vom Café Formlos. Die Beete und die Marktstände stehen ringsum. Ist es noch dunkel, bring zuerst Licht auf den Platz.': 'Atsistok prie Café Formlos kreidinės lentos. Gėlynai ir turgaus kioskai yra aplinkui. Jei dar tamsu, pirma grąžink aikštei šviesą.',
 };

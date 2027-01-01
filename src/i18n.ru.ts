@@ -4699,4 +4699,9 @@ export const RU: Record<string, string> = {
   'Sprechblasen rutschen von selbst zur Seite, wenn sonst eine Anzeige oder die Minikarte darüber läge, auch am Handy im Querformat.': 'Облачка с репликами сами отъезжают в сторону, чтобы их не закрывали показатели или мини-карта, и на телефоне в горизонтальном положении тоже.',
   'Der neue Stromkasten': 'Новый электрощиток',
   'Lauf um den Kasten herum und sieh Dir Nieten, Rost und Schilder an. Die Türen gehen in Kapitel zwei auf, die Schalter und den Hauptschalter findest Du in den Kapiteln vier und fünf.': 'Обойди щиток кругом и рассмотри заклёпки, ржавчину и таблички. Дверцы открываются во второй главе, окошки и главный рубильник ты найдёшь в четвёртой и пятой.',
+  'Alexanderplatz: echte Blumen, Cafés und Marktstände': 'Александерплац: настоящие цветы, кафе и рыночные лотки',
+  'Was der Platz zurückbekommt, sind jetzt echte Modelle: Blumenbeete mit Sitzbank, Kaffeetische unter Schirmen mit Lichterketten, Marktstände mit Obst in Kisten und Bänke mit einer Wand aus Licht.': 'Всё, что площадь получает обратно, теперь настоящие модели: клумбы со скамейкой, столики кафе под зонтами с гирляндами, рыночные лотки с ящиками фруктов и скамейки со стеной света.',
+  'Vorher liegt dort Gerümpel: ein altes Sofa, Fernseher, Reifen, Müllsäcke und Kartons. In den Beeten steht Vertrocknetes, und die Stühle stehen auf den Tischen.': 'А до этого там лежит хлам: старый диван, телевизоры, шины, мешки с мусором и коробки. На клумбах всё засохло, а стулья стоят на столах.',
+  'Blumen, Kaffee, Obst': 'Цветы, кофе, фрукты',
+  'Stell Dich an die Kreidetafel vom Café Formlos. Die Beete und die Marktstände stehen ringsum. Ist es noch dunkel, bring zuerst Licht auf den Platz.': 'Встань у меловой доски Café Formlos. Клумбы и рыночные лотки стоят вокруг. Если ещё темно, сначала верни площади свет.',
 };
