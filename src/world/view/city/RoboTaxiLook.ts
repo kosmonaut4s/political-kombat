@@ -135,7 +135,12 @@ export function taxiLooks(s: Shared, d: Disposer, moves: DataTexture, letters: T
           if ( L.y > 1.1 ) { vec2 cell = abs( fract( L.xz / 0.082 ) - 0.5 ); albedo = mix( vec3( 0.012, 0.022, 0.05 ), vec3( 0.1, 0.13, 0.18 ), ink( 0.475 - max( cell.x, cell.y ), 0.02 ) * fine ); }
           glow += CYAN * 0.16 * exp( - max( L.y - 0.118, 0.0 ) * 16.0 ) * step( 0.9, abs( L.x ) ) * power;
         }
-        else if ( kind == BLACK || kind == POD ) { albedo = vec3( 0.014 ); gloss = vec3( 0.07, 1.2, 0.85 ); if ( kind == POD ) glow += AMBER * 0.5 * ink( abs( L.z + 0.2 ) - 0.012, 0.004 ) * power; }
+        else if ( kind == BLACK || kind == POD ) { albedo = vec3( 0.014 ); gloss = vec3( 0.07, 1.2, 0.85 ); if ( kind == POD ) glow += AMBER * 0.5 * ink( abs( L.z + 0.2 ) - 0.012, 0.004 ) * power;
+          if ( vUv.y > 5.0 ) { // the intakes below the lamps: slats with light between them that draws in the air
+            float row_ = L.y / 0.0195, slat = abs( fract( row_ ) - 0.5 ) * 0.0195; albedo = vec3( 0.03, 0.033, 0.04 ) * ( 0.5 + 50.0 * slat ); gloss = vec3( 0.03, 3.0, 0.3 );
+            glow += CYAN * ( ink( slat - 0.0016, px.y ) * ( 0.42 + 0.4 * run * pow( max( 0.5 + 0.5 * sin( floor( row_ + 0.5 ) * 0.9 - uTime * 3.0 ), 0.0 ), 3.0 ) ) + 0.3 * pow( max( vUv.x, 0.0 ), 5.0 ) ) * power;
+          }
+        }
         else if ( kind == HIDE ) { float pore = mix( 0.5, dice( vec3( floor( L * 420.0 ) ) ), close ); albedo = vec3( 0.34, 0.33, 0.34 ) * ( 0.85 + 0.3 * pore ); gloss = vec3( 0.015, 4.0, 0.14 ); }
         else if ( kind == ACCENT ) { albedo = vec3( 0.85, 0.24, 0.02 ); gloss = vec3( 0.02, 4.0, 0.18 ); }
         else if ( kind == RIBS ) { albedo = vec3( 0.075, 0.08, 0.095 ) * ( 0.8 + 0.4 * mix( 0.5, 0.5 + 0.5 * sin( vUv.x * 6.2832 ), fine ) ); gloss = vec3( 0.02, 4.0, 0.2 ); }

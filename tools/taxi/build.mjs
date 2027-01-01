@@ -148,6 +148,22 @@ function pod(out) {
   out.push({ plate: 'sign', kind: KIND.pod, corners: list });
 }
 
+/** The two openings at the lower edge of the front. What the model has behind them are crumpled leftovers, so they go, and each gets a clean intake: walls that run back, and a grille, which has a 10 in its picture place. */
+const INTAKE = { from: 0.395, to: 0.616, mid: [0.505, 0.188], deep: 0.05 };
+for (const p of parts.filter((e) => /^BodyHood(Under|Interior01)$/.test(e.name))) { p.tris = p.tris.filter((_, i) => { const t = i - (i % 3), at = (c) => (p.place[p.tris[t] * 3 + c] + p.place[p.tris[t + 1] * 3 + c] + p.place[p.tris[t + 2] * 3 + c]) / 3; return !(Math.abs(at(0)) > 0.37 && Math.abs(at(0)) < 0.66 && at(1) < 0.3 && at(2) > 1.95); }); }
+function intakes(out, off) {
+  const arch = loops('BodyHood')[0].line.filter(({ p: [x, y, z] }) => x > INTAKE.from && x < INTAKE.to && y < 0.3 && z > 1.95).sort((a, c) => a.p[0] - c.p[0]), [a, d] = [arch[0].p, arch.at(-1).p], edge = [...fewer(arch, off).map((e) => e.p), between([d[0], 0.134, d[2]], [a[0], 0.134, a[2]], 0.25), between([d[0], 0.134, d[2]], [a[0], 0.134, a[2]], 0.8)], [mx, my] = INTAKE.mid;
+  const back = edge.map(([x, y, z]) => [mx + (x - mx) * 0.86, my + (y - my) * 0.86, z - INTAKE.deep]), heart = [mx, my, back.reduce((s, q) => s + q[2], 0) / back.length], walls = [], grille = [];
+  for (const side of [1, -1]) {
+    const put = (to, tri, ahead, uv) => { const q = tri.map(([x, y, z]) => [x * side, y, z]), [u, v] = [1, 2].map((i) => q[i].map((w, c) => w - q[0][c])), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...n) || 1, way = ahead(n) ? 1 : -1, row = (i) => [...q[i], ...n.map((w) => (w / l) * way), ...uv[i], 255]; to.push(row(0), row(way > 0 ? 1 : 2), row(way > 0 ? 2 : 1)); };
+    edge.forEach((e, i) => {
+      const k = (i + 1) % edge.length, inward = (n) => n[0] * (mx * side - e[0] * side) + n[1] * (my - e[1]) > 0; put(walls, [e, edge[k], back[k]], inward, [[0, 0], [0, 0], [0, 0]]); put(walls, [e, back[k], back[i]], inward, [[0, 0], [0, 0], [0, 0]]);
+      put(grille, [heart, back[i], back[k]], (n) => n[2] > 0, [[0, 10], [1, 10], [1, 10]]);
+    });
+  }
+  out.push({ plate: 'floorF', kind: KIND.works, corners: walls }, { plate: 'floorF', kind: KIND.black, corners: grille });
+}
+
 // --- writing
 const names = [], plateNo = (name) => { let i = names.indexOf(name); if (i < 0) i = names.push(name) - 1; return i; }, boxes = new Map();
 const oct = ([x, y, z]) => { const s = Math.abs(x) + Math.abs(y) + Math.abs(z) || 1; let u = x / s, v = y / s; if (z < 0) [u, v] = [(1 - Math.abs(v)) * (u < 0 ? -1 : 1), (1 - Math.abs(u)) * (v < 0 ? -1 : 1)]; return [Math.round(u * 2047), Math.round(v * 2047)]; };
@@ -171,7 +187,7 @@ function file(name, levels) {
   }
   const size = Buffer.alloc(4); size.writeUInt32LE(text.length + (text.length % 2)); const all = Buffer.concat([size, text, Buffer.alloc(text.length % 2, 32), ...chunks]), zip = gzipSync(all, { level: 9 }); mkdirSync(OUT, { recursive: true }); writeFileSync(new URL(`${name}.bin`, OUT), zip); console.log(name, all.length, 'bytes, packed', zip.length);
 }
-const near = level(0), mid = level(1, /Steering|Floormats|Handle|InteriorDoor.0[3-6]|BrakePad|BrakeDisc/); pod(near); pod(mid);
+const near = level(0), mid = level(1, /Steering|Floormats|Handle|InteriorDoor.0[3-6]|BrakePad|BrakeDisc/); pod(near); pod(mid); intakes(near, 0.0012); intakes(mid, 0.006);
 const packed = [pack(near, lines(0.0008)), pack(mid, lines(0.005))];
 for (const [i, p] of packed.entries()) console.log(['near', 'mid'][i], p.index.length / 3, 'triangles', p.rows.length, 'corners', 'glass', (p.index.length - p.solid) / 3);
 file('taxi', [{ name: 'mid', pack: packed[1] }]); file('taxi-near', [{ name: 'near', pack: packed[0] }]);

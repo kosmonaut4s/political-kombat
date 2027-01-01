@@ -14,6 +14,7 @@ Der Lauf misst jedes Teil mehrmals nach und dauert etwa fünf Minuten.
 | Dreiecke verringern, bis ein Teil um höchstens so viele Millimeter vom Vorbild abweicht, für die Nähe und für die Ferne | `KEEP` |
 | Karosserie in 38 Platten zerlegen | `PLATES` |
 | Lichtlinien entlang der offenen Kanten von Türen, Haube, Dach und Heck | `loops`, `ribbon` |
+| Zwei saubere Lufteinlässe unten an der Front statt der zerknitterten Innenwände des Vorbilds | `intakes` |
 | Schmale Kapsel auf dem Dach, aus der das Taxizeichen leuchtet | `pod` |
 
 Wie jede Platte aus dem Roboter kommt, steht in `src/world/view/city/RoboTaxiMoves.ts`. Eine neue Platte braucht dort einen Eintrag, sonst schlägt `tests/unit/roboTaxi.test.ts` fehl. Lack, Leder, Glas, Schrift und alle Lichter macht `RoboTaxiLook.ts`.
