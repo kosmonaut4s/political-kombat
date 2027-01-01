@@ -4,12 +4,13 @@ import { MEMORIAL, NEON, SURF } from '../../city/format';
 import { WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import { TENT_GLSL } from './LandmarksTent';
 import { GLOW_GLSL } from './shared';
+import { WAY, WAY_GAP } from './StreetsLine';
 import { STEPS } from './StreetsSteps';
 import { FINE, TRACE_REACH } from './StreetsTexture';
 
 /** 0: phones, without anything that costs much per pixel. 1: the mirror only shows the figures. 2: it shows the city. */
 export type Level = 0 | 1 | 2;
-export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uLife' | 'uVeil' | 'uWake' | 'uFloor' | 'uMe' | 'uSteps' | 'uStill' | 'tRefl' | 'uReflMatrix' | 'uReflLod', IUniform>;
+export type Uniforms = Record<'uTime' | 'uGlow' | 'uFine' | 'uLife' | 'uVeil' | 'uWake' | 'uFloor' | 'uMe' | 'uSteps' | 'uWay' | 'uFoe' | 'uRide' | 'uStill' | 'tRefl' | 'uReflMatrix' | 'uReflLod', IUniform>;
 
 const vec = (c: readonly number[]) => `vec3( ${c.map((v) => v.toFixed(3)).join(', ')} )`, layer = ([l, tile]: readonly [number, number]) => `${l}.0, 1.0 / ${tile.toFixed(2)}`;
 
@@ -96,7 +97,7 @@ const float KERB[ 3 ] = float[ 3 ]( 0.4, 0.4, 0.2 );
 #endif
 varying vec3 vP; varying vec2 vAt;
 vec3 gAlb, gEmit; vec2 gN, gWave; float gRough, gFar;
-uniform vec4 uSteps[ ${STEPS} ]; uniform vec3 uMe; uniform float uStill;
+uniform vec4 uSteps[ ${STEPS} ], uWay[ ${WAY} ]; uniform vec3 uMe, uFoe; uniform float uStill, uRide;
 /** the two squares with light in their joints, and where the waves come from that wander over them: the Brandenburg Gate and the middle of Potsdamer Platz */
 float art( vec2 p, out vec2 heart ) {
   vec2 a = abs( p - vec2( 0.0, 300.0 ) ) - vec2( 76.0, 46.0 ), b = abs( p - vec2( -190.0, 1045.0 ) ) - vec2( 72.0, 66.0 ); heart = p.y < 700.0 ? vec2( -92.0, 297.0 ) : vec2( -190.0, 1045.0 );
@@ -122,6 +123,19 @@ vec2 awake( vec2 p, vec2 heart, float late ) {
   // now and then the square breathes by itself
   float swell = mod( uTime * 3.4 - distance( p, heart ) + 2.6 * sin( p.y * 0.13 + p.x * 0.07 ) + 1.4 * sin( p.y * 0.31 ) - late * 2.0 + 5.0, 74.0 ) - 5.0;
   return ( w + vec2( 0.32 * exp( - swell * swell * 0.7 ), 0.3 * smoothstep( -1.5, 1.5, swell ) * exp( - max( swell, 0.0 ) * 0.4 ) ) ) * ( 1.0 - 0.5 * uStill );
+}
+/** What the line of light in the kerb has to say here, if anything. Along a way that is known lights run to its end, in the colour that the route has on the maps; near somebody who is to be feared it beats in red. */
+void lead( vec2 p, inout vec3 side, inout float run ) {
+  if ( uWay[ 0 ].w > 0.0 ) {
+    float least = 1e4, at = 0.0;
+    for ( int i = 1; i < ${WAY}; i ++ ) {
+      vec2 a = uWay[ i - 1 ].xy, b = uWay[ i ].xy - a; float l = dot( b, b ); if ( l < 0.01 ) continue;
+      float t = clamp( dot( p - a, b ) / l, 0.0, 1.0 ); vec2 o = p - a - b * t; float s = dot( o, o ); if ( s < least ) { least = s; at = mix( uWay[ i - 1 ].z, uWay[ i ].z, t ); }
+    }
+    float on = uWay[ 0 ].w * ( 1.0 - smoothstep( 300.0, 800.0, least ) ) * ( 1.0 - smoothstep( ${(WAY_GAP * (WAY - 3)).toFixed(1)}, ${(WAY_GAP * (WAY - 1)).toFixed(1)}, at - uWay[ 0 ].z ) );
+    side = mix( side, vec3( 0.5, 1.0, 0.07 ), on ); run = mix( run, 1.5 * comet( uTime * 15.0 - at, 21.0 ), on );
+  }
+  float fear = uFoe.z * ( 1.0 - smoothstep( 9.0, 27.0, distance( p, uFoe.xy ) ) ); side = mix( side, vec3( 1.0, 0.03, 0.02 ), fear ); run = mix( run, 0.6 + 0.6 * sin( uTime * 7.0 ) * ( 1.0 - uStill ), fear );
 }
 #if LEVEL > 0
 /** The lid of a drain, q from its middle: a ring of iron around a plate with studs, and round holes. x: how much of the pixel it is, y: how much of that a gap or a hole, z: the part of it that is a hole; the slope of the iron goes to n. */
@@ -154,7 +168,7 @@ void ground() {
   vec4 f = max( fwidth( d ), vec4( 0.004 ) );
   if ( d.b > 0.18 ) discard;
   // the streets of the old town are turned by five degrees and a half, and so are its slabs
-  vec2 r = mat2( 0.9954, 0.0958, -0.0958, 0.9954 ) * p; vec2 fr = fwidth( r ); float pix = max( fr.x, fr.y ); vec4 life = lifeAt( p ); float q = loud( p ) * life.r * life.r;
+  vec2 r = mat2( 0.9954, 0.0958, -0.0958, 0.9954 ) * p; vec2 fr = fwidth( r ); float pix = max( fr.x, fr.y ); vec4 life = lifeAt( p ); float free = loud( p ), q = free * life.r * life.r;
   vec4 big = fine( p, 0.0, 1.0 / 71.0 ), mid = fine( p.yx, 0.0, 1.0 / 17.0 );
   vec3 light = glowAt( p ) + tentAt( p, uTime ) * 0.9;
   float flood = flooded( p ), road = cover( d.r, f.r ), lawn = cover( d.g + ( mid.a - 0.5 ) * 0.35, f.g ) * ( 1.0 - road ), pool = 0.0, high = 0.5;
@@ -177,8 +191,12 @@ void ground() {
   vec3 toEye = inverseTransformDirection( normalize( vViewPosition ), viewMatrix ); float lean = clamp( dot( toEye.xz, g ) / max( toEye.y, 0.05 ), -5.0, 7.0 ) * firm * ( 1.0 - smoothstep( FINE_AT * 0.5, FINE_AT * 0.9, gFar ) );
   // along the kerb, measured so that a joint stands at a right angle to it
   float stoneAt = along + ( abs( g.x ) > abs( g.y ) ? - g.y : g.x ) * ( d.r + 0.15 );
+  vec4 kerbTurn = vec4( dFdx( vec2( stoneAt, d.r ) ), dFdy( vec2( stoneAt, d.r ) ) ); float stone1 = fract( stoneAt + 0.5 ), tech = free * firm * ( 1.0 - step( 0.5, mod( floor( stoneAt + 0.5 ), 12.0 ) ) );
   #endif
-  vec3 side = mix( PINK, CYAN, hue ) * ( 1.0 - 0.75 * smoothstep( 50.0, 220.0, gFar ) );
+  // the light of the kerb: its colour, how it swells just here, and how it flares around whoever runs along it
+  vec3 side = mix( PINK, CYAN, hue ); float run1 = comet( along + uTime * 9.0, 72.0 ), flare = uRide * exp( - 0.05 * dot( p - uMe.xz, p - uMe.xz ) );
+  if ( q > 0.0 && abs( d.r ) < 3.2 ) lead( p, side, run1 );
+  side *= 1.0 - 0.75 * smoothstep( 50.0, 220.0, gFar );
 
   if ( road > 0.0 ) {
     vec4 a = fine( p, ${layer(FINE.tar)} ); float wide = d.a + d.r;
@@ -190,12 +208,16 @@ void ground() {
     float lane2 = abs( abs( mod( d.r - 0.2, 3.4 ) - 1.7 ) - 0.85 ), worn2 = ( 1.0 - smoothstep( 0.12, 0.5, lane2 ) ) * step( 2.4, wide ); alb *= mix( 0.75 + 0.5 * grit.b, 1.0, 0.4 ) * ( 1.0 - 0.22 * worn2 ); rough -= 0.07 * worn2; rough += ( a.b - 0.45 ) * 0.25 * close;
     #endif
     if ( h.x > 0.55 ) { alb *= mix( 1.0, 0.55, cover( -mend, pix ) ); rough -= 0.1 * cover( -mend, pix ); alb *= 1.0 - 0.6 * line( mend, 0.025, pix ); }
+    // side streets have kept their big stones, and here and there they show where the asphalt has broken off
+    float bare = wide < 4.6 ? ( 1.0 - smoothstep( 3.5, 4.5, wide ) ) * smoothstep( 0.4, 0.55, fine( p, 0.0, 1.0 / 331.0 ).g ) : 0.0; if ( h.y > 0.85 ) bare = max( bare, smoothstep( -0.2, 0.35, - mend + 1.1 * ( mid.a - 0.5 ) ) );
+    float laid = smoothstep( 0.35, 0.65, bare + 0.3 * ( a.a - 0.7 ) );
+    if ( laid > 0.0 ) { vec4 k = fine( r, ${layer(FINE.cobble)} ); alb = mix( alb, vec3( 0.054, 0.052, 0.055 ) * ( 0.16 + 1.3 * k.b ) * ( 0.7 + 0.5 * big.g ), laid ); rough = mix( rough, 0.5 - 0.2 * k.b, laid ); a = mix( a, k, laid ); high = mix( high, k.a, laid * road ); }
     pool = smoothstep( 0.66, 0.84, big.r * 0.45 + mid.r * 0.55 + 0.14 * exp( -d.r * 1.3 ) + 0.05 * ( 0.5 - a.a ) + 0.17 * flood );
     #if LEVEL > 0
     float flat3 = 1.0; vec2 dent = vec2( 0.0 );
     if ( close > 0.0 ) {
       // where the road is old it has cracks; every second one was closed with a band of bitumen, black and smooth
-      float old = smoothstep( 0.42, 0.55, big.b * 0.75 + mid.r * 0.25 ) * close, shut = step( 0.5, big.r ), wideness = mix( 0.003 + 0.004 * mid.g, 0.017 + 0.008 * mid.g, shut ) * old, fill = clamp( ( wideness - crack ) / max( pix, 0.002 ) + 0.5, 0.0, 1.0 ) * min( 1.0, 2.0 * wideness / pix );
+      float old = smoothstep( 0.42, 0.55, big.b * 0.75 + mid.r * 0.25 ) * close * ( 1.0 - laid ), shut = step( 0.5, big.r ), wideness = mix( 0.003 + 0.004 * mid.g, 0.017 + 0.008 * mid.g, shut ) * old, fill = clamp( ( wideness - crack ) / max( pix, 0.002 ) + 0.5, 0.0, 1.0 ) * min( 1.0, 2.0 * wideness / pix );
       alb *= 1.0 - fill * mix( 0.85, 0.7, shut ); rough = mix( rough, mix( 0.7, 0.2, shut ), fill ); flat3 = 1.0 - fill * shut;
       // lids of iron over the drains, in the middle of a lane or of the road; light comes up through their holes
       vec2 k = floor( r / 11.0 ), o = hash2( k + 5.0 ), q2 = r - ( k + 0.2 + 0.6 * o ) * 11.0;
@@ -218,7 +240,11 @@ void ground() {
         for ( int i = -1; i < 2; i ++ ) { vec2 c = vAt + t * float( i ) * 0.9; lane += ( plain( c + o ).a - plain( c - o ).a ) / 6.0; }
         u = across ? p.y : p.x;
       }
-      bar = line( lane, 0.065, max( pix * 0.25, max( f.r, f.a ) ) ) * cover( 1.5 - abs( mod( u, 7.5 ) - 3.75 ), max( w.x, w.y ) );
+      bar = line( lane, 0.065, max( pix * 0.25, max( f.r, f.a ) ) ) * cover( 1.5 - abs( mod( u, 7.5 ) - 3.75 ), max( w.x, w.y ) ) * ( 1.0 - laid );
+      #if LEVEL > 0
+      // a stud of light before and behind every stroke, as on a runway: one after the other lights up
+      float stud = length( vec2( lane, abs( mod( u, 7.5 ) - 3.75 ) - 1.85 ) ), wide2 = max( pix, 0.004 ); emit += q * ( 1.0 - laid ) * mix( CYAN, vec3( 1.0 ), 0.4 ) * ( cover( 0.045 - stud, wide2 ) * min( 1.0, 0.08 / wide2 ) + 0.03 * exp( - stud * 7.0 ) ) * ( 0.7 + 7.0 * comet( uTime * 24.0 - u, 60.0 ) );
+      #endif
     }
     // people cross here: marked by Streets.add as grass within a road, which exists nowhere else, and measured across instead of to the middle
     float walk = cover( d.g, f.g ) * cover( d.r - 0.7, f.r ), beam = cover( 0.28 - abs( fract( d.a / 1.1 ) - 0.5 ) * 1.1, f.a );
@@ -234,14 +260,14 @@ void ground() {
     }
     #endif
     // what the light in the kerb throws on the wet road
-    emit += side * q * firm * exp( -d.r * 3.2 ) * 0.075;
+    emit += side * q * firm * exp( -d.r * 3.2 ) * ( 0.075 + 0.04 * run1 + 0.5 * flare );
     #if LEVEL > 0
     // Seen from the road the kerb has a side: the look goes on below the pavement until it meets the stone or the asphalt. A shadow lies where both meet.
     float foot = d.r - DEEP * lean * ( 1.0 - smoothstep( 0.6, 2.6, d.r ) ), stone = lean > 0.0 ? cover( - foot, f.r * 1.4 ) : 0.0; alb *= 0.3 + 0.7 * smoothstep( 0.0, 0.14, max( foot, 0.0 ) );
-    vec2 bumps = ( a.rg - 0.5 ) * ( 0.42 + 0.7 * close ) * flat3 + dent;
+    vec2 bumps = ( a.rg - 0.5 ) * ( 0.42 + 0.7 * close + 0.7 * laid ) * flat3 + dent;
     if ( stone > 0.0 ) {
       float up = 1.0 - clamp( d.r / max( DEEP * lean, 0.001 ), 0.0, 1.0 ), joint = line( fract( stoneAt ) - 0.5, 0.006, pix );
-      alb = mix( alb, vec3( 0.085, 0.08, 0.082 ) * ( 0.35 + 0.65 * up ) * ( 0.45 + 1.1 * grit.b ) * ( 1.0 - 0.8 * joint ), stone ); rough = mix( rough, 0.62, stone ); pool *= 1.0 - stone; emit = mix( emit, side * q * 0.05 * up, stone ); bumps = mix( bumps, ( grit.rg - 0.5 ) * 0.5, stone ); gWave *= 1.0 - stone;
+      alb = mix( alb, vec3( 0.085, 0.08, 0.082 ) * ( 0.35 + 0.65 * up ) * ( 0.45 + 1.1 * grit.b ) * ( 1.0 - 0.8 * joint ), stone ); rough = mix( rough, 0.62, stone ); pool *= 1.0 - stone; emit = mix( emit, side * q * ( 0.05 * up + tech * ( 0.5 + run1 ) * cover( 0.3 - abs( stone1 - 0.5 ), pix ) * cover( 0.16 - abs( up - 0.55 ), 0.1 ) ), stone ); bumps = mix( bumps, ( grit.rg - 0.5 ) * 0.5, stone ); gWave *= 1.0 - stone;
     }
     gN += bumps * road;
     #else
@@ -261,7 +287,11 @@ void ground() {
     #endif
     vec3 alb = mix( vec3( 0.044, 0.044, 0.05 ), vec3( 0.074, 0.069, 0.07 ), slab ) * ( 0.25 + a.b ) * ( 0.7 + 0.5 * big.g ); float rough = mix( 0.52, 0.34, big.r ) + 0.12 * ( a.b - 0.5 ); vec3 emit = vec3( 0.0 );
     alb *= mix( 1.0, 0.5, open * cover( 0.3 - band, pix ) );
+    // Modules: one field in seven of a square is a floor of metal, and along the kerb there is a piece of it every 24 metres, which has the colour of the line.
+    vec2 lot = hash2( floor( r / 8.0 ) + 3.0 ); float metal = free * open * step( 0.86, lot.x ) * cover( band - 0.34, pix ), rimmed = line( band - 0.36, 0.012, pix ) * step( 0.01, metal ); vec3 below = mix( CYAN, PINK, step( 0.6, lot.y ) );
     #if LEVEL > 0
+    float unitAt = mod( stoneAt, 24.0 ) - 12.0, unit = free * firm * step( 0.3, hash2( vec2( floor( stoneAt / 24.0 ), step( 0.5, hue ) ) ).y ) * cover( 1.2 - abs( unitAt ), pix ) * cover( 0.6 - abs( d.r + 0.95 ), f.r );
+    if ( unit > 0.0 ) { metal = unit; rimmed = line( max( abs( unitAt ) - 1.2, abs( d.r + 0.95 ) - 0.6 ) + 0.035, 0.011, max( pix, f.r ) ); below = side; }
     vec2 tip2 = vec2( 0.0 );
     if ( close > 0.0 ) {
       // Slabs from close by: no two of one colour, none quite level, with sharp joints and worn edges; a few are cracked, and there is chewing gum on them. Small stones are of all kinds of rock with sand between them.
@@ -273,11 +303,24 @@ void ground() {
       tip2 = flag * ( ( grit.rg - 0.5 ) * 0.5 + edge * 0.3 + ( own - 0.5 ) * 0.045 ) + ( 1.0 - flag ) * close * ( ( a.rg - 0.5 ) * 0.5 + ( grit.rg - 0.5 ) * 0.3 );
     }
     #endif
+    if ( metal > 0.0 ) {
+      #if LEVEL > 0
+      vec4 t = unit > 0.0 ? textureGrad( uFine, vec3( vec2( unitAt, d.r + 0.35 ) * ${(1 / FINE.plate[1]).toFixed(4)}, ${FINE.plate[0]}.0 ), kerbTurn.xy * ${(1 / FINE.plate[1]).toFixed(4)}, kerbTurn.zw * ${(1 / FINE.plate[1]).toFixed(4)} ) : fine( r, ${layer(FINE.plate)} ); tip2 *= 1.0 - metal;
+      #else
+      vec4 t = fine( r, ${layer(FINE.plate)} );
+      #endif
+      // light comes up through the grates, most of it under whoever walks there
+      float deep = 1.0 - smoothstep( 0.1, 0.45, t.a ), here = exp( - 0.3 * dot( p - uMe.xz, p - uMe.xz ) ), beat = 0.6 + 0.4 * sin( uTime * 0.9 + 40.0 * lot.y );
+      alb = mix( alb, vec3( 0.05, 0.056, 0.067 ) * ( 0.2 + 1.5 * t.b ) * ( 0.75 + 0.5 * mid.g ), metal ); rough = mix( rough, 0.42 - 0.24 * t.b, metal ); a = mix( a, t, metal );
+      emit += q * metal * below * ( deep * ( 0.9 * beat + 4.0 * here ) + 0.05 * here + rimmed * ( 0.7 + 1.6 * here ) );
+    }
     // the kerb is a long stone of its own
     float kerb = cover( d.r + 0.3, f.r );
     #if LEVEL > 0
     float mine = hash2( vec2( floor( stoneAt + 0.5 ), step( 0.5, hue ) ) ).x, chip = 0.006 + 0.012 * mid.g * grit.a;
     alb = mix( alb, vec3( 0.1, 0.096, 0.095 ) * ( 0.75 + 0.4 * mine ) * mix( 0.6 + 0.4 * mid.a, 0.45 + 1.05 * grit.b, close ) * ( 1.0 - 0.8 * line( d.r + 0.29, 0.007, f.r ) ) * ( 1.0 - 0.8 * line( fract( stoneAt ) - 0.5, 0.006, pix ) ), kerb );
+    // every twelfth one is a module: dark metal with slits behind the line
+    alb = mix( alb, vec3( 0.03, 0.034, 0.042 ) * ( 0.6 + 0.8 * grit.b ), kerb * tech * cover( 0.47 - abs( stone1 - 0.5 ), pix ) ); emit += side * q * tech * ( 0.5 + 1.5 * run1 ) * cover( 0.3 - abs( stone1 - 0.5 ), pix ) * cover( 0.04 - abs( d.r + 0.235 ), f.r ) * mix( cover( 0.22 - abs( fract( stoneAt * 14.0 ) - 0.5 ), pix * 14.0 ), 0.44, smoothstep( 0.02, 0.05, pix ) );
     // its edges are worn round, and they glint
     tip2 = mix( tip2, ( grit.rg - 0.5 ) * 0.4 * close + g * firm * ( smoothstep( -0.03 - chip, 0.0, d.r ) - 0.6 * ( 1.0 - smoothstep( -0.29, -0.27, d.r ) ) ) * 0.4, kerb );
     #else
@@ -286,7 +329,7 @@ void ground() {
     rough = mix( rough, 0.3, kerb );
     // a thin tube of light in a groove of the kerb, with a slow swell that runs along it
     float rim = d.r + 0.15, tube = q * firm; alb *= 1.0 - 0.75 * line( rim, 0.035, f.r ) * tube;
-    emit += side * tube * ( line( rim, 0.011, f.r ) * ( 2.6 + 3.2 * comet( along + uTime * 9.0, 72.0 ) ) + exp( -abs( rim ) * 9.0 ) * 0.09 );
+    emit += side * tube * ( line( rim, 0.011, f.r ) * ( 2.6 + 3.2 * run1 ) + exp( -abs( rim ) * 9.0 ) * ( 0.09 + 0.05 * run1 ) ) + ( side * 0.7 + 0.3 ) * tube * flare * ( line( rim, 0.022, f.r ) * 9.0 + exp( - abs( rim ) * 6.0 ) * 0.5 );
     pool = max( pool, smoothstep( 0.74, 0.88, big.r * 0.6 + mid.g * 0.4 + 0.12 * ( 0.6 - a.a ) + 0.2 * flood ) * ( 1.0 - kerb ) );
     if ( lit > 0.0 && kerb < 1.0 ) {
       vec2 e = 0.5 - abs( fract( slot ) - 0.5 ); float gap = min( e.x, e.y );
@@ -297,10 +340,10 @@ void ground() {
       // it lights the stones from their edges, and where joints meet a point stays awake a little longer
       glow += shine * slab * ( 0.22 * exp( - gap * 7.0 ) * ( 0.3 + a.b ) + 7.0 * step( 0.5, own.y ) * ( 1.0 - smoothstep( 0.012, 0.022 + pix, max( e.x, e.y ) ) ) );
       #endif
-      emit += glow * ( 1.0 - kerb );
+      emit += glow * ( 1.0 - kerb ) * ( 1.0 - metal );
     }
     // traces of light in the joints, here and there; on a square everywhere
-    float some = max( smoothstep( 0.62, 0.72, big.g ), open * 0.8 ) * ( 1.0 - kerb ) * q * smoothstep( 0.4, 0.8, -d.r );
+    float some = max( smoothstep( 0.62, 0.72, big.g ), open * 0.8 ) * ( 1.0 - kerb ) * ( 1.0 - metal ) * q * smoothstep( 0.4, 0.8, -d.r );
     if ( some > 0.0 ) {
       vec4 t = fine( r, ${layer(FINE.trace)} ); float w = t.a * ${TRACE_REACH.toFixed(2)}, thin = max( abs( t.r - 0.5 ) * ${(TRACE_REACH * 2).toFixed(2)}, w - 0.05 ), on = comet( t.g * 9.0 - uTime * 1.6 + t.b * 40.0, 14.0 ) + wake.x * 0.9 + wake.y * 0.35;
       vec3 tint = mix( CYAN, mix( PINK, vec3( 0.42, 0.08, 1.0 ), 0.5 ), step( 0.62, t.b ) );

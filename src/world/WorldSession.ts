@@ -35,6 +35,7 @@ import type { Taxi } from './guide/Taxi';
 import type { Ghost, Row } from './online/creatures';
 import type { Robots } from './view/city/LifeRobots';
 import { calm } from './fight/passerby';
+import { glide, lifted, LIT, onLine } from './play/glide';
 import { LANDS, River, roll } from './play/hull';
 import { coarse, soar } from './play/soar';
 import { services } from './view/city/RidesPlan';
@@ -652,11 +653,16 @@ export class WorldSession {
 
   /** whether the last step was one of somebody who wants to run */
   private hurries = false;
+  /** light that somebody has gathered by running on the line in the kerb, 0 to 1: it makes them faster */
+  light = 0;
   private step(input: WorldInput) {
     const { camera: { facing, high } } = this, asked = input.intent(), { right, ahead, up, run, jump } = this.brawl?.holds ? { ...asked, right: 0, ahead: 0, jump: false } : asked; this.goes = !!(right || ahead);
     if (this.course !== null) { const off = Math.atan2(Math.sin(facing - this.course), Math.cos(facing - this.course)); if (!this.goes || Math.abs(off) < 0.01) this.course = null; else if (!high) this.course += off * 0.1; }
     const yaw = this.course ?? facing, s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
-    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 };
+    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 }, { mover: me } = this;
+    // in a jump nothing is gathered, and nothing is lost
+    if (!run || !this.goes || me.grounded || !this.light) this.light = glide(this.light, run && this.goes && me.grounded && !this.seat && !cheats.fly && !this.brawl?.active && onLine(this.ground.kerb(me.x, me.z)) && !calm(me.x, me.z) && (this.view.districts?.at(me.x, me.z, 'strom') ?? 1) > LIT);
+    if (run) wish.speed *= lifted(this.light);
     if (this.seat && (cheats.fly || this.brawl?.holds)) this.rise(true); if (this.sinks) { if (cheats.fly || this.brawl?.holds) this.sinks = null; else { this.sink(this.sinks); return; } }
     if (this.seat) { this.sits(this.seat, wish, { right, ahead, up, run }); return; }
     // nobody climbs stairs in the air: the picture is always where the body is
@@ -777,7 +783,7 @@ export class WorldSession {
       return;
     }
     if (this.rides(dt, turned)) return;
-    camera.rush = 0; this.faced = null;
+    camera.rush = this.light * 0.4; this.faced = null;
     if (this.train(dt, turned)) return;
     if (!cab || cab.phase === 'none') { camera.away = 0; return; }
     const film = cab.film; cab.update(dt, this.ground, mover); camera.away = cab.aboard ? RIDE : 0; camera.hull = null;

@@ -98,6 +98,7 @@ import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
 import { AGAIN, LightRun } from '@/world/view/LightRun';
+import { KerbLine } from '@/world/view/KerbLine';
 import { openSpots, Repairs } from '@/world/view/Repairs';
 import { Desks } from '@/world/view/Desks';
 import { Duties } from '@/world/view/Duties';
@@ -714,6 +715,13 @@ export function WorldScreen() {
   const navi = useNavi(ready, atlas, useCallback((place: string) => setNote(tr('Du bist da: {place}', { place: tr(place) })), []));
   /** what somebody is doing leads there */
   const target = () => { if (!ready) return null; const { x, z } = ready.mover, j = errand?.job; return j ? j.leads(x, z) : way ?? leads(x, z) ?? tale.tale?.goal ?? null; };
+  const aims = useRef(target); useEffect(() => { aims.current = target; });
+  // what the line of light in the kerb says
+  useEffect(() => {
+    if (!ready || !navi) return;
+    const line = new KerbLine({ navi, light: () => ready.light, goal: () => aims.current(), dark: () => (test ? [] : openSpots(mineNow()).map((o) => o.spot)), foes: () => { const { beaten } = useScenes.getState(); return rivals?.places.filter((r) => !beaten.includes(r.id)) ?? []; }, onFull: () => setNote('Lichtlauf! Solange Du auf der Linie am Bordstein rennst, bist Du schneller.') });
+    ready.extras.push(line); return () => { ready.extras.splice(ready.extras.indexOf(line), 1); line.dispose(); };
+  }, [ready, navi, rivals, test]);
   useEffect(() => { if (ready && !test) void refresh(); }, [ready, test]);
   /** said once each time the line breaks: what is earned from here on is not handed in later */
   const was = useRef(live);

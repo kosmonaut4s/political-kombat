@@ -7,6 +7,21 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Berlin unter Deinen Füßen',
+    points: [
+      'Die Lichtlinie am Bordstein hat jetzt eine Aufgabe: Sie zeigt Dir den Weg. Hast Du ein Ziel, wird sie grün, und Lichter laufen darauf zu. Ohne Ziel führt sie Dich zur nächsten dunklen Stelle, die Du reparieren kannst.',
+      'Lichtlauf: Wer auf der Linie am Bordstein rennt, lädt sich auf und wird fast anderthalbmal so schnell. Die Linie flammt um Dich herum auf.',
+      'Die Linie warnt auch: Steht ein Gegner in der Nähe, den Du noch nicht besiegt hast, pocht sie dort rot.',
+      'Neuer Boden: Asphalt, Mosaikpflaster und Großsteinpflaster haben echte Steine, Fugen und Kratzer. In kleinen Straßen und an Abbrüchen kommt das alte Kopfsteinpflaster hervor.',
+      'Technik im Boden: Metallplatten mit Licht von unten, leuchtende Steine im Bordstein und Lichtpunkte in den Strichen der Fahrbahn.',
+      'Neue Minikarte: quer, größer und unten rechts. Sie zeigt Dein Blickfeld, ein Raster von 50 Metern, Norden in Gold und die Meter bis zum Ziel. Am Handy bleibt sie oben, weil unten die Daumen liegen.',
+    ],
+    places: [
+      { id: 'bordstein', x: -237, z: 781, heading: 5.06, title: 'Lichtlauf am Bordstein', text: 'Stell Dich auf die leuchtende Linie am Bordstein und renn los. Nach einer Sekunde bist Du schneller.' },
+      { id: 'boden-neu', x: 986, z: 557, heading: 1.61, title: 'Neuer Boden', text: 'Schau beim Gehen nach unten: Steine, Fugen, Metallplatten mit Licht und die Linie am Bordstein.' },
+    ],
+  },
+  {
     version: '0.19.0', title: 'Berlin lebt wieder',
     points: [
       'Der Alexanderplatz ist dunkel, leer und kaputt, und Du bringst ihn zurück ins Licht, auch allein und in wenigen Minuten. 14 Stellen warten auf Dich. Was Du reparierst, bleibt für Dich hell, und jeder sieht seinen eigenen Fortschritt.',
