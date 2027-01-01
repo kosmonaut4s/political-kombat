@@ -13,6 +13,7 @@ import { type Body, Surroundings } from '@/world/sound/Surroundings';
 import { CitySound, type CitySoundOptions, type Vehicle } from '@/world/sound/CitySound';
 import { CAST } from '@/world/people/cast';
 import { drift, type Mood, moodAt, QUARTERS } from '@/world/sound/quarters';
+import { type Hum, SNAPS } from '@/world/sound/machines';
 import { underfoot } from '@/world/sound/underfoot';
 import { dice } from '@/world/view/city/StreetsDice';
 import type { Cab } from '@/world/play/seat';
@@ -178,6 +179,19 @@ describe('the sounds of the city', () => {
     const at = (avatar: number, clip: string, d = 2) => open({ people: () => [{ x: 120 + d, z: 300, clip, avatar, own: 0.4 }], cabs: () => [cab], robots: () => [{ x: 120, z: 296 + d }] });
     for (const [avatar, clip, id] of [[man, 'talk', 'sayM'], [woman, 'phone', 'sayF'], [woman, 'laugh', 'laughF'], [man, 'laugh', 'laughM']] as const) { const o = at(avatar, clip); await stay(o, 20, () => [120, 300]); expect(names(o.c.made).filter((n) => /^(say|laugh)/.test(n))).toEqual([id]); expect(names(o.c.made)).toEqual(expect.arrayContaining(['beep', 'taxi'])); }
     for (const o of [at(man, 'walk'), at(man, 'talk', 30)]) { await stay(o, 20, () => [120, 300]); expect(names(o.c.made).filter((n) => /^(say|laugh)/.test(n))).toEqual([]); }
+  });
+  it('hear drones and swarms on their side and from above, softer the farther, as one of each kind, and the own one wherever it is', async () => {
+    const d: Hum = { bed: 'drone', id: 1, x: 126, y: 5, z: 300, level: 0.6, rate: 1 }, level = async (...all: Hum[]) => { const o = open({ machines: () => all, at: () => ({ y: 0, time: 0 }) }); await stay(o, 2, () => [120, 300]); return o.c.on().filter((m) => m.id === all[0].bed).map((m) => m.level); };
+    const [near_] = await level(d), [far] = await level({ ...d, x: 160 }), [high] = await level({ ...d, y: 40 }); expect(near_).toBeGreaterThan(far); expect(near_).toBeGreaterThan(high); expect(far).toBeGreaterThan(0); expect(await level({ ...d, x: 200 })).toEqual([]);
+    expect(await level({ ...d, x: 400, own: true })).toEqual([0.6]); expect(await level(...Array.from({ length: 9 }, (_, i) => ({ ...d, id: i, x: 124 + i })))).toHaveLength(1); expect(await level({ ...d, bed: 'swarm', x: 150, y: 28 })).toHaveLength(1);
+    const v = { ...d, x: 60 }, o = open({ machines: () => [{ ...v }] }), rate = () => rateOf(o.c.on().find((m) => m.id === 'drone')!); let comes = 0; await stay(o, 9, () => [120, 300], (t) => { v.x = 60 + t * 14; if (t === 3) comes = rate(); }); expect(comes).toBeGreaterThan(rate()); expect(rate()).toBeGreaterThan(0.9);
+    const quiet = open({ machines: () => (['drone', 'swarm', 'brush', 'servo'] as const).map((bed) => ({ ...d, bed, x: -60, z: 562, own: bed === 'drone' })) }); await stay(quiet, 5, () => [-60, 560]); expect(names(quiet.c.made)).toEqual(['rain', 'wind']);
+  });
+  it('let every plate of a taxi lock when it is seen to, once, there and back', async () => {
+    const cab = { x: 124, y: 0, z: 300, solid: 0, morph: 0 } as Cab, o = open({ cabs: () => [cab] }), snaps = () => o.c.made.filter((m) => m.id === 'snap').map((m) => m.begin); await stay(o, 2, () => [120, 300]); expect(snaps()).toEqual([]);
+    const from = o.c.ctx.currentTime; o.s.update(0.1, 120, 300, 0); await stay(o, 4, () => [120, 300], (t) => { cab.morph = Math.min(1, t / 3.2); }); const there = snaps(); expect(there.length).toBeGreaterThan(SNAPS.length - 3); expect(there.length).toBeLessThanOrEqual(SNAPS.length);
+    for (const t of there) expect(Math.min(...SNAPS.map((h) => Math.abs(t - from - h * 3.2)))).toBeLessThan(0.07);
+    await stay(o, 1, () => [120, 300]); await stay(o, 3, () => [120, 300], (t) => { cab.morph = Math.max(0, 1 - t / 2.4); }); /* seven of them let go within a third of a second: not each gets a voice then */ expect(snaps().length - there.length).toBeGreaterThan(9); expect(snaps().length - there.length).toBeLessThanOrEqual(SNAPS.length);
   });
   it('are only wind and rain at the memorial with everything there is, and nine voices are enough for a weak device', async () => {
     const all = (x: number, z: number): Partial<CitySoundOptions> => ({ people: () => Array.from({ length: 20 }, (_, i) => ({ x: x + 1 + (i % 5), z, clip: 'talk', avatar: i % 4, own: i / 20 })), robots: () => [{ x, z: z + 2 }], cabs: () => [{ x, y: 2, z: z + 5, solid: 1 } as Cab], ride: () => ({ kind: 'moto', speed: 12 }), vehicles: () => (['tram', 'watertaxi', 'policeboat'] as const).map((kind) => ({ kind, x, y: 0, z: z + 6, speed: 8 })) });

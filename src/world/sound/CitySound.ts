@@ -7,6 +7,7 @@ import { CAST } from '../people/cast';
 import { DRIVES } from '../play/drive';
 import { type Cab, isCar, isHull, isSky, type KerbRide, type Ride, type SkyRide } from '../play/seat';
 import { drift, type Mood, moodAt } from './quarters';
+import { type Hum, REACH, SNAPS } from './machines';
 import { heard, LoopMusic } from './roofMusic';
 import { type Body, near, Surroundings } from './Surroundings';
 import { underfoot } from './underfoot';
@@ -23,6 +24,8 @@ const FAINT = 0.02;
 const SOUND = 340, LATEST = 1.2, LARGE = 50, STRIDE = 0.74;
 /** Metres up to which a car is heard when it passes, and seconds before and after in which it changes sides. */
 const PASSES = 20, SWING = 0.6;
+/** Metres up to which the plates of a taxi are heard as they lock, the speed at which a drone sings highest, and how high the ears are. */
+const LOCKS = 40, RUSH = 18, EARS = 1.6;
 /** Seconds a flight over the city takes. */
 const FLIGHT = 18;
 /** Seconds in which one quarter turns into the next. */
@@ -75,6 +78,8 @@ export interface CitySoundOptions {
   ride?(): { kind: Ride; speed: number; /** the turbo */ burn?: boolean; /** metres a second sideways */ slide?: number; /** how high it turns within its gear, 0 to 1; none without gears */ revs?: number } | null;
   /** the little helpers that can be seen */
   robots?(): readonly Body[];
+  /** drones, swarms and working robots, see machines.ts */
+  machines?(): readonly Hum[];
   /** Trams and boats. Without it there are none. */
   vehicles?(): readonly Vehicle[];
   /** how much of the city sounds there, from 0 to 1: a district that sleeps has wind and rain only */
@@ -114,6 +119,8 @@ export class CitySound {
   private cab: Cab | null = null; private cx = 0; private cy = 0; private cz = 0;
   /** metres to each kind of vehicle at the last look, and seconds until a tram rings again */
   private readonly far = new Map<CityId, number>(); private bell = 0;
+  /** of each kind of machine the one that was heard last, and how far away it was; and how far each taxi had changed, and up to where its plates have been heard */
+  private readonly last = new Map<Hum['bed'], { h: Hum; d: number }>(); private readonly folds = new WeakMap<Cab, { at: number; till: number }>();
   /** for everything in the streets, and for the audience of a fight, which goes on while the world stands still */
   private street: GainNode | null = null; private stand: GainNode | null = null;
   private fans: ReturnType<typeof setInterval> | undefined;
@@ -138,7 +145,7 @@ export class CitySound {
     if (this.passed < LOOK) return;
     const s = this.passed, { around } = this; this.passed = 0;
     const desk = this.open(); if (!desk || around.empty) return;
-    if (!this.cuts.has('plate')) { this.cut(desk, 'plate'); this.cut(desk, 'cobble'); } // a step cannot wait for its sound
+    if (!this.cuts.has('plate')) for (const id of ['plate', 'cobble', 'snap'] as const) this.cut(desk, id); // a step and a lock cannot wait for their sound
     around.listen(x, z, this.o.people?.() ?? NOBODY);
     this.sin = heading === undefined ? 0 : Math.sin(heading); this.cos = heading === undefined ? 0 : Math.cos(heading); this.busy = this.hushed ? 0 : (1 - around.calm) * (this.o.lively?.(x, z) ?? 1);
     const { mood } = this; moodAt(x, z, this.goal); drift(mood, this.goal, this.fresh ? Infinity : s, DRIFT); this.fresh = false; if (!this.o.desk) audio.setIntensity(mood.music * this.busy);
@@ -157,9 +164,9 @@ export class CitySound {
     this.want('neon', busy * 0.6 * mood.light * neon.level, neon); this.want('holo', busy * 0.6 * mood.light * screen.level, screen); this.want('water', busy * water.level, water); this.want('stall', busy * 0.9 * stall.level, stall); this.want('vent', busy * 0.6 * vent.level, vent);
     const light = this.o.light?.() ?? 0; this.want('glide', busy * 0.6 * light, undefined, 0.65 + 0.55 * light, true);
     const moved = Math.hypot(x - this.x, z - this.z) / s; this.x = x; this.z = z;
-    this.ride(desk, s); this.motors(desk, s); this.others(desk, s); this.fly(desk, s); this.settle(desk);
+    this.ride(desk, s); this.motors(desk, s); this.machines(s, at ? at.y + EARS : null); this.others(desk, s); this.fly(desk, s); this.settle(desk);
     // nobody drives past, rings or calls at a memorial
-    if (busy > 0.5) { this.drive(desk, s); this.rare(desk, s, moved); this.people(desk, s); }
+    if (busy > 0.5) { this.fold(desk, s); this.drive(desk, s); this.rare(desk, s, moved); this.people(desk, s); }
   }
 
   /** A foot of the player comes down at a height of `y`. false where the ground has no sound of its own, or that is still on its way. */
@@ -213,6 +220,25 @@ export class CitySound {
       // one that is suddenly nearer is another one
       this.want(bed, busy * (0.45 + 0.55 * Math.min(1, v.speed / usual)) * near(d, full, most), from, (0.7 + 0.35 * Math.min(1.3, v.speed / usual)) * (Math.abs(comes) < 40 ? 340 / (340 - comes) : 1));
       if (v.kind === 'tram' && busy > 0.5 && d < RINGS && comes > 2 && comes < 40 && this.bell <= 0 && this.shot(desk, 'tram', { gain: 0.5 * near(d, 8, 60), pan: this.side(from.dx, from.dz) })) this.bell = AGAIN;
+    }
+  }
+
+  /** What flies and works by itself: of each kind the nearest, so that a swarm is one sound however many there are. `ears`: how high the listener is. */
+  private machines(s: number, ears: number | null) {
+    const { x, z, busy, last } = this, next = new Map<Hum['bed'], { h: Hum; d: number }>();
+    for (const h of this.o.machines?.() ?? []) { const d = h.own ? 0 : Math.hypot(h.x - x, h.z - z, ears === null ? 0 : h.y - ears); if (d < (next.get(h.bed)?.d ?? REACH[h.bed]![1])) next.set(h.bed, { h, d }); }
+    for (const [bed, { h, d }] of next) {
+      const [full, most] = REACH[bed]!, was = last.get(bed), same = was?.h.id === h.id ? was : null, comes = same ? (same.d - d) / s : 0, v = same ? Math.hypot(h.x - same.h.x, h.y - same.h.y, h.z - same.h.z) / s : 0;
+      this.want(bed, busy * h.level * near(d, full, most), h.own ? undefined : { dx: h.x - x, dz: h.z - z }, h.rate * (bed === 'drone' ? 1 + 0.16 * Math.min(1, v / RUSH) : 1) * (Math.abs(comes) < 40 ? 340 / (340 - comes) : 1), h.own);
+    }
+    last.clear(); for (const [bed, e] of next) last.set(bed, e);
+  }
+
+  /** The plates of a taxi lock one after the other, each in the moment in which it is seen to do so; on the way back they let go. */
+  private fold(desk: Desk, s: number) {
+    for (const c of this.o.cabs?.() ?? []) {
+      const f = this.folds.get(c) ?? { at: c.morph, till: c.morph }, go = (c.morph - f.at) / s, to = c.morph + go * s, d = Math.hypot(c.x - this.x, c.z - this.z); this.folds.set(c, { at: c.morph, till: go ? to : c.morph });
+      if (go && d < LOCKS) for (const h of SNAPS) if ((h > f.till && h <= to) || (h < f.till && h >= to)) this.shot(desk, 'snap', { gain: this.busy * (go > 0 ? 0.6 : 0.4) * near(d, 5, LOCKS) * between(0.75, 1), pan: this.side(c.x - this.x, c.z - this.z), rate: between(0.9, 1.1) * (go > 0 ? 0.92 + 0.16 * h : 0.85), wait: Math.max(0, (h - c.morph) / go) });
     }
   }
 
