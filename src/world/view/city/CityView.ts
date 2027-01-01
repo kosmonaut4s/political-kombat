@@ -125,7 +125,7 @@ export class CityView implements View {
   spread(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }) { this.carpet?.dispose(); this.carpet = new Carpet(plan, area); this.world.add(this.carpet.mesh); if (this.gr.quality.id !== 'LOW') this.gr.gl.initTexture(this.carpet.texture); const { uPlan, uArea } = this.streets.plain.material.uniforms; uPlan.value = this.carpet.texture; uArea.value.set(area.x0, area.z0, area.x1 - area.x0, area.z1 - area.z0); }
   /** The player is below the city, in light of this colour. */
   under(glow: Color, dt: number) { this.air.under(glow, dt); }
-  stage(at: Stage | null) { this.people.crowd.stage = this.life.fight = at; }
+  stage(at: Stage | null) { this.people.crowd.stage = at; this.life.fight = at?.robots ? null : at; }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
 
   /**

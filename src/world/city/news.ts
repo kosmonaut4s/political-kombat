@@ -12,8 +12,14 @@ export const NEWS: readonly News[] = [
       'Das Robotertaxi ist ein neues Auto: weißer Perlmuttlack, Flügeltüren, Glas, in dem sich die Stadt spiegelt, und ein echter Innenraum mit Ledersitzen. Der Roboter bleibt darin zu Hause: Seine Augen blinzeln vorn aus dem Kühler und aus dem Armaturenbrett.',
       'Aus 38 Platten wird ein Taxi: Zuerst zeichnet der Roboter den Umriss aus Licht auf den Boden. Dann schieben sich Boden, Räder, Sitze, Heck und Front heraus, die Türen schwingen von oben herab, und der Lack läuft von vorn nach hinten darüber. Jede Platte rastet mit Funken ein. Alle Mitspieler sehen dasselbe.',
       'Im Flug klappen die Räder flach und werden zu leuchtenden Triebwerken. Auf dem Dach steht TAXI als Hologramm, darum läuft eine Schrift mit den Versprechen vom Amt für Fortbewegung. Wer einsteigt, fährt hinter dunklem Glas: Hinten steht dann BESETZT.',
+      '33 Roboter arbeiten jetzt in der Stadt: Kehrroboter vom Amt für Glanz, Lampenputzer vom Lichtamt, Wahlhelfer mit schwebender Urne, das Bürgeramt auf Rädern und Demo-Roboter mit Leuchtschild. Jeder hat seine eigene Runde, und alle Mitspieler sehen ihn an derselben Stelle.',
+      'Sprich sie mit E an. Der Kehrroboter zeigt, was Politiker so verlieren, der Lampenputzer schickt eine Lichtwelle von Laterne zu Laterne, der Wahlhelfer zählt mehr Stimmen als Wähler, am Bürgeramt ziehst Du eine Nummer, und der Demo-Roboter trägt Deinen Spruch. Passanten kommen dazu und jubeln.',
+      'Wo der Kehrroboter war, glänzt das Pflaster wie ein Spiegel. Wer alle fünf Stempel auf dem Laufzettel hat, gibt ihn beim Bürgeramt ab. Die kleinen Lieferroboter zeigen auf Wunsch, was im Paket ist.',
     ],
-    places: [],
+    places: [
+      { id: 'roboter-potsdamer', x: -199, z: 1036, heading: 0.35, title: 'Roboter bei der Arbeit', text: 'Hier fahren ein Kehrroboter, ein Bürgeramt und ein Demo-Roboter. Sprich jeden mit E an. Zieht das Kehren eine spiegelnde Spur? Kommen Leute und jubeln?' },
+      { id: 'roboter-licht', x: 926, z: 646, heading: -0.3, title: 'Lichtshow der Laternen', text: 'Such den orangen Roboter mit dem Arm und drück „Mach mal Licht!“. Ringe laufen über den Platz, und aus jeder Laterne steigt eine Lichtsäule.' },
+    ],
   },
   {
     version: '0.19.0', title: 'Berlin lebt wieder',

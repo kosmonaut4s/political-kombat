@@ -1,7 +1,7 @@
-import { BoxGeometry, type BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Material, Mesh, SphereGeometry } from 'three';
+import { BoxGeometry, type BufferGeometry, Color, DynamicDrawUsage, Float32BufferAttribute, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, type Material, Mesh, type Object3D, PerspectiveCamera, Scene, SphereGeometry, WebGLRenderTarget } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { DUSK_GLSL } from './PropsTrees';
-import { GLOW_GLSL } from './shared';
+import { GLOW_GLSL, type Shared } from './shared';
 
 export type Rgb = readonly [number, number, number];
 /** Gives every corner of a shape its colour, what it does in the dark (`glow`), and the limb or the kind it belongs to (`own`). */
@@ -28,6 +28,12 @@ export function copies(shape: BufferGeometry, mat: Material, most: number, names
   names.forEach((name, i) => geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, 4, i * 4)));
   const mesh = new Mesh(geometry, mat); mesh.frustumCulled = false; mesh.visible = false;
   return { mesh, data, show(n) { mesh.visible = n > 0; geometry.instanceCount = n; if (n) { buffer.clearUpdateRanges(); buffer.addUpdateRange(0, n * each); buffer.needsUpdate = true; } } };
+}
+
+/** Has the shader of something made beside the pictures, before it is seen in one: the world is not drawn straight onto the screen, and other colours need another program. `root`: where it will be. */
+export async function warm(s: Shared, root: Object3D, mesh: Mesh): Promise<void> {
+  const { gl } = s.gr, target = new WebGLRenderTarget(1, 1), old = gl.getRenderTarget(), stage = new Group(); let top = root; while (top.parent) top = top.parent;
+  stage.add(mesh); mesh.visible = true; gl.setRenderTarget(target); const ready = s.gr.prepare(stage, new PerspectiveCamera(), top instanceof Scene ? top : undefined); gl.setRenderTarget(old); target.dispose(); await ready; mesh.visible = false;
 }
 
 export const fog = () => ({ fogColor: { value: new Color() }, fogDensity: { value: 0 } });

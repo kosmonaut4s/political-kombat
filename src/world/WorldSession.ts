@@ -33,7 +33,8 @@ import type { Fest } from './view/Fest';
 import { OVER as ROOF, Passenger } from './guide/Passenger';
 import { Kerb, type Taxi } from './guide/Taxi';
 import type { Ghost, Row } from './online/creatures';
-import type { Robots } from './view/city/LifeRobots';
+import type { Workers } from './guide/workers';
+import type { Robot, Robots } from './view/city/LifeRobots';
 import { calm } from './fight/passerby';
 import { LANDS, River, roll } from './play/hull';
 import { coarse, soar } from './play/soar';
@@ -76,7 +77,7 @@ export interface View extends Keeper {
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; /** who has come to see something, moved by whoever asked them */ watchers: readonly RoofGuest[]; shows(p: Person): boolean; /** where a film is played on a roof */ stage: { x: number; z: number } | null; /** what they are made of, once some of them are there */ readonly drawn: readonly Object3D[]; /** the same figures below the city, where they are other people */ dive(to: Object3D | null): void; below(folk: Folk, f: Frame, glow: Color): void };
   /** the little robots that help, and the secret files that are not there any more */
-  readonly life?: { readonly robots: Robots; readonly taxi: Taxi; roll(x: number, z: number): number | null; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; cabs: readonly Cab[]; cabOf(from: number): Ghost | undefined; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
+  readonly life?: { readonly robots: Robots; readonly taxi: Taxi; readonly workers: Workers; parcel(b: Robot): void; roll(x: number, z: number): number | null; found: readonly string[]; /** the other players, and what belongs to them */ others: readonly { x: number; z: number }[]; cabs: readonly Cab[]; cabOf(from: number): Ghost | undefined; hear(from: number, rows: readonly Row[]): void; tell(): Row[] };
   readonly cars?: { readonly traffic: (Fleet & { readonly roads: Roads }) | null; /** cars that somebody can take, see Cars */ readonly taken: { onMove: ((m: Moving) => void) | null; moved(all: readonly Moved[]): void }; nearest(x: number, z: number, reach: number): Offer<CarRide> | null; pace(car: number): number; take(o: Offer<CarRide>): boolean; lead(at: Partial<Driven>): void; leave(stay: boolean): void; lend(kind: CarRide, car: number): Lent; solids(x: number, z: number): readonly Solid[] };
   /** what comes off everything that is driven */
   readonly fx?: { ride(id: string | number, kind: Ride, x: number, y: number, z: number, heading: number, b: Bearing, dt: number, grounded: boolean): void; crash(x: number, y: number, z: number, nx: number, nz: number, power: number, ground: number): void; land(x: number, y: number, z: number, wide: number, power: number): void };
@@ -725,7 +726,7 @@ export class WorldSession {
   private obstacles() {
     const { x, z } = this.mover, door = this.wheel && doorNear(x, z, 24); if (this.under.on) { this.ground.moving = []; return; }
     // nobody drives down the stairs
-    this.ground.moving = [...(door ? [STANDS[DOORS.indexOf(door)]] : []), ...(this.view.rides?.solids(this.day, x, z) ?? []), ...(this.view.cars?.solids(x, z) ?? []), ...(this.view.sky?.taken.solids(x, z) ?? []), ...(this.view.props?.solids(x, z) ?? []), ...(this.view.revival?.solids(x, z) ?? []), ...this.extras.flatMap((e) => e.solids?.(x, z) ?? [])];
+    this.ground.moving = [...(door ? [STANDS[DOORS.indexOf(door)]] : []), ...(this.view.rides?.solids(this.day, x, z) ?? []), ...(this.view.cars?.solids(x, z) ?? []), ...(this.view.sky?.taken.solids(x, z) ?? []), ...(this.view.props?.solids(x, z) ?? []), ...(this.view.revival?.solids(x, z) ?? []), ...(this.view.life?.workers.solids(x, z) ?? []), ...this.extras.flatMap((e) => e.solids?.(x, z) ?? [])];
   }
 
   private loop = (now: number) => {

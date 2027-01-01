@@ -83,3 +83,21 @@ test('Berlin: whoever is hit in the street hits back or runs, at once and withou
   await expect(page.getByTestId('brawl')).toBeVisible(); await expect(page.getByTestId(/^challenge/)).toHaveCount(0); await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live');
   expect(errors).toEqual([]);
 });
+
+test('guide: the robots that work are asked with E, do what they are asked to, and give a stamp each', async ({ page }) => {
+  test.setTimeout(180_000 * SLOW);
+  interface At { x: number; z: number; there: boolean; held: boolean; act: number; yaw: number; round: { trade: string } }
+  const errors = await berlin(page); await ready(page); const said = page.getByTestId('worker-said'), stamps = page.getByTestId('worker-stamps');
+  const ask = async (trade: string) => {
+    const find = `window.__world.view.life.workers.all.find((w) => w.round.trade === '${trade}')`, spot = await page.evaluate<At>(`(({ x, z }) => ({ x, z }))(${find})`);
+    await page.evaluate(({ x, z }) => (window as unknown as { __world: { jumpTo(x: number, z: number, h: number): Promise<boolean> } }).__world.jumpTo(x + 2, z + 2, 0), spot); await expect.poll(() => page.evaluate(`${find}.there`), { timeout: 60_000 * SLOW }).toBe(true);
+    // it goes on while nobody talks to it, so whoever wants something walks beside it
+    await expect(async () => { await page.evaluate(`{ const w = ${find}; Object.assign(window.__world.mover, { x: w.x + Math.cos(w.yaw) * 1.6, z: w.z - Math.sin(w.yaw) * 1.6 }); }`); await expect(page.getByTestId('world-use')).toContainText(/ansprechen/i, { timeout: 2000 }); await page.keyboard.press('KeyE'); await expect(page.getByTestId('worker')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 60_000 * SLOW });
+    expect(await page.evaluate(`${find}.held`)).toBe(true); return find;
+  };
+  const vote = await ask('vote'); await page.getByTestId('worker-yes').click(); await expect(said).toContainText(/Ergebnis: \d+ % gegen \d+ %/); await expect(stamps).toHaveAttribute('data-stamps', '1'); expect(await page.evaluate(`${vote}.act`)).toBe(1);
+  await page.getByTestId('worker-close').click(); await expect(page.getByTestId('worker')).toBeHidden(); expect(await page.evaluate(`${vote}.held`)).toBe(false); await expect(page.getByTestId('world-credits')).toContainText('100');
+  await ask('office'); await expect(page.getByTestId('worker-slip')).toBeDisabled(); await page.getByTestId('worker-number').click(); await expect(said).toContainText(/Deine Nummer ist die \d{3}/); await expect(page.getByTestId('worker-number')).toBeDisabled();
+  await page.getByTestId('worker-form2').click({ timeout: 40_000 }); await expect(said).toContainText('Genehmigt'); await expect(stamps).toHaveAttribute('data-stamps', '2');
+  expect(errors).toEqual([]);
+});

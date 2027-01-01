@@ -6,6 +6,11 @@
 * **Verwandlung in 38 Platten:** Boden, Räder, Sitze, Türen, Haube, Dach und Scheiben schieben, klappen und rasten einzeln ein, mit Lichtkante, Blitz und Funken. Ein Umriss aus Licht läuft voraus, am Boden zeichnet sich der Grundriss, Staub weht weg, am Ende läuft der Lack von vorn nach hinten darüber. Alles folgt aus einer einzigen Zahl, deshalb sehen Mitspieler dasselbe und der Rückweg ist derselbe rückwärts. Mit reduzierter Bewegung ohne Blitze, Funken und Flackern
 * **Passanten machen Platz:** Wer dort steht, wo ein Taxi entsteht oder landet, springt zur Seite; um ein wartendes Taxi gehen alle herum, auch um das von Mitspielern. Bisher standen Leute mitten im Auto
 * **Aufwand:** ein Zeichenaufruf für die Karosserie, einer für das Glas, einer für das Licht, ab 26 m Entfernung ein Drittel der Dreiecke. „Niedrig“ lädt nur die einfache Form (300 KB). Ablauf, Preise, Mitfliegen und Server sind unverändert
+* **33 arbeitende Roboter:** fünf Berufe nach freien Modellen (mint.gg, CC0), mit eigenen Runden auf freiem Pflaster. Ihre Uhr ist die der Stadt, deshalb sieht sie jeder zur selben Zeit am selben Ort, ohne dass der Server etwas dafür tut. Wer im Weg steht oder mit ihnen redet, hält sie auf, danach holen sie auf. An Gedenkorten und Kirchen fährt keiner
+* **Was sie können:** Kehrroboter zeigt Fundstücke und hinterlässt spiegelndes Pflaster; Lampenputzer startet eine Lichtshow über den Platz; Wahlhelfer stellt Fragen und zeigt ein Ergebnis über 100 %; Bürgeramt auf Rädern gibt Nummern aus, ruft sie auf und genehmigt; Demo-Roboter trägt einen von acht Sprüchen. Alles ist kostenlos und bringt keine Credits. Auf dem Laufzettel sammelt man fünf Stempel
+* **Kleine Lieferroboter:** Wer sie anspricht, sieht ein Paket aus Licht über ihnen, „Was ist im Paket?“ öffnet es
+* **Kamera beim Gespräch:** Der Roboter steht groß im Bild, die Karte daneben, am Handy im Hochformat darunter. Mit weniger Bewegung steht die Kamera still
+* **Geheimakten in der Lobby richtig gezählt:** Dort zählten bisher auch andere Fundstücke mit
 
 ## 0.19.1 – in Arbeit
 
