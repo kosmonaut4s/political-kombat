@@ -60,14 +60,17 @@ void main() {
   float v = uNow - when.x - max( 0.0, p.y ) / ${CLIMB}.0; if ( v < 0.0 || v > ${LASTS} ) return;
   // whoever runs, or what they drive, is not written on
   s *= 1.0 - around( uMe, p ); for ( int i = 0; i < ${ALL.length}; i ++ ) s *= 1.0 - around( uSpared[ i ], p );
-  vec3 n = normalize( cross( px, py ) ); if ( dot( n, ray ) > 0.0 ) n = - n; bool flat_ = n.y > 0.72, across = abs( n.x ) > abs( n.z );
-  vec2 q, gx, gy; if ( flat_ ) { q = vec2( p.x, - p.z ); gx = vec2( px.x, - px.z ); gy = vec2( py.x, - py.z ); } else { float k = across ? - sign( n.x ) : sign( n.z ); q = vec2( k * ( across ? p.z : p.x ), p.y ); gx = vec2( k * ( across ? px.z : px.x ), px.y ); gy = vec2( k * ( across ? py.z : py.x ), py.y ); }
+  vec3 n = normalize( cross( px, py ) ); if ( dot( n, ray ) > 0.0 ) n = - n; bool flat_ = abs( n.y ) > 0.72;
+  vec2 q, gx, gy; if ( flat_ ) { vec2 k = vec2( 1.0, - sign( n.y ) ); q = p.xz * k; gx = px.xz * k; gy = py.xz * k; }
+  // along the wall in one of eight directions: with only four, every wall that stands at 45 degrees, as around Alexanderplatz, would change between two of them from point to point
+  else { vec2 o = normalize( n.xz ), a = abs( o ); o = sign( o ) * ( min( a.x, a.y ) > 0.3827 ? vec2( 0.7071 ) : step( a.yx, a ) ); o = vec2( o.y, - o.x ); q = vec2( dot( p.xz, o ), p.y ); gx = vec2( dot( px.xz, o ), px.y ); gy = vec2( dot( py.xz, o ), py.y ); }
   float own = dice( floor( p.xz / 22.0 ) + 7.0 ), wild = clamp( uRush * 0.2, 0.0, 1.0 ), dark = smoothstep( 0.55, 0.95, s ), out_ = 1.0 - smoothstep( ${(LASTS - 3).toFixed(1)}, ${LASTS}, v );
   vec3 hue = mix( vec3( 0.06, 0.8, 1.25 ), own < 0.35 ? vec3( 1.35, 0.7, 0.16 ) : own < 0.7 ? vec3( 1.3, 0.16, 0.8 ) : vec3( 0.35, 1.25, 0.4 ), wild * step( dice( floor( p.xz / 22.0 ) ), 0.25 + 0.5 * wild ) );
   // or it stops, waits and goes like a signal: red in front, green where it has been
   if ( signalAt( p.xz ) > 0.5 ) hue = mix( signalHue( v * 0.62 ), vec3( 1.1, 1.2, 1.15 ), 0.45 * wild * step( own, 0.3 ) );
   if ( uStill > 0.5 ) { gl_FragColor.rgb = c + mix( hue, vec3( 1.2, 0.8, 0.35 ), 0.6 ) * 0.13 * smoothstep( 0.0, 1.5, v ) * out_ * s; return; }
-  vec4 lines = textureGrad( tBoard, q / 9.0, gx / 9.0, gy / 9.0 ); float runs = smoothstep( 0.62, 1.0, fract( lines.g * 2.0 - uTime * 0.8 + dice( floor( q / 9.0 ) ) ) );
+  // at its soft edge a line is as far along as in its middle, or dots would run down both of its sides
+  vec4 lines = textureGrad( tBoard, q / 9.0, gx / 9.0, gy / 9.0 ); float runs = smoothstep( 0.62, 1.0, fract( lines.g / max( lines.r, 0.02 ) * 2.0 - uTime * 0.8 + dice( floor( q / 9.0 ) ) ) );
   float board = ( lines.r * ( 0.22 + 1.5 * runs ) + lines.b * 0.9 ) * smoothstep( 0.1, 0.7, v ) * out_;
   vec2 id; float a = sign_( q, gx, gy, flat_ ? 0.62 : 0.55, 5.0, id ), much, code;
   if ( flat_ ) { much = ( 1.0 - smoothstep( 0.3, 3.4, v ) ) * 0.75 + 0.1; code = a * step( dice( id * 1.7 + 3.0 ), much ) * ( 0.35 + 1.1 * dice( id + 11.0 ) ); }
