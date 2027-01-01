@@ -29,6 +29,16 @@
 "by": "cognito perceptu",
 "part": "eval"
 },
+"50697": {
+"title": "Car Door Handle.wav",
+"by": "RutgerMuller",
+"part": "dev"
+},
+"50890": {
+"title": "car electrical window 1 button opens.wav",
+"by": "RutgerMuller",
+"part": "dev"
+},
 "50893": {
 "title": "car electrical window 4 button opens or closes .wav",
 "by": "RutgerMuller",
@@ -624,6 +634,11 @@
 "by": "13gkopeckak",
 "part": "eval"
 },
+"379037": {
+"title": "Odepnuti pasu v aute.wav",
+"by": "13FPanska_Stewart_Gerron",
+"part": "dev"
+},
 "379368": {
 "title": "bus_air bleed.wav",
 "by": "13FPanska_Sychra_Petr",
@@ -661,6 +676,11 @@
 },
 "386196": {
 "title": "Leg vise - Clang",
+"by": "ldezem",
+"part": "dev"
+},
+"386206": {
+"title": "Ratchet - Stahlwille - Tighten 1",
 "by": "ldezem",
 "part": "dev"
 },
@@ -934,6 +954,11 @@
 "by": "derjuli",
 "part": "dev"
 },
+"418199": {
+"title": "000106_0194S4_airplane tighten seatbelt.wav",
+"by": "ddaedalus",
+"part": "dev"
+},
 "418494": {
 "title": "Opening a subway door from the inside",
 "by": "derjuli",
@@ -1038,5 +1063,15 @@
 "title": "Buzzing old fridge",
 "by": "draftcraft",
 "part": "dev"
+},
+"c120080006": {
+"title": "Nettoyage de la chaussée Place d'Arménie à Saint-Maurice-de-Beynost en juillet 2022",
+"by": "Benoît Prieur",
+"from": "https://commons.wikimedia.org/?curid=120080006 (sound of the film, mono, 44.1 kHz)"
+},
+"z4993744": {
+"title": "Data from: The Chirocopter: a UAV for recording sound and video of bats at altitude",
+"by": "Yanqing Fu, Morgan Kinniry, Laura N. Kloepper",
+"from": "https://zenodo.org/records/4993744 (UAV_Bat_Recordings4.zip, Record_2017_Jun_05_043922.901.wav, 90 to 150 s, 44.1 kHz)"
 }
 }

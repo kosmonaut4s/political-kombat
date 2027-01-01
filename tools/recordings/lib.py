@@ -11,7 +11,7 @@ ARCHIVE = 'https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/{}/
 # The files of the game before there were recordings: every sound of the synthesiser, and the loudness each of them had in the mix.
 SYNTH = '61da4f9'
 # The same for what came later; only the sounds that are not in the one above are taken from here.
-LATER = '244d288'
+LATER = ('0abedc76', '244d2882')
 R = 44100
 
 
@@ -21,6 +21,7 @@ def rec(id):
     """A recording, by its number."""
     path = os.path.join(RAW, f'{id}.wav')
     if not os.path.exists(path):
+        if 'from' in SOURCES[str(id)]: raise FileNotFoundError(f"{path}: {SOURCES[str(id)]['from']}")  # not in the archive, has to be fetched by hand
         os.makedirs(RAW, exist_ok=True)
         with urllib.request.urlopen(ARCHIVE.format(SOURCES[str(id)]['part'], id), timeout=60) as r: data = r.read()
         if data[:4] != b'RIFF': raise ValueError(f'{id}: no recording')
@@ -34,8 +35,8 @@ def rec(id):
 
 @functools.lru_cache(maxsize=None)
 def table():
-    late, old = (json.loads(subprocess.run(['git', '-C', ROOT, 'show', f'{c}:src/game/audio/stock.json'], capture_output=True, check=True).stdout)['packs'] for c in (LATER, SYNTH))
-    return {**{k: {**v, 'from': LATER} for k, v in late.items() if not v.get('real')}, **{k: {**v, 'from': SYNTH} for k, v in old.items()}}
+    read = lambda c: json.loads(subprocess.run(['git', '-C', ROOT, 'show', f'{c}:src/game/audio/stock.json'], capture_output=True, check=True).stdout)['packs']
+    return {k: {**v, 'from': c} for c in (*LATER, SYNTH) for k, v in read(c).items() if not v.get('real')}
 
 
 @functools.lru_cache(maxsize=8)

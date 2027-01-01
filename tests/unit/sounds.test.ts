@@ -41,7 +41,7 @@ describe('sounds with a recording in them', () => {
   });
   it('have a source with a name and an author for every recording the recipes take', () => {
     const sources = JSON.parse(readFileSync(file('tools/recordings/sources.json'), 'utf8')) as Record<string, { title: string; by: string }>;
-    const taken = ['combat', 'interface', 'city', 'vehicles', 'light'].flatMap((n) => [...readFileSync(file(`tools/recordings/${n}.py`), 'utf8').matchAll(/(?<![\d.])\d{4,6}(?![\d.])/g)].map(([id]) => id)).filter((id) => id in sources || (+id > 12000 && !['22050', '32000', '44100'].includes(id))); // those are rates
+    const taken = ['combat', 'interface', 'city', 'vehicles', 'light'].flatMap((n) => [...readFileSync(file(`tools/recordings/${n}.py`), 'utf8').matchAll(/(?<![\w.])(?:[cz]\d{7,9}|\d{4,6})(?![\d.])/g)].map(([id]) => id)).filter((id) => id in sources || !(+id <= 12000 || ['22050', '32000', '44100'].includes(id))); // those are rates
     expect(taken.length).toBeGreaterThan(100);
     expect([...new Set(taken)].filter((id) => !(sources[id]?.title && sources[id].by))).toEqual([]);
     expect(Object.keys(sources).filter((id) => !taken.includes(id))).toEqual([]);

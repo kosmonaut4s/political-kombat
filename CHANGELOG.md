@@ -2,6 +2,8 @@
 
 ## 0.20.0 – in Arbeit
 
+* **Drohnen sind zu hören:** Paketdrohne, Pressedrohne, Kameradrohne und die Drohnen der Mitspieler summen dort, wo sie fliegen, mit der Entfernung leiser, beim Näherkommen höher, mit Paket tiefer. Kern ist die Aufnahme einer echten Drohne. Ein Schwarm ist immer nur ein Klang. An Gedenkorten bleibt alles davon still
+* **Arbeitsroboter und Robotertaxi klingen:** Kehrroboter bürsten, die anderen surren beim Fahren, und die Platten des Taxis rasten in dem Moment ein, in dem man es sieht, auch auf dem Rückweg
 * **Schritte auf Kopfstein und Metall:** Wo in kleinen Straßen altes Pflaster liegt, klingen die eigenen Schritte danach, Absatz und Sohle auf zwei Steinen. Die Metallplatten auf Plätzen und am Bordstein klingen hohl nach. Der Klang rechnet mit denselben Werten wie die Zeichnung des Bodens (`src/world/sound/underfoot.ts`). Dafür werden die Platten jetzt mit ganzen Zahlen gewürfelt (`StreetsDice.ts`): Sie liegen auf jeder Grafikkarte auf denselben Feldern, gleich viele wie vorher, aber auf anderen
 * **Der Lichtlauf ist zu hören:** Auf der Linie am Bordstein steigt ein elektrisches Summen mit dem gesammelten Licht an und klingt danach wieder ab
 * Die Hörprobe steht auf der Baustelle jetzt unter der Tafel statt darüber
