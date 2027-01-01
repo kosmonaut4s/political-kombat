@@ -6,6 +6,13 @@
 .mini-room { --mini-w: clamp(12rem, min(44vmin, 27vw), 23rem); --mini-h: calc(var(--mini-w) * 0.5625); --mini-top: 0rem; --mini-head: 0rem; }
 .mini-room[data-mini='none'] { --mini-w: 11rem; }
 .mini-room[data-mini='top'] { --mini-w: clamp(7rem, min(41vmin, 31vw), 16rem); --mini-h: calc(var(--mini-w) * 0.625); --mini-top: calc(var(--mini-w) + 0.75rem); --mini-head: calc(var(--mini-h) + 3.85rem); }
+/* What is reported at the upper left ends above the map. On a small screen with a lot going on, what does not fit there goes on in a second column: first what can wait, the light, the promotion and the story. */
+.reports-list { display: contents; }
+@media (min-height: 481px), (max-aspect-ratio: 11/10) {
+  [data-mini='corner'] .reports { bottom: calc(var(--safe-b) + var(--mini-h) + 3.85rem); }
+  [data-mini='corner'] .reports-list { display: flex; flex-flow: column wrap; align-items: flex-start; align-content: flex-start; gap: 0.75rem; min-height: 0; }
+  [data-mini='corner'] .reports-list > :is([data-testid='tale'], [data-testid='office-due'], [data-testid='life-chip']) { order: 1; }
+}
 /* the keys stay in the middle, and beside the map where there is less room */
 .key-hints { inset-inline: calc(var(--mini-w) + 1.5rem); }
 /* What is in the middle of the lower edge never lies over the map: a wide prompt moves aside, and the row of gestures gets more lines. */

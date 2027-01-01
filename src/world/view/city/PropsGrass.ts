@@ -6,7 +6,7 @@ import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { lawnOf } from './PropsGreen';
 import { DUSK_GLSL, fog, WIND_GLSL } from './PropsTrees';
 import { LAWN_GLSL } from './StreetsShader';
-import { type Frame, GLOW_GLSL, type Layer, type Shared, uFine } from './shared';
+import { type Frame, GLOW_GLSL, type Layer, type Shared, uFine, uMown } from './shared';
 
 /** Side of a square of blades: the same as that of the grid of the ground, so that every blade stands on it exactly. */
 const SIDE = CHUNK / CELLS;
@@ -64,10 +64,10 @@ export class Grass implements Layer {
   private material(from: number, to: number, joints: number): ShaderMaterial {
     const { uniforms: { uTime, uGlow } } = this.s;
     return new ShaderMaterial({
-      uniforms: { uTime, uGlow, uLife, uVeil, uAt: this.at, uFine, uLawn: { value: null }, ...fog() }, fog: true, side: DoubleSide, defines: { FROM: from.toFixed(1), TO: to.toFixed(1), JOINTS: joints },
+      uniforms: { uTime, uGlow, uLife, uVeil, uAt: this.at, uFine, uMown, uLawn: { value: null }, ...fog() }, fog: true, side: DoubleSide, defines: { FROM: from.toFixed(1), TO: to.toFixed(1), JOINTS: joints },
       vertexShader: /* glsl */`
         attribute vec4 aStand, aOwn, aHigh; attribute vec2 aPlace;
-        uniform mediump sampler2DArray uFine; uniform sampler2D uLawn; uniform float uTime; uniform vec3 uAt; varying vec3 vC;
+        uniform mediump sampler2DArray uFine; uniform sampler2D uLawn; uniform float uTime; uniform vec3 uAt; uniform vec4 uMown; varying vec3 vC;
         ${GLOW_GLSL} ${WIND_GLSL} ${DUSK_GLSL} ${LAWN_GLSL} ${LIFE_GLSL}
         #include <fog_pars_vertex>
         void main() {
@@ -83,6 +83,8 @@ export class Grass implements Layer {
           #else
           there *= 1.0 - smoothstep( TO - 1.0, TO, d + aOwn.x - 0.5 );
           #endif
+          // none through the sills of the three doors of a vote (guide/vote.ts)
+          vec2 m = p - uMown.xy; m = abs( vec2( m.x * uMown.z - m.y * uMown.w, m.x * uMown.w + m.y * uMown.z + 6.95 ) ); there *= 1.0 - ( uMown.z > 1.01 ? step( length( p - uMown.xy ), uMown.z ) : step( m.y, 0.8 ) * step( min( m.x, abs( m.x - 5.8 ) ), 2.47 ) );
           float tall = ( 0.05 + 0.1 * aOwn.x * aOwn.x + 0.2 * wild * ( 0.35 + 0.65 * aOwn.y ) ) * ( 0.55 + 0.45 * smoothstep( 0.0, 2.5, lawn ) ) * there * ( 1.0 - 0.45 * dead ), t = aStand.z, turn = aOwn.z * 6.2832;
           vec2 side = vec2( cos( turn ), sin( turn ) ), lean = vec2( -side.y, side.x ) * ( 0.25 + 0.5 * aOwn.y );
           // gusts run over the meadow; whoever walks through it parts it
