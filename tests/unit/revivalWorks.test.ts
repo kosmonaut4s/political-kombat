@@ -21,7 +21,7 @@ describe('the building sites on Alexanderplatz', () => {
     }
   });
   it('give way to real models that stand within what keeps people out', () => {
-    const v = new Vector3(), room = { tub: SITE.bed, dry: SITE.bed, bloom: SITE.bed, bloom2: SITE.bed, shut: SITE.cafe, cafe: SITE.cafe, slate: [0.42, 0.34], junk: SITE.works, market: SITE.market, seat: SITE.works };
+    const v = new Vector3(), room = { tub: SITE.bed, dry: SITE.bed, bloom: SITE.bed, bloom2: SITE.bed, shut: SITE.cafe, cafe: SITE.cafe, slate: [0.42, 0.34], junk: SITE.works, market: SITE.market, seat: SITE.works, deck: SITE.stage, sheet: SITE.stage, show: SITE.stage };
     for (const [kind, parts] of Object.entries(GIFTS)) for (const { name, at } of parts) {
       const n = plaza.nodes.find((o) => o.name === name); expect(n, name).toBeDefined(); if (/^(parasol|stall)/.test(name)) continue; // their roofs reach out over the heads
       const { min, max } = plaza.accessors[plaza.meshes[n!.mesh].primitives[0].attributes.POSITION], [w, d] = room[kind as keyof typeof GIFTS];
