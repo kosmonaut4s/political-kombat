@@ -2,6 +2,7 @@ import { ARENAS } from '../city/arenas';
 import { BOARDS, GATE, REICHSTAG } from '../city/places';
 import { ROOF_TEXT, ROOFS } from '../city/roofs';
 import type { Kind } from '../guide/fests';
+import { AXIS } from '../rocket/plan';
 import { STATIONS } from '../under/net';
 
 /** What can be shown on the maps, and hidden again. The first eight are signs of their own, see `Mark`. */
@@ -56,6 +57,8 @@ export const MARKS: readonly Mark[] = BOARDS.map(({ id, x, z, title, text, calm 
 export const ARENA_MARKS: readonly Mark[] = ARENAS.map(({ id, x, z, title, ruleName, ruleText }) => ({ id: `arena-${id}`, layer: 'arenas', x, z, title, text: ruleText, rule: ruleName, calm: false, icon: 'M3 8.200a9 4 0 0 1 18 0v7.600a9 4 0 0 1-18 0z M5.400 8.400a6.600 2.400 0 0 0 13.200 0 6.600 2.400 0 0 0-13.200 0z M7 1.600h1.600v4H7z M15.400 1.600H17v4h-1.600z' }));
 /** The parties on the roofs, where the lift is. A ball of mirrors over a roof. */
 export const ROOF_MARKS: readonly Mark[] = ROOFS.map(({ id, title, foot }) => ({ id: `dach-${id}`, layer: 'roofs', ...foot, title, text: ROOF_TEXT, roof: true, calm: false, icon: 'M11.300 1.400h1.400v3.100a5.600 5.600 0 1 1-1.400 0z M2.600 18h18.800v2H19v2.400h-2V20H7v2.400H5V20H2.600z' }));
+/** The space port. It is open to everybody, and no famous place that could be rated. */
+export const ROCKET_MARK: Mark = { id: 'raumhafen', layer: 'places', ...AXIS, title: 'Raumhafen Berlin-Mitte', text: 'Von hier fliegst Du in die Pixelwelt: zur Lobby-Insel oder nach Litauen. Vorher baust Du die Rakete und suchst einen Raumanzug.', calm: false, icon: 'M12 1.500c2.800 2.200 4 5.300 4 8.500v5H8v-5c0-3.200 1.200-6.300 4-8.500z M6.800 11v8.500L3.600 21v-5.500z M17.200 11v8.500l3.200 1.500v-5.500z M10 16.200h4L12 22.500z' };
 /** The stairs to the underground, where they are in the street. */
 export const STATION_MARKS: readonly Mark[] = STATIONS.map(({ id, name, text, door: [x, z] }) => ({ id: `bahn-${id}`, layer: 'stations', x, z, title: `U ${name}`, text, rail: true, calm: false, icon: 'M4 2.500h5v11a3 3 0 0 0 6 0v-11h5v11a8 8 0 0 1-16 0z' }));
 /** What the city does for everybody, in the same square of 24 as the other signs: the golden piggy bank, its slot is a hole, the briefcase with the files, the head of the bear, a ballot box, and a bar of gold over a hole. */

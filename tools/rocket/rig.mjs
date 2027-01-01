@@ -1,0 +1,11 @@
+// node tools/rocket/rig.mjs <figure.glb> <rig.glb>: only the skeleton of a finished figure, with one triangle on it, in a form that Blender reads
+import fs from 'node:fs';
+const [src, out] = process.argv.slice(2), b = fs.readFileSync(src), n = b.readUInt32LE(12), j = JSON.parse(b.subarray(20, 20 + n)), bin = b.subarray(28 + n), skin = j.skins[0], a = j.accessors[skin.inverseBindMatrices], v = j.bufferViews[a.bufferView];
+const ibm = Buffer.from(bin.subarray((v.byteOffset ?? 0) + (a.byteOffset ?? 0), (v.byteOffset ?? 0) + (a.byteOffset ?? 0) + a.count * 64)), f = (...x) => Buffer.from(new Float32Array(x).buffer);
+const parts = [[ibm, 5126, 'MAT4', a.count], [f(0, 0, 0, 0.1, 0, 0, 0, 0.1, 0), 5126, 'VEC3', 3, { min: [0, 0, 0], max: [0.1, 0.1, 0] }], [f(0, 0, 1, 0, 0, 1, 0, 0, 1), 5126, 'VEC3', 3], [Buffer.from(new Uint16Array(12).buffer), 5123, 'VEC4', 3], [f(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0), 5126, 'VEC4', 3]];
+let at = 0; const views = [], acc = parts.map(([p, componentType, type, count, more], i) => { views.push({ buffer: 0, byteOffset: at, byteLength: p.length }); at += p.length; return { bufferView: i, componentType, type, count, ...more }; }), data = Buffer.concat(parts.map((p) => p[0]));
+const nodes = j.nodes.map(({ mesh: _m, skin: _s, ...rest }, i) => (i === j.nodes.findIndex((q) => q.mesh !== undefined) ? { ...rest, mesh: 0, skin: 0 } : rest));
+const doc = { asset: { version: '2.0' }, scene: 0, scenes: [{ nodes: j.scenes[0].nodes }], nodes, meshes: [{ primitives: [{ attributes: { POSITION: 1, NORMAL: 2, JOINTS_0: 3, WEIGHTS_0: 4 } }] }], skins: [{ ...skin, inverseBindMatrices: 0 }], accessors: acc, bufferViews: views, buffers: [{ byteLength: data.length }] };
+let t = Buffer.from(JSON.stringify(doc)); t = Buffer.concat([t, Buffer.alloc((4 - (t.length % 4)) % 4, 32)]); const head = Buffer.alloc(20), h2 = Buffer.alloc(8);
+head.writeUInt32LE(0x46546c67, 0); head.writeUInt32LE(2, 4); head.writeUInt32LE(28 + t.length + data.length, 8); head.writeUInt32LE(t.length, 12); head.writeUInt32LE(0x4e4f534a, 16); h2.writeUInt32LE(data.length, 0); h2.writeUInt32LE(0x004e4942, 4);
+fs.writeFileSync(out, Buffer.concat([head, t, h2, data])); console.log(j.nodes.at(-1).name, j.nodes.at(-1).scale, j.nodes.at(-1).translation, j.nodes[1].translation);

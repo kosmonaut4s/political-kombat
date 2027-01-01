@@ -9,6 +9,7 @@ import { useT } from '@/hooks/useT';
 import { useCheats } from '@/store/cheats';
 import { useEnergy } from '@/store/energy';
 import { useProgress } from '@/store/progress';
+import { useRocket } from '@/store/rocket';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { ARENAS } from '@/world/city/arenas';
@@ -70,6 +71,7 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
     <CreditBox />
     {onLife && onRepair && <LifeBox onFilm={onLife} onRepair={onRepair} />}
     {onTale && <><h3 className="label">{t('Geschichte vom Licht')}</h3><div className="seg">{CHAPTERS.map((c, n) => <button key={c.name} type="button" title={t(c.name)} aria-label={t(c.name)} data-testid={`tale-to-${n}`} onClick={() => onTale(n)}>{n + 1}</button>)}</div></>}
+    {onJump && <><h3 className="label">{t('Rakete')}</h3><div className="seg"><button type="button" data-testid="rocket-to" onClick={() => onJump('raumhafen')}>{t('Zum Raumhafen')}</button><button type="button" data-testid="rocket-finish" onClick={() => useRocket.getState().finish()}>{t('Rakete fertig bauen')}</button><button type="button" data-testid="rocket-reset" onClick={() => useRocket.getState().reset()}>{t('Rakete zurücksetzen')}</button></div></>}
     {onFest && <><h3 className="label">{t('Stadtereignis')}</h3><div className="seg">{KINDS.map((k) => <button key={k} type="button" data-testid={`fest-${k}`} onClick={() => onFest(k)}>{t(FEST_TEXTS[k].start)}</button>)}</div></>}
     {onNews && <><h3 className="label">{t('Eilmeldung')}</h3><div className="seg"><button type="button" data-testid="news-now" onClick={() => onNews(false)}>{t('Jetzt senden')}</button><button type="button" data-testid="news-film" onClick={() => onNews(true)}>{t('Mit Film')}</button></div></>}
     <h3 className="label">{t('Stadtfortschritt')}<span className="text-mute"> · {t('Vorschau, Dein Spielstand bleibt.')}</span></h3>

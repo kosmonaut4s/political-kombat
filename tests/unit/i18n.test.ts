@@ -27,6 +27,9 @@ import { GATES, LAWS, RESULTS as VOTED } from '@/world/guide/vote';
 import { CHAPTERS, CLUES, CRIES, END, LUNCH, SMALL_TALK, STAMPS, TALE, TALKERS } from '@/world/guide/tale';
 import { BURSTS, LIGHT, MEET } from '@/world/cinema/tale';
 import { newsFilm } from '@/world/cinema/news';
+import { ARRIVING, LAUNCHING } from '@/world/cinema/rocket';
+import { ROCKET_MARK } from '@/world/plan/marks';
+import { ENDS } from '@/world/rocket/links';
 import { DEAL } from '@/world/cinema/deal';
 import { CHAPTERS as TALKS, MOODS, WHO } from '@/world/guide/deal';
 import { OFFICES } from '@/world/guide/office';
@@ -126,6 +129,7 @@ describe('coverage of the game data in every language', () => {
     check('deal', [...DEAL.text, ...MOODS, ...TALKS.map((c) => c.name), ...WHO.flatMap((w) => [w.name, w.short, ...w.glad, ...w.cross]), 'WILL MEHR', 'WILL WENIGER', 'WILL SPÄTER', ...['DealShow', 'DealLook'].flatMap((f) => [...readFileSync(`src/world/view/${f}.ts`, 'utf8').matchAll(/tr\('([^']+)'/g)].map((m) => m[1]))]);
     check('office', [...OFFICES.flatMap((o) => [o.task, o.says]), 'bekommst Du ab sofort das Amt', 'hast Du noch gar kein Amt:', 'Ohne Stempel ungültig. Mit Stempel auch nicht einfacher.', 'Hier ist Platz für einen Stempel.', ...['OfficeShow', 'OfficeLook'].flatMap((f) => [...readFileSync(`src/world/view/${f}.ts`, 'utf8').matchAll(/tr\('([^']+)'/g)].map((m) => m[1]))].filter(Boolean));
     check('hole', [...HOLE.text, ...[...readFileSync('src/world/view/HoleShow.ts', 'utf8').matchAll(/tr\('([^']+)'/g), ...readFileSync('src/world/view/HoleLook.ts', 'utf8').matchAll(/tr\('([^']+)'/g)].map((m) => m[1]), 'Wirf das Gold ins Loch!', 'Heb einen Goldbarren auf!', 'Eingespart! Bitte Abstand halten.']);
+    check('rocket', [...LAUNCHING.text, ...ARRIVING.text, ROCKET_MARK.title, ROCKET_MARK.text, ...Object.values(ENDS), ...['screens/FlightScreen.tsx', 'components/world-guide/RocketBoard.tsx'].flatMap((f) => [...readFileSync(`src/${f}`, 'utf8').matchAll(/'([A-ZÄÖÜ][^'\n]*[ a-zäöüß][^'\n]*)'/g)].map((m) => m[1]).filter((s) => !/^(Key|Content)/.test(s)))]);
     check('news', NEWS.flatMap((n) => [n.title, ...n.points, ...n.places.flatMap((p) => [p.title, p.text])]));
   });
   it('what is painted or called out in the stories of the city', () => {

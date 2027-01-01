@@ -3,7 +3,7 @@ import { ROOFS } from '../city/roofs';
 import { RIVALS } from '../fight/rivalList';
 import { PORTS } from './dronePorts';
 import { DRONE_ICON } from './droneTexts';
-import { ARENA_MARKS, type Layer, type Mark, MARKS, ROOF_MARKS, STATION_MARKS } from '../plan/marks';
+import { ARENA_MARKS, type Layer, type Mark, MARKS, ROCKET_MARK, ROOF_MARKS, STATION_MARKS } from '../plan/marks';
 import { EGGS } from './eggs';
 import { FILES } from './guide';
 import { JOB_KINDS, type JobKind, JOBS } from './jobs';
@@ -70,7 +70,7 @@ export function signsOf(d: Done, percent: number): Sign[] {
   return [
     ...LADDER.map((mark): Sign => ({ mark, lock: lockOf(d, percent, mark.id), done: mark.rule ? d.arenas[mark.id.slice(6)]?.wins === 5 : d.seen.includes(mark.id) || d.done.includes(mark.id.replace('auftrag-', '')) })),
     // a way to get about, open for everybody
-    ...STATION_MARKS.map((mark): Sign => ({ mark, done: false })),
+    ...STATION_MARKS.map((mark): Sign => ({ mark, done: false })), { mark: ROCKET_MARK, done: false },
     ...PORT_MARKS.map((mark): Sign => ({ mark, done: false })),
     // what has been found is gone from the street, and from the map
     ...(files ? FILES : []).filter((f) => !d.found.includes(f.id)).map(({ id, x, z }): Sign => ({ done: false, mark: { id: `akte-${id}`, layer: 'files', x, z, title: 'Geheimakte', text: 'Hier liegt eine Geheimakte. Sie leuchtet golden.', calm: false, icon: FOLDER } })),

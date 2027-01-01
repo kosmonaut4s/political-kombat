@@ -34,7 +34,7 @@ export function App() {
   // the Back key leaves an online room like every button does
   const { pathname } = useLocation();
   // nobody plays without a name; whoever has to give another one is not pulled out of a fight for it
-  const asks = useProfile((s) => (!s.nick && !OPEN.has(pathname)) || (!!s.problem && (pathname === '/menue' || pathname === '/profil')));
+  const asks = useProfile((s) => (!s.nick && !OPEN.has(pathname) && !pathname.startsWith('/flug/')) || (!!s.problem && (pathname === '/menue' || pathname === '/profil')));
   useEffect(() => { useOnline.getState().visit(pathname); }, [pathname]);
   useEffect(() => { audio.setVolumes(sound); }, [sound]);
   useEffect(() => { document.documentElement.lang = language; document.title = t('POLITICAL KOMBAT – satirisches 3D-Kampfspiel'); }, [language, t]);
