@@ -7,7 +7,7 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
-    version: '0.20.0', title: 'Roboter bei der Arbeit',
+    version: '0.20.0', title: 'Roboter und Drohnen',
     points: [
       'Das Robotertaxi ist ein neues Auto: weißer Perlmuttlack, Flügeltüren, Glas, in dem sich die Stadt spiegelt, und ein echter Innenraum mit Ledersitzen. Der Roboter bleibt darin zu Hause: Seine Augen blinzeln vorn aus dem Kühler und aus dem Armaturenbrett.',
       'Aus 38 Platten wird ein Taxi: Zuerst zeichnet der Roboter den Umriss aus Licht auf den Boden. Dann schieben sich Boden, Räder, Sitze, Heck und Front heraus, die Türen schwingen von oben herab, und der Lack läuft von vorn nach hinten darüber. Jede Platte rastet mit Funken ein. Alle Mitspieler sehen dasselbe.',
@@ -15,10 +15,12 @@ export const NEWS: readonly News[] = [
       '33 Roboter arbeiten jetzt in der Stadt: Kehrroboter vom Amt für Glanz, Lampenputzer vom Lichtamt, Wahlhelfer mit schwebender Urne, das Bürgeramt auf Rädern und Demo-Roboter mit Leuchtschild. Jeder hat seine eigene Runde, und alle Mitspieler sehen ihn an derselben Stelle.',
       'Sprich sie mit E an. Der Kehrroboter zeigt, was Politiker so verlieren, der Lampenputzer schickt eine Lichtwelle von Laterne zu Laterne, der Wahlhelfer zählt mehr Stimmen als Wähler, am Bürgeramt ziehst Du eine Nummer, und der Demo-Roboter trägt Deinen Spruch. Passanten kommen dazu und jubeln.',
       'Wo der Kehrroboter war, glänzt das Pflaster wie ein Spiegel. Wer alle fünf Stempel auf dem Laufzettel hat, gibt ihn beim Bürgeramt ab. Die kleinen Lieferroboter zeigen auf Wunsch, was im Paket ist.',
+      'Zwölf Drohnenports stehen auf den großen Plätzen. Bestell am Pult ein Wahlgeschenk: Die Drohne fliegt zwischen den Häusern an, lässt das Paket an vier Lichtseilen herunter, und Du machst es auf. Zwölf Geschenke gibt es, von der geliehenen Krone bis zum dreilagigen Koalitionsvertrag. Alles kostenlos, und Mitspieler sehen zu. Wer alle hat, bekommt die goldene Drohne.',
     ],
     places: [
       { id: 'roboter-potsdamer', x: -199, z: 1036, heading: 0.35, title: 'Roboter bei der Arbeit', text: 'Hier fahren ein Kehrroboter, ein Bürgeramt und ein Demo-Roboter. Sprich jeden mit E an. Zieht das Kehren eine spiegelnde Spur? Kommen Leute und jubeln?' },
       { id: 'roboter-licht', x: 926, z: 646, heading: -0.3, title: 'Lichtshow der Laternen', text: 'Such den orangen Roboter mit dem Arm und drück „Mach mal Licht!“. Ringe laufen über den Platz, und aus jeder Laterne steigt eine Lichtsäule.' },
+      { id: 'drohnen-tor', x: -6.7, z: 291.2, heading: -0.5, title: 'Wahlgeschenke per Drohne', text: 'Geh ans Pult, drück E und bestell ein Wahlgeschenk. Kommt die Drohne, lässt sie das Paket herunter? Mach es auf: Steigt das Geschenk aus dem Licht, und jubeln die Leute?' },
     ],
   },
   {

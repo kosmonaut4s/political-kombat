@@ -1,4 +1,4 @@
-"""The pictures of the working robots: python -I tools/workers/pictures.py <dir with mint-...> <out dir>
+"""The pictures of the working robots: python -I tools/workers/pictures.py <dir with mint-...> <out dir> [drones]
 
 <trade>.webp    colour
 <trade>-n.webp  red and green: relief; blue: how rough it is, above the middle for metal
@@ -9,7 +9,7 @@ sys.path.append(site.getusersitepackages())
 import numpy as np
 from PIL import Image, ImageFilter
 
-SRC, OUT = sys.argv[1:3]
+SRC, OUT, *WHICH = sys.argv[1:]
 # trade: model, side of the picture, boxes in metres of the model (low, high, and the axis and sign the surface looks along) that are cleaned
 TRADES = {
     'sweep': ('street-sweeper-truck', 1024, []),
@@ -19,6 +19,10 @@ TRADES = {
     'demo': ('white-humanoid-robot', 1024, []),
     'horn': ('megaphone', 512, []),
 }
+# those of tools/drones/build.mjs; the one of the press has the picture of the one that films, and a camera
+if WHICH == ['drones']:
+    TRADES = {'film': ('quadcopter-drone', 1024, []), 'tv': ('professional-video-camera', 1024, []), 'parcel': ('package-delivery-drone', 1024, []), 'box': ('open-cardboard-box', 512, []), 'pad': ('sci-fi-teleporter-pad', 1024, []), 'desk': ('sci-fi-computer-terminal', 1024, []), 'spark': ('sci-fi-hover-drone', 512, []),
+              **{'gift-' + k: (f, 512, []) for k, f in {'crown': 'jeweled-gold-crown', 'shredder': 'office-paper-shredder', 'pig': 'pink-ceramic-piggy-bank', 'typer': 'retro-typewriter', 'vane': 'garden-weather-vane', 'chair': 'executive-leather-office-chair', 'stamp': 'wooden-rubber-stamp', 'roll': 'toilet-paper-roll', 'duck': 'rubber-duck', 'cone': 'orange-traffic-cone', 'folder': 'accordion-file-folder', 'bulb': 'incandescent-light-bulb'}.items()}}
 
 def read(name):
     b = open(f'{SRC}/mint-{name}/{name}.glb', 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); data = b[28 + n:]

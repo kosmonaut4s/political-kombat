@@ -10,6 +10,9 @@
 * **Was sie können:** Kehrroboter zeigt Fundstücke und hinterlässt spiegelndes Pflaster; Lampenputzer startet eine Lichtshow über den Platz; Wahlhelfer stellt Fragen und zeigt ein Ergebnis über 100 %; Bürgeramt auf Rädern gibt Nummern aus, ruft sie auf und genehmigt; Demo-Roboter trägt einen von acht Sprüchen. Alles ist kostenlos und bringt keine Credits. Auf dem Laufzettel sammelt man fünf Stempel
 * **Kleine Lieferroboter:** Wer sie anspricht, sieht ein Paket aus Licht über ihnen, „Was ist im Paket?“ öffnet es
 * **Kamera beim Gespräch:** Der Roboter steht groß im Bild, die Karte daneben, am Handy im Hochformat darunter. Mit weniger Bewegung steht die Kamera still
+* **Zwölf Drohnenports mit Wahlgeschenken:** Landeplattform und Pult auf freiem Pflaster großer Plätze, auf beiden Karten eingezeichnet. Die Paketdrohne fliegt auf einer geprüften Bahn zwischen den Häusern an, neigt sich beim Bremsen, lässt das Paket an Lichtseilen herunter und fliegt ab. Zwölf Geschenke mit Satire, jedes wird einmal gesammelt und im Spielstand behalten; kein Geld, kein Vorteil im Kampf. Öffnen kann nur, wer bestellt hat, sehen können es alle in der Nähe: Mitspieler hören nur Port, Geschenk und Sekunden, der Server bleibt unverändert
+* **Modelle der Drohnen:** 19 freie Modelle (mint.gg, CC0), je nah und fern, 2,8 MB, jedes erst geladen, wenn es gebraucht wird. Ein Shader für alle
+* **Kleine Lieferroboter machen den arbeitenden Platz**, statt durch sie hindurchzufahren
 * **Geheimakten in der Lobby richtig gezählt:** Dort zählten bisher auch andere Fundstücke mit
 
 ## 0.19.1 – in Arbeit

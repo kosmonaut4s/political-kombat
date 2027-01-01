@@ -4,6 +4,7 @@ import { ARENAS } from '@/world/city/arenas';
 import { DISTRICTS, type Light, lightKey, lightPrize } from '@/world/city/life';
 import { BOARDS } from '@/world/city/places';
 import { ROOFS } from '@/world/city/roofs';
+import { GIVEN } from '@/world/guide/droneTexts';
 import { EGG_SETS, EGGS, prizeOf } from '@/world/guide/eggs';
 import { FILES } from '@/world/guide/guide';
 import { JOB_KINDS } from '@/world/guide/jobs';
@@ -12,8 +13,8 @@ import { STAMPED } from '@/world/guide/workerTexts';
 import { PARTY } from '@/world/under/club';
 
 const KEY = 'political-kombat/guide/1';
-/** Everything that can be found once: the files, the odd things in the street, the stamps of the robots that work, and the reward for each district of them. */
-const FINDS = [...FILES, ...EGGS, PARTY, ...STAMPED, ...EGG_SETS.map((s) => ({ id: prizeOf(s) })), ...DISTRICTS.map((d) => ({ id: lightPrize(d.id) }))];
+/** Everything that can be found once: the files, the odd things in the street, the stamps of the robots that work, the presents that drones bring, and the reward for each district of them. */
+const FINDS = [...FILES, ...EGGS, PARTY, ...STAMPED, ...GIVEN, ...EGG_SETS.map((s) => ({ id: prizeOf(s) })), ...DISTRICTS.map((d) => ({ id: lightPrize(d.id) }))];
 /** Famous places and parties on roofs that somebody can have been to. Memorials are not collected. */
 const SIGHTS = [...BOARDS.filter((b) => !b.calm), ...ROOFS.map((r) => ({ id: `dach-${r.id}` }))], KINDS = JOB_KINDS.map((id) => ({ id })), LIGHTS = DISTRICTS.flatMap((d) => d.spots.map((s) => lightKey(d.id, s.id)));
 /** What the robots have told and shown: what of FINDS was found, famous places of the tour, how many tips, and how many jobs were taken. */

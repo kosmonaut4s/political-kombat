@@ -1,0 +1,109 @@
+import { Group, Matrix4, type Object3D, Vector3 } from 'three';
+import type { Disposer } from '@/game/arenas/kit';
+import { boxAt, deskOf, type Drones, type Flight, HOLDS, type Job, OPENS, PAD, PARCEL, parcelAt, type Port, TRIP } from '../../guide/drones';
+import { GIFT_IDS, type GiftId } from '../../guide/droneTexts';
+import { Gears, gearWords, giftText, pageText, SCALE } from './Gears';
+import { HoloQuads, type Hue } from './HoloQuads';
+import { SPRITE, type Sprites } from './LifeSprites';
+import { type Shared, uStill } from './shared';
+import { HOLO } from './WorkerLook';
+
+/** For each level: metres up to which a port and its drones are drawn, and up to which all that is only light. */
+const FAR = { LOW: [90, 34], MEDIUM: [120, 46], HIGH: [170, 62], ULTRA: [210, 80] } as const;
+const QUADS = 150;
+export const DRONE_SPRITES = 90;
+/** Middle of the pad and of the desk over the ground, metres; how far the flaps of the parcel are turned in when it is shut; and how high over it a present stands. */
+const PAD_MID = 0.098 * SCALE.pad, DESK_MID = 0.956 * SCALE.desk, SHUT = 2.66, RISE = 1.18;
+const soft = (v: number) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
+const CYAN: Hue = [0.1, 1.35, 2.3], WARM: Hue = [3, 1.9, 0.75], MINT: Hue = [0.12, 2.3, 1.45], PINK: Hue = [2.7, 0.22, 1.5], COLD: Hue = [1.3, 1.7, 2.1];
+/** The duck is a small one, and stands on its feet: how large each present is drawn, and how far its middle is over its own zero. */
+const LOOKS: Partial<Record<GiftId, readonly [size: number, mid: number]>> = { duck: [2.5, 0.1425], crown: [0.42, 0], typer: [0.42, 0] };
+interface Eye { x: number; y: number; z: number }
+
+/** Draws the ports of the drones and what comes and goes there. What happens stands in guide/drones.ts, and is the same for everybody. */
+export class DroneShow extends HoloQuads {
+  readonly root = new Group();
+  /** not in the mirror */
+  readonly unseen: Object3D[] = [];
+  private readonly gears: Gears; private readonly body = new Matrix4(); private readonly turn = new Matrix4(); private readonly size = new Vector3(); private readonly turns: Record<string, Matrix4> = {};
+  constructor(private readonly s: Shared, d: Disposer, private readonly drones: Drones, gone: () => boolean) {
+    const letters = gearWords(d); super(s, d, letters, QUADS); this.gears = new Gears(s, d, this.root, letters, gone); this.root.add(this.holos.mesh); this.unseen.push(this.holos.mesh);
+  }
+  private part(name: string): Matrix4 { return this.turns[name] ??= new Matrix4(); }
+
+  update(time: number, eye: Eye, height: (x: number, z: number) => number | null, sprites: Sprites) {
+    const [far, lit] = FAR[this.s.q.id], still = uStill.value > 0; this.n = 0; this.gears.begin();
+    this.drones.ports.forEach((p, i) => { const y = this.drones.height(i); if (y === null || Math.hypot(p.x - eye.x, p.z - eye.z) > far) return; this.port(p, y, this.drones.jobs.get(i) ?? null, still ? 0 : time, eye, lit, height, sprites, still); });
+    this.gears.end();
+  }
+
+  private port(p: Port, y: number, job: Job | null, t: number, eye: Eye, lit: number, height: (x: number, z: number) => number | null, sprites: Sprites, still: boolean) {
+    const { gears, base, body } = this, away = Math.hypot(p.x - eye.x, y - eye.y, p.z - eye.z), near = soft((lit - away) / 10), desk = deskOf(p), flight = job ? parcelAt(p, job.age, y) : null, age = job?.age ?? -1, open = job?.open ?? -1, over = flight ? soft((16 - Math.hypot(flight.x - p.x, flight.z - p.z)) / 14) : 0, glad = open >= 0 ? soft(open / 0.6) * soft((OPENS.over - open) / 1.5) : 0;
+    const calls = Math.max(job && age < TRIP.down ? 0.5 + 0.5 * over : 0, glad), goes = !job ? 0 : age < TRIP.down ? age / TRIP.down : open >= 0 ? 1 : 1 - (age - TRIP.down) / (TRIP.back - TRIP.down), page = !job ? 0 : open >= 0 ? 3 : age < TRIP.down ? 1 : age > TRIP.back - 4 ? 4 : 2;
+    gears.put('pad', this.turned(p.x, y + PAD_MID, p.z, p.yaw, SCALE.pad), away, { ground: y, page: job ? 1 : 0, goes: calls, lamps: 1 + calls, spot: over * 0.35 });
+    gears.put('desk', this.turned(desk.x, y + DESK_MID, desk.z, p.yaw, SCALE.desk), Math.hypot(desk.x - eye.x, y - eye.y, desk.z - eye.z), { ground: y, page, goes });
+    const slope = (u: number, v: number) => (height(p.x + u, p.z + v) ?? y) - (height(p.x - u, p.z - v) ?? y), east = slope(0.5, 0), south = slope(0, 0.5);
+    sprites.put(SPRITE.shade, p.x, y + 0.02, p.z, 0.9, east, south, 3.5); sprites.put(SPRITE.shade, desk.x, y + 0.02, desk.z, 0.9, east, south, 1.7);
+    if (near > 0) {
+      sprites.put(SPRITE.beam, p.x, y + 0.03, p.z, (0.14 + 0.3 * calls) * near, east, south, 6.5 + calls * 2.5); base.makeRotationY(p.yaw).setPosition(p.x, y, p.z);
+      // four thin columns of light at its edge show from far away where something lands; none of them stands before what is shown there. Its name turns to whoever looks
+      const tone = glad > 0 ? WARM : job ? MINT : CYAN, tall = 1.5 + 2.6 * calls; for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2, x = Math.sin(a) * PAD.r, z = Math.cos(a) * PAD.r, before = glad * soft((x * (eye.x - p.x) + z * (eye.z - p.z)) / (PAD.r * Math.hypot(eye.x - p.x, eye.z - p.z)) + 0.6); this.put(this.span(p.x + x, y + PAD.high, p.z + z, p.x + x, y + PAD.high + tall, p.z + z, 0.16, eye), HOLO.beam, tone, (0.55 + 0.5 * calls) * (1 - before) * near); }
+      this.put(this.lay(base, PAD.high + 0.02, 2.66), HOLO.ring, tone, (0.28 + 0.4 * calls) * near, { goes: 0.985, own: 1 }); if (!still) { const l = (t * 0.45) % 1; this.put(this.lay(base, PAD.high + 0.03 + l * (0.7 + 1.6 * calls), 2.5 - l * 0.5), HOLO.ring, tone, (0.5 + 0.5 * calls) * (1 - l) * soft(l * 6) * near, { goes: 0.985, own: 1 }); }
+      const look = Math.atan2(eye.x - desk.x, eye.z - desk.z), bob = y + 1.98 + Math.sin(t * 1.2) * 0.02; const w = 1.5 * Math.max(0.5, Math.min(1, Math.hypot(desk.x - eye.x, desk.z - eye.z) / 4.5)); this.put(this.turned(desk.x, bob, desk.z, look, w, w / 8), HOLO.text, tone, 1.1 * near * (1 - glad), { cell: pageText(0, 0) }); this.line(desk.x, bob - w * 0.093, desk.z, look, w * 0.9, tone, 0.8 * near * (1 - glad));
+      // as long as nobody has ordered anything, an empty parcel of light turns over the pad
+      if (!job) { const a0 = t * 0.5, w = 0.62, h = 0.44, up = y + 1.12 + Math.sin(t * 1.1) * 0.04; body.makeTranslation(p.x, up, p.z); for (let i = 0; i < 4; i++) { const a = a0 + (i * Math.PI) / 2; this.put(this.at(body, Math.sin(a) * w * 0.5, 0, Math.cos(a) * w * 0.5, w, h, a), HOLO.wire, CYAN, 0.75 * near, { own: i, long: w / h }); } for (const v of [1, -1]) this.put(this.at(body, 0, v * h * 0.5, 0, w, w, a0, Math.PI / 2), HOLO.wire, CYAN, 0.5 * near, { long: 1 }); this.put(this.at(body, 0, -0.42, 0, 0.9, 0.84), HOLO.beam, CYAN, 0.3 * near); this.put(this.at(body, 0, -0.42, 0, 0.9, 0.84, Math.PI / 2), HOLO.beam, CYAN, 0.3 * near); }
+    }
+    if (!job) return; gears.need('box'); gears.need('parcel'); const gift = GIFT_IDS[job.gift]; if (gift) gears.need(`gift-${gift}`);
+    if (flight) this.fly(p, flight, job, t, eye, y, over, sprites, still); this.box(p, job, gift, t, eye, y, near, over, glad, sprites, still);
+  }
+  /** Upright, turned to one side, with its size. */
+  private turned(x: number, y: number, z: number, yaw: number, w: number, h = w, d = w): Matrix4 { return this.one.makeRotationY(yaw).scale(this.size.set(w, h, d)).setPosition(x, y, z); }
+
+  /** A line of small lamps under what is written. */
+  private line(x: number, y: number, z: number, yaw: number, long: number, hue: Hue, k: number) { this.put(this.one.makeRotationY(yaw).multiply(this.two.makeRotationZ(Math.PI / 2)).scale(this.size.set(0.014, long, 1)).setPosition(x, y, z), HOLO.bar, hue, k, { goes: 1, long: 0.014 / long }); }
+
+  /** The drone itself: four discs of light, lamps at its arms, and a beam on the place where it comes down. */
+  private fly(p: Port, f: Flight, job: Job, t: number, eye: Eye, ground: number, over: number, sprites: Sprites, still: boolean) {
+    const { body, turn, gears } = this, away = Math.hypot(f.x - eye.x, f.y - eye.y, f.z - eye.z), size = SCALE.parcel; body.makeRotationY(f.yaw).multiply(turn.makeRotationX(f.pitch)).multiply(turn.makeRotationZ(-f.bank)).setPosition(f.x, f.y, f.z);
+    ['rotorFL', 'rotorFR', 'rotorBL', 'rotorBR'].forEach((r, i) => this.part(r).makeRotationY((still ? 0.4 : t * 31) * (i === 0 || i === 3 ? 1 : -1) + i));
+    this.turn.copy(body).scale(this.size.setScalar(size)); gears.put('parcel', this.turn, away, { ground, gold: job.gold ? 1 : 0, lamps: 1.5 }, this.turns);
+    const fade = soft((90 - away) / 20), hue = job.gold ? WARM : CYAN, place = (x: number, y: number, z: number): [number, number, number] => { const e = body.elements; return [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]]; };
+    for (let i = 0; i < 4; i++) {
+      const x = (i % 2 ? -1 : 1) * 0.518, z = (i < 2 ? 1 : -1) * 0.532; this.put(this.lay(body, 0.395, 0.74, x, z), HOLO.rotor, hue, 0.9 * fade, { own: 1, goes: (still ? 0 : t * 47) + i });
+      // red on its left, green on its right, and a white one that flashes: as on everything that flies
+      const [lx, ly, lz] = place(x * 1.13, 0.16, z * 1.13), red = x > 0, k = i < 2 ? 1 : 0.45; sprites.put(SPRITE.glow, lx, ly, lz, (red ? 1.5 : 0.05) * k, (red ? 0.06 : 1.3) * k, (red ? 0.08 : 0.4) * k, 0.42);
+    }
+    const blink = still ? 0.4 : Math.max(0, 1 - (((t * 1.1) % 1) * 9)) + 0.05, [bx, by, bz] = place(0, 0.1, -0.5); sprites.put(SPRITE.glow, bx, by, bz, 2.4 * blink, 2.5 * blink, 2.7 * blink, 1.1);
+    const [ex, ey, ez] = place(0, -0.28, 0.18); sprites.put(SPRITE.glow, ex, ey, ez, 0.5, 0.8, 1, 0.5); if (over <= 0) return;
+    this.put(this.span(ex, ey, ez, p.x, ground + PAD.high, p.z, 2.5, eye), HOLO.beam, COLD, 0.5 * over); sprites.put(SPRITE.beam, p.x, ground + 0.05, p.z, 0.5 * over, 0, 0, 4.4); if (still) return;
+    // its wind drives a little mist away from the pad
+    for (let i = 0; i < 10; i++) { const u = t * 0.9 + i * 0.37, l = u - Math.floor(u), a = i * 2.4 + Math.floor(u) * 1.7, r = 1.1 + l * 2.6; sprites.put(SPRITE.steam, p.x + Math.sin(a) * r, ground + 0.12 + l * 0.2, p.z + Math.cos(a) * r, 0.2, 0.3, 0.36, 0.5 + l * 1.3, 0.25 + l * 0.7); }
+  }
+
+  /** The parcel on its ropes of light, on the pad, and what comes out of it. */
+  private box(p: Port, job: Job, gift: GiftId | undefined, t: number, eye: Eye, ground: number, near: number, over: number, glad: number, sprites: Sprites, still: boolean) {
+    const b = boxAt(p, job.age, ground); if (!b) return; const { body, gears, base } = this, { open } = job, away = Math.hypot(b.x - eye.x, b.y - eye.y, b.z - eye.z), size = SCALE.box, back = open < 0 ? soft((TRIP.back - job.age) / 1.6) : soft((OPENS.over - open) / 1.3);
+    // the flaps spring open, a little further than they stay
+    const f = open < 0 ? 0 : soft(open / OPENS.flaps), hop = open > 0 && open < 1.6 ? Math.sin(open * 11) * Math.exp(-open * 4) * 0.35 : 0, shut = SHUT * (1 - f) + hop * (1 - f * 0.4), jump = open > 0 && open < 0.5 && !still ? Math.sin(open * Math.PI * 2) * 0.05 : 0;
+    this.part('flapL').makeRotationZ(shut - 0.05 * (1 - f)); this.part('flapR').makeRotationZ(0.05 * (1 - f) - shut); this.part('flapF').makeRotationX(-shut); this.part('flapB').makeRotationX(shut);
+    gears.put('box', body.makeRotationY(b.yaw).scale(this.size.setScalar(size)).setPosition(b.x, b.y + 0.09 * size + Math.max(0, jump), b.z), away, { ground, there: back, spot: 0.12 + 0.3 * over, flash: glad * 0.14 }, this.turns);
+    if (b.held) {
+      // four ropes of light; once the parcel stands they run back up
+      const fl = parcelAt(p, job.age, ground)!, s = Math.sin(b.yaw), c = Math.cos(b.yaw), up = soft((job.age - TRIP.down) / 0.45), top = fl.y - HOLDS * 0.7, low = b.y + PARCEL * 0.5, foot = low + (top - low) * up; for (const [x, z] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) { const ax = x * 0.2, az = z * 0.2, ox = ax * c + az * s, oz = az * c - ax * s; if (b.down > 0.01) this.put(this.span(fl.x + ox * 0.7, top, fl.z + oz * 0.7, b.x + ox, foot, b.z + oz, 0.045, eye), HOLO.beam, MINT, 2.1 * (1 - up)); }
+      this.put(this.at(base.makeRotationY(b.yaw).setPosition(b.x, b.y, b.z), 0, 0, 0, PARCEL * 1.14, PARCEL * 1.1, Math.atan2(eye.x - b.x, eye.z - b.z) - b.yaw), HOLO.wire, MINT, 0.5 * (1 - up), { long: 1 });
+    }
+    if (near <= 0) return; base.makeRotationY(p.yaw).setPosition(p.x, ground, p.z); const look = Math.atan2(eye.x - p.x, eye.z - p.z), since = job.age - TRIP.down;
+    if (since > 0 && since < 1.2 && !still) this.put(this.lay(base, PAD.high + 0.05, 5.4), HOLO.ring, MINT, near, { goes: since / 1.2 });
+    if (open < 0) { if (since > 0) { const k = 0.6 + 0.4 * Math.sin(t * 3.2), rise = b.y + 0.52 + Math.sin(t * 2.1) * 0.03; this.put(this.turned(p.x, rise, p.z, look, 1.0, 0.125), HOLO.text, WARM, (0.7 + 0.5 * k) * back * near, { cell: pageText(2, 1) }); sprites.put(SPRITE.glow, p.x, b.y + 0.25, p.z, 0.5 * k * back, 0.3 * k * back, 0.1 * k * back, 1.3); } return; }
+    // light bursts out of it, rings run over the square, papers and sparks fly, and up comes the present
+    const g = soft(open / 0.5) * back, rise = soft((open - 0.45) / (OPENS.up - 0.45)), lid = b.y + PARCEL * 0.5, flash = still ? 0 : Math.max(0, 1 - Math.abs(open - 0.45) * 2.4), mid = lid + RISE * rise - 0.3 * (1 - rise);
+    this.put(this.span(p.x, lid - 0.2, p.z, p.x, lid + 3.4 * g, p.z, 1.5, eye), HOLO.beam, WARM, 1.25 * g * (1 - 0.72 * rise) * near); this.put(this.span(p.x, lid - 0.1, p.z, p.x, lid + 24 * soft(open * 1.1), p.z, 0.9, eye), HOLO.beam, [2.2, 1.2, 2.2], 0.9 * g * soft((3.4 - open) / 2)); sprites.put(SPRITE.burst, p.x, lid + 0.2, p.z, 2.6 * flash + 0.4 * g * (1 - 0.85 * rise), 1.7 * flash + 0.25 * g * (1 - 0.85 * rise), 0.7 * flash + 0.08 * g * (1 - 0.85 * rise), 2.6 + 3 * flash); sprites.put(SPRITE.pool, p.x, ground + 0.06, p.z, 0.6 * g + 0.6 * flash, 0, 0, 8);
+    if (!still) for (const [late, hue, r] of [[0.35, WARM, 15], [0.7, PINK, 19], [1.05, CYAN, 23]] as const) { const l = (open - late) / 1.7; if (l > 0 && l < 1) this.put(this.lay(base, 0.1 + late * 0.05, r), HOLO.ring, hue, 0.95 * (1 - l) * near, { goes: l }); }
+    if (!still) for (let i = 0; i < 16; i++) { const l = (open - 0.35 - (i % 4) * 0.07) / (3.6 + (i % 5) * 0.5); if (l <= 0 || l >= 1) continue; const a = i * 2.4, r = 0.2 + 2.1 * (1 - (1 - l) ** 2.4), up = lid + 2.4 * (1 - (1 - Math.min(1, l * 2.6)) ** 2) - 2.3 * Math.max(0, l - 0.25) ** 1.3; this.put(this.turned(p.x + Math.sin(a) * r, up, p.z + Math.cos(a) * r, a + open * (2 + (i % 3)), 0.14, 0.19).multiply(this.two.makeRotationX(open * (1.6 + (i % 4) * 0.5))), HOLO.paper, [WARM, CYAN, PINK, MINT][i % 4], 1.1 * soft((1 - l) * 4) * near, { long: 0.72 }); }
+    if (!gift || rise <= 0) return; const [s, m] = LOOKS[gift] ?? [0.4, 0], grown = 0.25 + 0.75 * rise, from = p.yaw + 0.35;
+    gears.put(`gift-${gift}`, body.makeRotationY(still ? from : from + (open - 3.4) * 0.7).scale(this.size.setScalar(s * grown)).setPosition(p.x, mid - m * s * grown + Math.sin(t * 1.6) * 0.025, p.z), away, { ground, there: Math.min(1, rise * 2.4) * back, spot: 0.6, flash: 0.1 + flash * 0.5 + 0.8 * (1 - back) });
+    // a ring of light carries it, and its name stands over it
+    const k = soft((open - 1.5) / 0.7) * back * near; this.put(this.lay(base, mid - ground - 0.52, 1.15), HOLO.ring, WARM, 1.2 * k, { goes: 0.985, own: 1 }); this.put(this.lay(base, mid - ground - 0.5, 0.95 + 0.08 * Math.sin(t * 2)), HOLO.ring, PINK, 0.7 * k, { goes: 0.985, own: 1 }); const wide = Math.max(0.05, k) * 2.3; this.put(this.turned(p.x, mid + 0.68, p.z, look, wide, 0.144), HOLO.text, WARM, 1.35 * k, { cell: giftText(job.gift) }); this.line(p.x, mid + 0.575, p.z, look, wide * 0.8, PINK, k);
+    if (!still) for (let i = 0; i < 8; i++) { const a = t * 1.3 + (i * Math.PI) / 4, r = 0.66 + 0.06 * Math.sin(t * 2 + i), h = mid + Math.sin(t * 1.7 + i * 1.9) * 0.4; this.put(this.turned(p.x + Math.sin(a) * r, h, p.z + Math.cos(a) * r, look, 0.11), HOLO.spark, i % 2 ? WARM : CYAN, k); }
+  }
+}

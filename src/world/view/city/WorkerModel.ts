@@ -1,6 +1,5 @@
 import { BufferAttribute, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry } from 'three';
 import { assetUrl } from '@/services/assetUrl';
-import type { Trade } from '../../guide/workers';
 
 /** Nine numbers for each corner, as tools/workers/build.mjs writes them: where it is, its part, which picture it has (0 its own, 1 none: a joint, 2 the second one), where it looks, and its place in the picture. */
 const EACH = 9;
@@ -18,8 +17,8 @@ export function unpackWorker(data: ArrayBuffer): WorkerPack {
     const back = new Uint16Array(data, o, many); o += many * 2; for (let i = 0, top = 0; i < many; i++) { index[i] = top - back[i]; if (!back[i]) top++; } return { rows, index };
   }) };
 }
-export async function readWorker(trade: Trade): Promise<WorkerPack> {
-  const r = await fetch(assetUrl(`assets/workers/${trade}.bin`)); if (!r.ok || !r.body) throw new Error(`${trade}: ${r.status}`);
+export async function readWorker(name: string, dir = 'workers'): Promise<WorkerPack> {
+  const r = await fetch(assetUrl(`assets/${dir}/${name}.bin`)); if (!r.ok || !r.body) throw new Error(`${name}: ${r.status}`);
   return unpackWorker(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 }
 /** One level for the graphics chip. Every copy only knows the row in which all else about it stands. */

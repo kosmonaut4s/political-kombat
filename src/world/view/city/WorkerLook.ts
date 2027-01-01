@@ -44,7 +44,7 @@ float letter( vec4 cell, vec2 u ) { vec2 in_ = step( vec2( 0.0 ), u ) * step( u,
 float digit( float n, vec2 u ) { return letter( vec4( IN_DIGITS.x + IN_DIGITS.z * 0.1 * n, IN_DIGITS.y, IN_DIGITS.z * 0.1, IN_DIGITS.w ), u ); }
 /** Three digits side by side. */
 float number( float n, vec2 u ) { float i = floor( clamp( u.x, 0.0, 0.999 ) * 3.0 ), d = mod( floor( n / ( i < 0.5 ? 100.0 : i < 1.5 ? 10.0 : 1.0 ) + 0.001 ), 10.0 ); return digit( d, vec2( clamp( u.x * 3.0 - i, 0.04, 0.96 ), u.y ) ) * step( 0.0, u.x ) * step( u.x, 1.0 ); }`;
-const COMMON = /* glsl */`
+export const COMMON = /* glsl */`
 const vec3 CYAN = vec3( 0.1, 1.35, 2.3 ), WHITE = vec3( 1.5, 2.6, 3.1 ), AMBER = vec3( 3.2, 1.15, 0.08 ), RED = vec3( 2.6, 0.07, 0.05 ), WARM = vec3( 3.0, 1.9, 0.75 ), PINK = vec3( 2.7, 0.22, 1.5 ), VIOLET = vec3( 1.15, 0.45, 2.9 ), MINT = vec3( 0.12, 2.3, 1.45 );
 float dice( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1131, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
 float box( vec2 p, vec2 b, float r ) { vec2 q = abs( p ) - b + r; return length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - r; }
@@ -53,13 +53,8 @@ float ink( float d, float w ) { return 1.0 - smoothstep( - w, w, d ); }`;
 export const HUE: readonly (readonly [number, number, number])[] = [[0.12, 2.3, 1.45], [3.0, 1.9, 0.75], [1.15, 0.45, 2.9], [0.1, 1.35, 2.3], [2.7, 0.22, 1.5]];
 
 const BODY = 'varying vec3 vL, vM, vN, vAt, vSpot; varying vec2 vUv; flat varying float vPart, vWhich; flat varying vec4 vDoes, vHow, vSelf;';
-export interface WorkerPictures { body: Texture; fine: Texture; /** of what it carries */ body2?: Texture; fine2?: Texture }
-/** One look for all of them, so that only one program is needed; what makes each of them what it is lies in its own metres on it. `row`: numbers of four behind which stands what it does, see WorkerMoves. */
-export function workerLook(s: Shared, d: Disposer, trade: number, moves: DataTexture, letters: Texture, pictures: WorkerPictures, row: number): ShaderMaterial {
-  const { uTime, uGlow, uHaze } = s.uniforms, { body, fine, body2 = body, fine2 = fine } = pictures;
-  return d.add(new ShaderMaterial({
-    uniforms: { uTime, uGlow, uHaze, uStill, ...s.around, tMoves: { value: moves }, tLetters: { value: letters }, tBody: { value: body }, tFine: { value: fine }, tBody2: { value: body2 }, tFine2: { value: fine2 }, uTrade: { value: trade }, uRow: { value: row }, ...fog() }, fog: true, side: DoubleSide,
-    vertexShader: /* glsl */`
+/** Shared by the robots and the drones (Gears.ts): how a cut model moves, its relief, and how the night lies on it. */
+export const BODY_GLSL = BODY, BODY_VERTEX = /* glsl */`
       attribute vec4 aWhat, aLie; attribute float aRow; uniform highp sampler2D tMoves; uniform float uRow; ${BODY}
       #include <fog_pars_vertex>
       vec4 told( int i ) { return texelFetch( tMoves, ivec2( i, int( aRow + 0.5 ) ), 0 ); }
@@ -69,7 +64,27 @@ export function workerLook(s: Shared, d: Disposer, trade: number, moves: DataTex
         vPart = aWhat.x; vWhich = aWhat.y; vDoes = told( row ); vHow = told( row + 1 ); vSelf = told( row + 2 ); vL = q.xyz; vM = n; vUv = aLie.zw / 16383.0;
         vAt = vec3( dot( a, q ), dot( b, q ), dot( c, q ) ); vN = vec3( dot( a.xyz, n ), dot( b.xyz, n ), dot( c.xyz, n ) ); vSpot = ( modelMatrix * vec4( vAt, 1.0 ) ).xyz; vec4 mvPosition = viewMatrix * vec4( vSpot, 1.0 ); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
-      }`,
+      }`;
+export const RELIEF_GLSL = /* glsl */`
+        {
+          vec3 dx = dFdx( vSpot ), dy = dFdy( vSpot ); vec2 ux = dFdx( vUv ), uy = dFdy( vUv ); vec3 a = cross( dy, n ), b = cross( n, dx ), u = a * ux.x + b * uy.x, v = a * ux.y + b * uy.y; float k = max( dot( u, u ), dot( v, v ) );
+          if ( k > 0.0 && ! joint ) n = normalize( n * sqrt( max( 0.05, 1.0 - dot( bump, bump ) ) ) + ( u * bump.x - v * bump.y ) * front * inversesqrt( k ) );
+        }`;
+export const LIT_GLSL = /* glsl */`
+        float rim = pow( clamp( 1.0 - dot( n, to ), 0.0, 1.0 ), 4.0 ), high = max( vAt.y - vSelf.x, 0.0 ), ao = mix( 0.35, 1.0, smoothstep( -0.95, -0.35, L.y ) * 0.6 + 0.4 * smoothstep( -0.6, 0.2, n.y ) ); vec3 g = glowAt( vAt.xz + n.xz * 0.8 ), r = reflect( - to, n );
+        vec3 gloss = mix( mix( vec3( 0.045, 1.0 + 3.0 * rough, 0.5 * ( 1.0 - rough ) + 0.1 ), vec3( 0.32, 0.8 + 3.0 * rough, 0.5 ), metal ), vec3( 0.1, 0.4, 0.95 ), glass ), dark = mix( g * 0.55 + uHaze * 0.5, vec3( 0.05, 0.04, 0.13 ) + uHaze * 0.7, smoothstep( -0.1, 0.5, r.y ) ); metal *= 1.0 - glass;
+        vec4 city = cityIn( vSpot, r, gloss.y ), coat = cityIn( vSpot, r, 0.4 ); vec3 seen = mix( dark, city.rgb, city.a ), c = albedo * dusk( n, g, high, ao ) * 1.15 * ( 1.0 - 0.65 * metal ) + seen * mix( vec3( 1.0 ), albedo * 2.2, metal ) * ( gloss.x + gloss.z * rim ) * ao;
+        // new paint has a second skin
+        c += mix( dark, coat.rgb, coat.a ) * paint * ( 0.045 + 0.6 * rim ) * ao + vec3( 0.6, 0.7, 1.0 ) * ( 0.04 + 0.05 * glass ) * 4.0 * pow( max( dot( r, MOON ), 0.0 ), 56.0 ) * ao;
+        // its own light comes back from the ground, and runs along its edges
+        c += albedo * hue * 0.34 * smoothstep( 0.2, 1.0, 0.35 - n.y ) * exp( - high * 2.6 ) + hue * rim * 0.05 * ( 0.35 + 0.65 * paint ) * ( 1.0 + 4.0 * fresh );`;
+export interface WorkerPictures { body: Texture; fine: Texture; /** of what it carries */ body2?: Texture; fine2?: Texture }
+/** One look for all of them, so that only one program is needed; what makes each of them what it is lies in its own metres on it. `row`: numbers of four behind which stands what it does, see WorkerMoves. */
+export function workerLook(s: Shared, d: Disposer, trade: number, moves: DataTexture, letters: Texture, pictures: WorkerPictures, row: number): ShaderMaterial {
+  const { uTime, uGlow, uHaze } = s.uniforms, { body, fine, body2 = body, fine2 = fine } = pictures;
+  return d.add(new ShaderMaterial({
+    uniforms: { uTime, uGlow, uHaze, uStill, ...s.around, tMoves: { value: moves }, tLetters: { value: letters }, tBody: { value: body }, tFine: { value: fine }, tBody2: { value: body2 }, tFine2: { value: fine2 }, uTrade: { value: trade }, uRow: { value: row }, ...fog() }, fog: true, side: DoubleSide,
+    vertexShader: BODY_VERTEX,
     fragmentShader: /* glsl */`
       uniform sampler2D tBody, tFine, tBody2, tFine2; uniform float uTime, uStill, uTrade; uniform vec3 uHaze; ${BODY}
       #include <fog_pars_fragment>
@@ -88,10 +103,7 @@ export function workerLook(s: Shared, d: Disposer, trade: number, moves: DataTex
         bool horn = vWhich > 1.5, joint = vWhich > 0.5 && vWhich < 1.5; float front = gl_FrontFacing ? 1.0 : -1.0, run = 1.0 - uStill; vec3 n = normalize( vN ) * front, m = normalize( vM ), to = normalize( cameraPosition - vSpot ), L = vL, glow = vec3( 0.0 );
         vec3 albedo = joint ? vec3( 0.035 ) : horn ? texture2D( tBody2, vUv ).rgb : texture2D( tBody, vUv ).rgb, t = joint ? vec3( 0.5, 0.5, 0.14 ) : horn ? texture2D( tFine2, vUv ).xyz : texture2D( tFine, vUv ).xyz;
         float metal = step( 0.5, t.z ), rough = clamp( ( t.z * 255.0 - metal * 146.0 ) / 109.0, 0.05, 1.0 ), px = max( fwidth( L.y ), max( fwidth( L.x ), fwidth( L.z ) ) ) + 1e-5, close = 1.0 - smoothstep( 0.004, 0.02, px ); vec2 bump = t.xy * 2.0 - 1.0;
-        {
-          vec3 dx = dFdx( vSpot ), dy = dFdy( vSpot ); vec2 ux = dFdx( vUv ), uy = dFdy( vUv ); vec3 a = cross( dy, n ), b = cross( n, dx ), u = a * ux.x + b * uy.x, v = a * ux.y + b * uy.y; float k = max( dot( u, u ), dot( v, v ) );
-          if ( k > 0.0 && ! joint ) n = normalize( n * sqrt( max( 0.05, 1.0 - dot( bump, bump ) ) ) + ( u * bump.x - v * bump.y ) * front * inversesqrt( k ) );
-        }
+        ${RELIEF_GLSL}
         // what is white by day is paint that takes the night; what is black would be a hole
         float pale = dot( albedo, vec3( 0.3, 0.6, 0.1 ) ), paint = smoothstep( 0.45, 0.7, pale ) * ( 1.0 - metal ), side = smoothstep( 0.55, 0.8, abs( m.x ) ), ahead = smoothstep( 0.35, 0.6, m.z ), behind = smoothstep( 0.35, 0.6, - m.z );
         albedo *= mix( 1.7, 0.6, smoothstep( 0.05, 0.5, pale ) ); float glass = 0.0, act = step( 0.5, vDoes.x ), fresh = act * exp( - vDoes.y * 0.9 ), works = vHow.x, reach = vHow.y, seconds = uTime * run; vec3 hue = CYAN;
@@ -158,13 +170,7 @@ export function workerLook(s: Shared, d: Disposer, trade: number, moves: DataTex
             glow += PINK * 0.006 * ( 1.0 - smoothstep( 0.05, 0.3, pale ) );
           }
         }
-        float rim = pow( clamp( 1.0 - dot( n, to ), 0.0, 1.0 ), 4.0 ), high = max( vAt.y - vSelf.x, 0.0 ), ao = mix( 0.35, 1.0, smoothstep( -0.95, -0.35, L.y ) * 0.6 + 0.4 * smoothstep( -0.6, 0.2, n.y ) ); vec3 g = glowAt( vAt.xz + n.xz * 0.8 ), r = reflect( - to, n );
-        vec3 gloss = mix( mix( vec3( 0.045, 1.0 + 3.0 * rough, 0.5 * ( 1.0 - rough ) + 0.1 ), vec3( 0.32, 0.8 + 3.0 * rough, 0.5 ), metal ), vec3( 0.1, 0.4, 0.95 ), glass ), dark = mix( g * 0.55 + uHaze * 0.5, vec3( 0.05, 0.04, 0.13 ) + uHaze * 0.7, smoothstep( -0.1, 0.5, r.y ) ); metal *= 1.0 - glass;
-        vec4 city = cityIn( vSpot, r, gloss.y ), coat = cityIn( vSpot, r, 0.4 ); vec3 seen = mix( dark, city.rgb, city.a ), c = albedo * dusk( n, g, high, ao ) * 1.15 * ( 1.0 - 0.65 * metal ) + seen * mix( vec3( 1.0 ), albedo * 2.2, metal ) * ( gloss.x + gloss.z * rim ) * ao;
-        // new paint has a second skin
-        c += mix( dark, coat.rgb, coat.a ) * paint * ( 0.045 + 0.6 * rim ) * ao + vec3( 0.6, 0.7, 1.0 ) * ( 0.04 + 0.05 * glass ) * 4.0 * pow( max( dot( r, MOON ), 0.0 ), 56.0 ) * ao;
-        // its own light comes back from the ground, and runs along its edges
-        c += albedo * hue * 0.34 * smoothstep( 0.2, 1.0, 0.35 - n.y ) * exp( - high * 2.6 ) + hue * rim * 0.05 * ( 0.35 + 0.65 * paint ) * ( 1.0 + 4.0 * fresh );
+        ${LIT_GLSL}
         gl_FragColor = vec4( c + glow, 1.0 );
         #include <fog_fragment>
       }`,
@@ -172,7 +178,7 @@ export function workerLook(s: Shared, d: Disposer, trade: number, moves: DataTex
 }
 
 /** What is only light: a quad for each, wherever Workers puts it. */
-export const HOLO = { text: 0, panel: 1, ring: 2, ground: 3, paper: 4, bar: 5, beam: 6, wire: 7, sound: 8, spark: 9 } as const;
+export const HOLO = { text: 0, panel: 1, ring: 2, ground: 3, paper: 4, bar: 5, beam: 6, wire: 7, sound: 8, spark: 9, rotor: 10 } as const;
 export const HOLOS = ['aX', 'aY', 'aZ', 'aHue', 'aLook', 'aCell'] as const;
 export function holoLook(s: Shared, d: Disposer, letters: Texture): ShaderMaterial {
   return d.add(new ShaderMaterial({
@@ -207,6 +213,10 @@ export function holoLook(s: Shared, d: Disposer, letters: Texture): ShaderMateri
         else if ( kind == ${HOLO.beam}.0 ) { float s = 1.0 - smoothstep( 0.0, 0.5, abs( u.x - 0.5 ) / max( mix( 0.25, 1.0, u.y ), 0.01 ) ); c = hue * s * s * ( 1.0 - u.y * 0.55 ) * 0.42 * ( 0.8 + 0.2 * sin( u.y * 30.0 - seconds * 12.0 ) ); }
         else if ( kind == ${HOLO.wire}.0 ) { vec2 k = 0.5 - abs( vUv - 0.5 ); float d = min( k.x * wide, k.y ); c = hue * ( 1.1 * ink( d - 0.016, px ) + 0.06 * rows + 0.12 * exp( - d * 18.0 ) ) * torn; }
         else if ( kind == ${HOLO.sound}.0 ) { float r = length( p ) * 2.0, beat = fract( r * 2.2 - seconds * 2.4 ); c = hue * step( r, 1.0 ) * ( 1.0 - r ) * smoothstep( 0.75, 1.0, beat ) * 0.9; }
+        else if ( kind == ${HOLO.rotor}.0 ) {
+          // blades that turn too fast to be seen: a dark veil with two lighter streaks, and lamps at their tips that draw a ring
+          float r = length( p ) * 2.0, t = atan( p.x, p.y ), blade = pow( abs( cos( t - goes ) ), 14.0 ), in_ = ( 1.0 - smoothstep( 0.93, 0.99, r ) ) * smoothstep( 0.05, 0.16, r ), tip = ink( abs( r - 0.955 ) - 0.008, px * 2.0 ); a = in_ * ( 0.16 + 0.34 * blade ) * own; c = hue * ( tip * ( 0.35 + 1.1 * pow( abs( cos( t - goes ) ), 5.0 ) ) + 0.05 * in_ * blade + 0.1 * exp( - abs( r - 0.955 ) * 26.0 ) * step( r, 1.0 ) ) + vec3( 0.02, 0.022, 0.028 ) * a;
+        }
         else { float d = length( p ); c = hue * ( exp( - d * d * 90.0 ) * 2.0 + 0.5 * exp( - abs( p.x ) * 60.0 ) * exp( - abs( p.y ) * 9.0 ) + 0.5 * exp( - abs( p.y ) * 60.0 ) * exp( - abs( p.x ) * 9.0 ) ) * ( 1.0 - smoothstep( 0.3, 0.5, d ) ); }
         float clear = exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ); gl_FragColor = vec4( c * vHue.a * clear + fogColor * ( 1.0 - clear ) * a * vHue.a, a * vHue.a );
       }`,

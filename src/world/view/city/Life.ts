@@ -11,6 +11,7 @@ import { CHUNK, type Chunk, chunkOf, keyOf } from '../../core/chunk';
 import { Ground } from '../../core/Ground';
 import { FILES } from '../../guide/guide';
 import { Taxi } from '../../guide/Taxi';
+import { DRONE, Drones } from '../../guide/drones';
 import { WORKER, Workers } from '../../guide/workers';
 import { toMemorial } from './BuildingsShape';
 import { Fox, makeFox, type Woods } from './LifeFox';
@@ -25,6 +26,7 @@ import { SPRITE, Sprites } from './LifeSprites';
 import { HUES, makeStalls, showStalls, type Stalls } from './LifeStalls';
 import { CABS, DUST, loadTaxis, type RoboTaxis } from './RoboTaxi';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
+import { DRONE_SPRITES, DroneShow } from './DroneShow';
 import { WORKER_SPRITES, WorkerShow } from './Workers';
 
 /** For each level: metres up to which a stall is drawn, flocks, birds in each of them, and robots. */
@@ -88,7 +90,7 @@ export class Life implements Layer {
   private flocks!: Flocks; readonly robots = new Robots(0);
   readonly taxi = new Taxi(this.robots, this.haunts); /** how those who are a taxi now are drawn, once their model is there */ private taxis: RoboTaxis | null = null;
   /** the robots that work, and how they are drawn */
-  readonly workers = new Workers(); private show: WorkerShow | null = null; /** the small robot whose parcel somebody looks into, and since when */ private looks = { id: -1, at: 0 }; private clock = 0; private readonly pieces = new Map<string, Chunk>();
+  readonly workers = new Workers(); readonly drones = new Drones(); private show: WorkerShow | null = null; private flies: DroneShow | null = null; /** the small robot whose parcel somebody looks into, and since when */ private looks = { id: -1, at: 0 }; private clock = 0; private readonly pieces = new Map<string, Chunk>();
   /** secret files that nobody has found yet, one mesh for each */
   private files = new Group();
   found: readonly string[] = [];
@@ -102,13 +104,13 @@ export class Life implements Layer {
     if (this.level === q.id) return;
     this.level = q.id; this.clear();
     const d = this.d = new Disposer(), fine = q.density > 0.5, [, flocks, birds, robots] = LEVEL[q.id];
-    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + (GUESTS.robots + robots) * 8 + CABS * (3 + DUST) + WORKER_SPRITES); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
+    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + (GUESTS.robots + robots) * 8 + CABS * (3 + DUST) + WORKER_SPRITES + DRONE_SPRITES); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
     this.birds = makePigeons(d, s, fine, flocks * birds + GUESTS.birds); this.hide = makeFox(d, s, fine);
     this.files = files(d); root.add(this.files);
     root.add(this.stalls.solid.mesh, this.stalls.light.mesh, this.birds.mesh, this.hide.mesh, this.sprites.all.mesh);
     // the ground is too rough in the grass, and what is soft would only cost time in the mirror
     this.unseen = [this.stalls.light.mesh, this.hide.mesh, this.sprites.all.mesh];
-    const show = this.show = new WorkerShow(s, d, this.workers, () => this.d !== d); root.add(show.root); for (const [key, c] of this.pieces) show.add(c, key);
+    const show = this.show = new WorkerShow(s, d, this.workers, () => this.d !== d); root.add(show.root); for (const [key, c] of this.pieces) show.add(c, key); root.add((this.flies = new DroneShow(s, d, this.drones, () => this.d !== d)).root);
     // nobody talks to a robot that cannot be seen
     void this.dress(d, CLOSE[q.id][1], robots + GUESTS.robots).catch((e: unknown) => { console.warn('robot.glb', e); if (this.d === d) this.robots.resize(0); });
   }
@@ -134,9 +136,9 @@ export class Life implements Layer {
   /** the taxis of the others as they are drawn, see online/Others.ts, and what one of them has told of theirs */
   cabs: readonly Cab[] = [];
   cabOf(from: number): Ghost | undefined { return this.ghosts.all.get(`${from}/${CAB}/0`); }
-  hear(from: number, rows: readonly Row[]) { this.ghosts.hear(from, rows.filter((r) => r.kind !== WORKER)); this.workers.hear(from, rows); }
+  hear(from: number, rows: readonly Row[]) { this.ghosts.hear(from, rows.filter((r) => r.kind !== WORKER && r.kind !== DRONE)); this.workers.hear(from, rows); this.drones.hear(from, rows); }
   tell(): Row[] {
-    const { robots, fox, taxi } = this, row = { turn: 0, busy: false, up: false, a: 0, b: 0, c: 0 }, out: Row[] = this.workers.tell();
+    const { robots, fox, taxi } = this, row = { turn: 0, busy: false, up: false, a: 0, b: 0, c: 0 }, out: Row[] = [...this.workers.tell(), ...this.drones.tell()];
     for (const b of robots.all) if (b.there) out.push({ ...row, kind: ROBOT, id: b.id, turn: b.turn, busy: robots.busy(b), x: b.x, y: b.y, z: b.z, yaw: b.yaw, a: b.mood, b: b.tilt });
     if (taxi.phase !== 'none') out.push({ ...row, kind: CAB, id: 0, x: taxi.x, y: taxi.y, z: taxi.z, yaw: taxi.yaw, a: taxi.solid, b: taxi.morph });
     if (fox.seen > 0) out.push({ ...row, kind: FOX, id: 0, x: fox.x, y: fox.y, z: fox.z, yaw: fox.yaw, a: Math.min(1, fox.pace / 1.7), b: fox.head, c: fox.seen });
@@ -187,6 +189,7 @@ export class Life implements Layer {
       const a = fox.yaw + fox.head, e = Math.max(0, Math.cos(a - Math.atan2(x - fox.x, z - fox.z))) * fox.seen; sprites.put(SPRITE.glow, fox.x + Math.sin(fox.yaw) * 0.25 + Math.sin(a) * 0.2, fox.y + 0.53, fox.z + Math.cos(fox.yaw) * 0.25 + Math.cos(a) * 0.2, 0.22 * e, 0.42 * e, 0.07 * e, 0.34);
     }
     this.workers.update(dt, time, (u, v) => haunts.height(u, v), x, z, this.company); this.show?.update(time, dt, this.eye, (u, v) => haunts.height(u, v), sprites, this.fight && { ...this.fight, r: CLEAR }); this.clock = time;
+    this.drones.update(dt, (u, v) => haunts.height(u, v)); this.flies?.update(time, this.eye, (u, v) => haunts.height(u, v), sprites); this.flies?.shown();
     if (this.show) { for (const b of seen) if (b.there && b !== robots.cab && robots.lead?.who !== b && robots.busy(b) && Math.hypot(b.x - this.eye.x, b.z - this.eye.z) < 30) this.show.parcel(b, time, b.id === this.looks.id ? time - this.looks.at : 99); this.show.shown(); }
     this.mirror(dt, x, z, pigeons); sprites.show();
   }
@@ -226,9 +229,9 @@ export class Life implements Layer {
   }
   /** The flap of its parcel opens. */
   parcel(b: { id: number }) { this.looks = { id: b.id, at: this.clock }; }
-  hidden() { return this.show ? [...this.unseen, ...this.show.unseen] : this.unseen; }
+  hidden() { return [...this.unseen, ...(this.show?.unseen ?? []), ...(this.flies?.unseen ?? [])]; }
   /** Every kind of copy has a geometry of its own around the shared shape, and nobody else puts that one away. */
-  private clear() { for (const o of this.root.children) (o as { geometry?: { dispose(): void } }).geometry?.dispose(); this.root.clear(); this.d.dispose(); this.carts = this.taxis = this.show = null; }
+  private clear() { for (const o of this.root.children) (o as { geometry?: { dispose(): void } }).geometry?.dispose(); this.root.clear(); this.d.dispose(); this.carts = this.taxis = this.show = this.flies = null; }
   dispose() { this.root.removeFromParent(); this.clear(); this.d = new Disposer(); }
 }
 

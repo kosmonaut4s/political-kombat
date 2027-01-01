@@ -1,14 +1,15 @@
-import { BufferAttribute, BufferGeometry, DataTexture, FloatType, Group, type InstancedBufferAttribute, type InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, type Object3D, PlaneGeometry, RGBAFormat, type ShaderMaterial, SRGBColorSpace, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, type CanvasTexture, DataTexture, FloatType, Group, type InstancedBufferAttribute, type InstancedBufferGeometry, Matrix4, Mesh, NearestFilter, type Object3D, RGBAFormat, type ShaderMaterial, SRGBColorSpace, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { readSheet } from '@/game/engine/assets';
 import { assetUrl } from '@/services/assetUrl';
 import { CHUNK, type Chunk } from '../../core/chunk';
 import { resultOf, ticketOf, type Trade, type Worker, type Workers } from '../../guide/workers';
-import { type Copies, copies, warm } from './LifeShape';
+import { type Hue, HoloQuads } from './HoloQuads';
+import { warm } from './LifeShape';
 import { SPRITE, type Sprites } from './LifeSprites';
 import { HEAD } from './PropsNear';
 import { type Shared, uStill } from './shared';
-import { digitCell, HOLO, holoLook, HOLOS, HUE, placeOf, SHINE, shineLook, sloganCell, SLOGANS, tradeNo, WORDS, wordsOf, workerLook } from './WorkerLook';
+import { HOLO, HUE, placeOf, SHINE, shineLook, sloganCell, SLOGANS, tradeNo, WORDS, wordsOf, workerLook } from './WorkerLook';
 import { readWorker, shapeWorker } from './WorkerModel';
 import { callsOut, PART, Poser, wide } from './WorkerMoves';
 
@@ -18,27 +19,24 @@ const FAR = { LOW: [90, 0, 26], MEDIUM: [120, 12, 34], HIGH: [160, 22, 46], ULTR
 const QUADS = 230, WAVE = { pace: 13, reach: 72, lamps: 46 } as const;
 export const WORKER_SPRITES = 150;
 const soft = (v: number) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
-type Hue = readonly [number, number, number];
 const WARM: Hue = [3, 1.9, 0.75], PINK: Hue = [2.7, 0.22, 1.5], CYAN: Hue = [0.1, 1.35, 2.3];
-const FLAT = new Matrix4().makeRotationX(-Math.PI / 2);
 
 interface Crew { parts: readonly string[]; told: Float32Array; row: number; moves: DataTexture; near: { mesh: Mesh<InstancedBufferGeometry>; row: InstancedBufferAttribute } | null; far: { mesh: Mesh<InstancedBufferGeometry>; row: InstancedBufferAttribute } }
 
 /** Draws the robots that work, and everything that is only light around them. What they do stands in guide/workers.ts, and is the same for everybody. */
-export class WorkerShow {
+export class WorkerShow extends HoloQuads {
   readonly root = new Group();
   /** not in the mirror */
   readonly unseen: Object3D[] = [];
   private readonly crews = new Map<Trade, Crew | 'comes'>();
   private readonly poser = new Poser();
-  private readonly letters; private readonly holos: Copies; private n = 0;
+  private readonly letters: CanvasTexture;
   private readonly shine: ShaderMaterial; private readonly strips = new Map<Worker, { mesh: Mesh; holes: boolean; at: number }>();
   /** the heads of the lamps of every piece: x, height and z */
   private readonly lamps = new Map<string, Float32Array>();
-  private readonly one = new Matrix4(); private readonly two = new Matrix4(); private readonly base = new Matrix4();
 
   constructor(private readonly s: Shared, private readonly d: Disposer, private readonly workers: Workers, private readonly gone: () => boolean) {
-    this.letters = wordsOf(d); this.holos = copies(d.add(new PlaneGeometry()), holoLook(s, d, this.letters), QUADS, HOLOS); this.holos.mesh.renderOrder = 14; this.shine = shineLook(s, d); this.root.add(this.holos.mesh); this.unseen.push(this.holos.mesh);
+    const letters = wordsOf(d); super(s, d, letters, QUADS); this.letters = letters; this.shine = shineLook(s, d); this.root.add(this.holos.mesh); this.unseen.push(this.holos.mesh);
   }
   add(c: Chunk, key: string) { const a = c.city?.a.lamps; if (!a) return; const out = new Float32Array(a.length / 2); for (let i = 0, k = 0; i < a.length; i += 6) { out[k++] = c.cx * CHUNK + a[i] / 100; out[k++] = a[i + 1] / 100 + (a[i + 4] ? HEAD.whip : HEAD.lantern); out[k++] = c.cz * CHUNK + a[i + 2] / 100; } this.lamps.set(key, out); }
   remove(key: string) { this.lamps.delete(key); }
@@ -55,23 +53,6 @@ export class WorkerShow {
     await warm(s, this.root, far.mesh); if (gone()) return; this.root.add(far.mesh); if (near) this.root.add(near.mesh); this.crews.set(trade, { parts, told, row, moves, near, far });
   }
 
-  // --- what is only light
-  private put(m: Matrix4, kind: number, hue: Hue, strength: number, { own = 0, goes = 0, long = 1, cell }: { own?: number; goes?: number; long?: number; cell?: readonly [number, number, number, number] } = {}) {
-    if (strength <= 0.01 || this.n === QUADS) return; const e = m.elements, { data } = this.holos, o = this.n++ * HOLOS.length * 4; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) data[o + r * 4 + c] = e[c * 4 + r];
-    data.set([hue[0], hue[1], hue[2], strength, kind, own, goes, long], o + 12); data.set(cell ?? [0, 0, 1, 1], o + 20);
-  }
-  /** A quad in the metres of `base`: its middle, its size, and how it is turned. */
-  private at(base: Matrix4, x: number, y: number, z: number, w: number, h: number, yaw = 0, pitch = 0, roll = 0): Matrix4 {
-    const { one, two } = this; one.copy(base).multiply(two.makeTranslation(x, y, z)); if (yaw) one.multiply(two.makeRotationY(yaw)); if (pitch) one.multiply(two.makeRotationX(pitch)); if (roll) one.multiply(two.makeRotationZ(roll)); return one.multiply(two.makeScale(w, h, 1));
-  }
-  private lay(base: Matrix4, y: number, size: number, x = 0, z = 0): Matrix4 { return this.one.copy(base).multiply(this.two.makeTranslation(x, y, z)).multiply(FLAT).multiply(this.two.makeScale(size, size, 1)); }
-  private number(base: Matrix4, n: number, digits: number, x: number, y: number, z: number, h: number, hue: Hue, k: number, yaw = 0) {
-    const w = h * 0.6; for (let i = 0; i < digits; i++) { const v = Math.floor(n / 10 ** (digits - 1 - i)) % 10; if (!v && i < digits - 1 && n < 10 ** (digits - 1 - i)) continue; const u = (i - (digits - 1) / 2) * w; this.put(this.at(base, x + u * Math.cos(yaw), y, z - u * Math.sin(yaw), w, h, yaw), HOLO.text, hue, k, { cell: placeOf(digitCell(v)), own: i }); }
-  }
-  /** A quad from one place to another that always shows its broad side. */
-  private span(ax: number, ay: number, az: number, bx: number, by: number, bz: number, w: number, eye: { x: number; y: number; z: number }): Matrix4 {
-    const y = new Vector3(bx - ax, by - ay, bz - az), x = new Vector3(eye.x - ax, eye.y - ay, eye.z - az).cross(y).normalize().multiplyScalar(-w), z = new Vector3().crossVectors(x, y).normalize(); return this.one.makeBasis(x, y, z).setPosition((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2);
-  }
   private from(told: Float32Array, o: number, out: Matrix4): Matrix4 { const t = told; return out.set(t[o], t[o + 1], t[o + 2], t[o + 3], t[o + 4], t[o + 5], t[o + 6], t[o + 7], t[o + 8], t[o + 9], t[o + 10], t[o + 11], 0, 0, 0, 1); }
 
   /** where two fight on the pavement nobody works */
@@ -91,8 +72,6 @@ export class WorkerShow {
     }
     for (const [w, { mesh }] of this.strips) if (!drawn.has(w)) { mesh.geometry.dispose(); mesh.removeFromParent(); const i = this.unseen.indexOf(mesh); if (i >= 0) this.unseen.splice(i, 1); this.strips.delete(w); }
   }
-  /** Everything of light is there: on with it. */
-  shown() { this.holos.show(this.n); }
 
   /** A small robot that listens shows what it carries: a parcel of light over its flap, which opens when somebody asks (`open`: seconds since then). */
   parcel(b: { x: number; y: number; z: number; yaw: number; id: number }, time: number, open: number) {
