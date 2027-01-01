@@ -88,10 +88,11 @@ export function tubsNear(list: ArrayLike<number>, x: number, z: number, r: numbe
   }
 }
 
-/** For every half metre of the ground of a piece, row by row: how far a place is within the lawn, in eighths of a metre above 128, less wherever the road or a stage lies over it; and the same for the road. */
+/** For every half metre of the ground of a piece, row by row: how far a place is within the lawn, in eighths of a metre above 128, less wherever the road, its kerb or a stage lies over it; and the same for the road. */
 export function lawnOf(c: Chunk): Uint8Array {
   const { surf } = c.city!.a, n = SURF * SURF, out = new Uint8Array(n * 2), ox = c.cx * CHUNK, oz = c.cz * CHUNK, stages = ARENAS.filter((a) => a.x > ox - 14 && a.x < ox + CHUNK + 14 && a.z > oz - 14 && a.z < oz + CHUNK + 14);
-  for (let k = 0; k < n; k++) { out[k * 2] = Math.min(surf[n + k], 256 - surf[k], 256 - surf[2 * n + k], 255); out[k * 2 + 1] = surf[k]; }
+  // half a metre beside the road belongs to the kerb and its line of light
+  for (let k = 0; k < n; k++) { out[k * 2] = Math.min(surf[n + k], 252 - surf[k], 256 - surf[2 * n + k], 255); out[k * 2 + 1] = surf[k]; }
   for (const a of stages) for (let j = 0; j < SURF; j++) for (let i = 0; i < SURF; i++) { const d = Math.hypot(ox + i / 2 - a.x, oz + j / 2 - a.z) - 11, k = (j * SURF + i) * 2; if (d < 2) out[k] = Math.min(out[k], Math.max(0, 128 + d * 8)); }
   return out;
 }

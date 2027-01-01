@@ -3,6 +3,14 @@
 Stand vor dem Umbau „Audio 2.0“ (Kopf 52274eb, Version 0.18.0 in Arbeit). Alle Zahlen sind an den ausgelieferten Dateien gemessen (ffmpeg und numpy). Gehört hat diese Bestandsaufnahme niemand.
 LUFS: Lautheit nach BS.1770; bei Klängen unter 0,4 s auf ein Fenster von 0,4 s bezogen. Schwerpunkt: mittlere Frequenz des Spektrums.
 
+## Nachtrag 1.1.2027: Aufnahmen als Kern
+
+245 der 662 Klänge haben jetzt Aufnahmen als Kern (`"real":1` in `stock.json`), zusammen 8,6 statt 6,2 MB. Gemessen an den fertigen Dateien mit `python tools/recordings/check.py`: höchste Spitze 0,97; bei allen 34 Schleifen ist der Sprung an der Naht kleiner als die größten Sprünge innerhalb, und die Lautheit ändert sich dort nicht auffällig. Gegen den früheren Klang (Mitte der Fassungen): im Kampf, im Menü und bei einzelnen Klängen der Stadt gleich laut, die lautesten Schläge bis 1,3 LU leiser; Schleifen 0 bis 3,6 LU leiser, weil man sie auf kleinen Lautsprechern jetzt besser hört. Fassungen desselben Klangs liegen höchstens 1,1 LU auseinander, vorher bis 4,3. Gehört hat auch das niemand; die Hörprobe auf der Baustelle ist dafür da.
+
+Bauen: `python tools/recordings/build.py <combat|interface|city|vehicles|light> [Datei …]`. Dafür müssen die Aufnahmen aus `sources.json` neben dem Spielordner in `roh-ton/clips` liegen. `npm run assets:sounds` lässt diese Dateien in Ruhe, außer man nennt sie.
+
+Die Zahlen darunter sind der Stand davor.
+
 ## Aufbau
 
 | Teil | Datei | Aufgabe |

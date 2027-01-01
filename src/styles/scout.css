@@ -1,0 +1,37 @@
+/* what somebody sees who steers the drone with the camera */
+.scout { --hue: #7fe4ff; position: absolute; inset: 0; pointer-events: none; color: var(--color-paper); }
+.scout::before { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 100% at 50% 50%, transparent 58%, rgb(4 10 20 / 0.62)), repeating-linear-gradient(0deg, rgb(127 228 255 / 0.035) 0 1px, transparent 1px 4px); }
+.scout[data-weak] { --hue: #ffc247; }
+/* the picture comes out of the snow, and goes back into it where the port is hardly heard */
+.scout-noise { position: absolute; inset: 0; opacity: 0; background: repeating-linear-gradient(0deg, rgb(220 240 255 / 0.5) 0 2px, transparent 2px 5px), repeating-linear-gradient(90deg, rgb(120 160 190 / 0.4) 0 3px, rgb(10 20 30 / 0.5) 3px 7px); animation: scout-in 0.7s steps(6) 1 both, scout-jump 0.24s steps(3) infinite; }
+.scout[data-weak] .scout-noise { opacity: 0.34; animation: scout-jump 0.24s steps(3) infinite; }
+@keyframes scout-in { from { opacity: 0.95; } to { opacity: 0; } }
+@keyframes scout-jump { to { background-position: 0 11px, 17px 0; } }
+.scout-frame { position: absolute; inset: clamp(0.9rem, 4.2vmin, 2.6rem); --l: clamp(1.4rem, 7vmin, 4rem); background: linear-gradient(var(--hue), var(--hue)) 0 0 / var(--l) 2px, linear-gradient(var(--hue), var(--hue)) 0 0 / 2px var(--l), linear-gradient(var(--hue), var(--hue)) 100% 0 / var(--l) 2px, linear-gradient(var(--hue), var(--hue)) 100% 0 / 2px var(--l), linear-gradient(var(--hue), var(--hue)) 0 100% / var(--l) 2px, linear-gradient(var(--hue), var(--hue)) 0 100% / 2px var(--l), linear-gradient(var(--hue), var(--hue)) 100% 100% / var(--l) 2px, linear-gradient(var(--hue), var(--hue)) 100% 100% / 2px var(--l); background-repeat: no-repeat; opacity: 0.75; filter: drop-shadow(0 0 6px var(--hue)); }
+.scout-aim { position: absolute; top: 50%; left: 50%; width: clamp(5rem, 20vmin, 10rem); translate: -50% -50%; fill: none; stroke: var(--hue); stroke-width: 1.2; opacity: 0.55; transition: opacity 0.2s, scale 0.25s; }
+.scout[data-aims='true'] .scout-aim { opacity: 1; scale: 0.86; }
+.scout-aim circle { stroke-dasharray: 2 5; }
+.scout-aim .scout-read { stroke: #fff; stroke-width: 4; stroke-dasharray: 1; stroke-dashoffset: 1; rotate: -90deg; transform-origin: 50% 50%; filter: drop-shadow(0 0 5px var(--hue)); }
+.scout-top { position: absolute; top: calc(var(--safe-t) + clamp(1.3rem, 6vmin, 3.4rem)); left: calc(var(--safe-l) + clamp(1.5rem, 7vmin, 4rem)); display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; max-width: 60vw; text-shadow: 0 0 6px #000, 0 0 2px #000; }
+.scout-rec { color: #ff4a5c; }
+.scout-rec::before { content: ''; display: inline-block; width: 0.62em; height: 0.62em; margin-right: 0.45em; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; animation: scout-blink 1.2s steps(2, jump-none) infinite; }
+@keyframes scout-blink { to { opacity: 0.15; } }
+.scout-cell { position: relative; width: 7.5rem; height: 0.85rem; padding: 2px; border: 1.5px solid var(--hue); }
+.scout-cell::after { content: ''; position: absolute; top: 25%; right: -5px; width: 3px; height: 50%; background: var(--hue); }
+.scout-cell i { display: block; height: 100%; background: var(--hue); transform-origin: 0 50%; }
+.scout-cell i[data-low='true'] { background: #ff4a5c; animation: scout-blink 0.7s steps(2, jump-none) infinite; }
+.scout-task { position: absolute; inset-inline: 1rem; bottom: calc(var(--safe-b) + 11rem); display: grid; place-items: center; text-align: center; }
+.scout[data-touch] .scout-task { top: calc(var(--safe-t) + 20vh); bottom: auto; inset-inline: 22vw; }
+.scout-task .tabular-nums { flex: none; white-space: nowrap; }
+.scout-arrow { flex: none;  width: 0; height: 0; border: 0.42em solid transparent; border-bottom: 1.05em solid var(--hue); border-top: 0; filter: drop-shadow(0 0 5px var(--hue)); }
+.scout-note { max-width: 30rem; padding: 0.8rem 1.3rem; animation: scout-note 0.35s ease-out both; }
+.scout .scout-task:has(.scout-note) { inset-inline: calc(var(--safe-l) + clamp(1.5rem, 7vmin, 4rem)) auto; bottom: calc(var(--safe-b) + clamp(1.5rem, 7vmin, 4rem)); max-width: min(23rem, 32vw); text-align: left; }
+/* with a mouse the map has the lower left, and nobody drives meanwhile: the lower right is free */
+.scout:not([data-touch]) .scout-task:has(.scout-note) { inset-inline: auto calc(var(--safe-r) + clamp(1.5rem, 7vmin, 4rem)); }
+/* in a narrow window the button moves to the right of the map, as in map.css: the line goes with it, and the note stands above it */
+@media (max-width: 1500px) { .scout:not([data-touch]) .scout-task:not(:has(.scout-note)) { padding-left: calc(var(--mini-w) + 1.5rem); } .scout:not([data-touch]) .scout-task:has(.scout-note) { bottom: calc(var(--safe-b) + 11rem); } }
+@keyframes scout-note { from { opacity: 0; transform: translateY(14px); } }
+@media (max-height: 480px) { .scout[data-touch] .scout-task { inset-inline: 30vw; } .scout[data-touch] .scout-task:has(.scout-note) { top: calc(var(--safe-t) + 3.6rem); bottom: auto; inset-inline: calc(var(--safe-l) + 1.7rem) auto; max-width: 40vw; } .scout-note { padding: 0.5rem 0.9rem; font-size: 0.86rem; } }
+@media (prefers-reduced-motion: reduce) { .scout-noise, .scout-rec::before, .scout-cell i, .scout-note { animation: none !important; } }
+.scout[data-still] .scout-noise { display: none; }
+.scout[data-still] :is(.scout-rec::before, .scout-cell i, .scout-note), .scout[data-still] .scout-rec::before { animation: none; }

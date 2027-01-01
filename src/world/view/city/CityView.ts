@@ -16,6 +16,7 @@ import { Air } from './Air';
 import { Arenas } from './Arenas';
 import { baking } from './bake';
 import { Buildings } from './Buildings';
+import { stuffCame } from './BuildingsStuff';
 import { Carpet } from './Carpet';
 import { aloft, CityLights } from './CityLights';
 import { Cars } from './Cars';
@@ -30,6 +31,7 @@ import { Media } from './Media';
 import { People } from './People';
 import { Props } from './Props';
 import { Grass } from './PropsGrass';
+import { LiveView } from './LiveView';
 import { RearView } from './RearView';
 import { RideFx } from './RideFx';
 import { Rides } from './Rides';
@@ -100,7 +102,7 @@ export class CityView implements View {
   /** One layer after the other. */
   private *raise(city: CityData): Generator<void, void> {
     const { gr, shared: s, layers } = this; this.mirror(gr.quality); yield;
-    this.air = new Air(s); this.people = new People(s); yield; this.fireworks = new Fireworks(s); this.life = new Life(s); yield; this.cars = new Cars(s, city); this.cars.cab = this.life.taxi; yield; this.rides = new Rides(s, this.cars.relief); yield;
+    this.air = new Air(s); this.people = new People(s); yield; this.fireworks = new Fireworks(s); this.life = new Life(s); yield; this.cars = new Cars(s, city); yield; this.rides = new Rides(s, this.cars.relief); yield;
     const make: (() => Layer)[] = [() => this.glow, () => this.sky = new Sky(s), () => this.streets = new Streets(s), () => new Buildings(s, city), () => new Signs(s), () => new Media(s), () => this.props = new Props(s), () => new Grass(s), () => new Landmarks(s), () => this.arenas = new Arenas(s), () => this.revival = new Revival(s), () => new Fountain(s), () => this.clock = new WorldClock(s), () => new RoofParties(s), () => new Entrances(s), () => new Hochbahn(s), () => new CityLights(s, city, SIGHT), () => this.fx = new RideFx(s), () => this.cars, () => this.rides, () => new Show(s), () => this.fireworks, () => this.life, () => this.people, () => this.air];
     for (const one of make) { layers.push(one()); yield; }
     for (const _ of this.levels(gr.quality)) yield;
@@ -108,11 +110,13 @@ export class CityView implements View {
 
   private rears: QualityProfile['id'] | null = null;
   private mirror(q: QualityProfile) {
-    const { shared } = this, old = shared.reflection; if (this.rears !== q.id) { this.rears = q.id; shared.rear?.dispose(); shared.rear = RearView.of(q); }
+    const { shared } = this, old = shared.reflection; if (this.rears !== q.id) { this.rears = q.id; shared.rear?.dispose(); shared.rear = RearView.of(q); shared.live?.dispose(); shared.live = LiveView.of(q); }
     if (old && old.target.width === q.reflection) return;
     shared.reflection = q.reflection ? new PlanarReflection(q.reflection, q.reflectWorld) : null; old?.dispose();
   }
   quality(q: QualityProfile) { for (const _ of this.levels(q)); }
+  /** The same while nobody looks: the page goes on in between, and `hurry` makes the shaders of all that is there for the lights of this level. */
+  async level(q: QualityProfile): Promise<void> { for (const _ of this.levels(q)) { await breath(); if (!this.scene.children.length) return; } this.seen = new WeakMap(); }
   private *levels(q: QualityProfile): Generator<void, void> {
     const { moon, shared } = this;
     this.mirror(q); shared.q = q;
@@ -124,7 +128,7 @@ export class CityView implements View {
   spread(plan: HTMLCanvasElement, area: { x0: number; z0: number; x1: number; z1: number }) { this.carpet?.dispose(); this.carpet = new Carpet(plan, area); this.world.add(this.carpet.mesh); if (this.gr.quality.id !== 'LOW') this.gr.gl.initTexture(this.carpet.texture); const { uPlan, uArea } = this.streets.plain.material.uniforms; uPlan.value = this.carpet.texture; uArea.value.set(area.x0, area.z0, area.x1 - area.x0, area.z1 - area.z0); }
   /** The player is below the city, in light of this colour. */
   under(glow: Color, dt: number) { this.air.under(glow, dt); }
-  stage(at: Stage | null) { this.people.crowd.stage = this.life.fight = at; }
+  stage(at: Stage | null) { this.people.crowd.stage = at; this.life.fight = at?.robots ? null : at; this.life.press.call(at?.fight ? at : null); }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
 
   /**
@@ -140,10 +144,12 @@ export class CityView implements View {
       if (!w.ready) { w.all.push(o); const h = held.get(o); if (h) h.n++; else { held.set(o, { mask: o.layers.mask, n: 1 }); o.layers.mask = 0; } }
       return !had;
     };
+    // the lowest level has fewer lights and no shadows, and every lit material needs another program for that
+    const lit = this.shared.q.id === 'LOW' ? 'L' : '';
     this.world.traverse((o) => {
       const { material, geometry } = o as Mesh, was = seen.get(o), one = Array.isArray(material) ? material[0] : material, placed = !!geometry?.attributes?.position; if (!one || (was?.material === material && was.geometry === geometry && was.version === one.version && was.placed === placed)) return; seen.set(o, { material, geometry, version: one.version, placed });
       // the same look needs another program for many of the same kind, for those with colours of their own, and for a model that brings more with it
-      const a = geometry?.attributes ?? {}, kind = [(o as InstancedMesh).isInstancedMesh, (o as InstancedMesh).instanceColor, 'skeleton' in o, a.normal, a.tangent, a.color, a.uv1, a.uv2, a.uv3, a.position].map((v) => (v ? 1 : 0)).join('') + (a.color?.itemSize ?? '') + (geometry?.morphAttributes?.position?.length ?? '');
+      const a = geometry?.attributes ?? {}, kind = lit + [(o as InstancedMesh).isInstancedMesh, (o as InstancedMesh).instanceColor, 'skeleton' in o, a.normal, a.tangent, a.color, a.uv1, a.uv2, a.uv3, a.position].map((v) => (v ? 1 : 0)).join('') + (a.color?.itemSize ?? '') + (geometry?.morphAttributes?.position?.length ?? '');
       const opens: Wait[] = []; for (const m of ([] as Material[]).concat(material)) isNew(o, m, `${kind}/${m.defines ? JSON.stringify(m.defines) : ''}`, opens);
       const shade = this.moon.castShadow && (o.castShadow || !!o.customDepthMaterial) && !Array.isArray(material) && isNew(o, o.customDepthMaterial ?? this.shade, `${kind}/${one.side}${one.shadowSide}${(one as MeshStandardMaterial).map ? 1 : 0}${(one as MeshStandardMaterial).alphaMap ? 1 : 0}${one.alphaTest > 0 ? 1 : 0}`, opens);
       if (opens.length) { fresh.push({ o: o as Mesh, material, shade, opens }); this.keep(material); }
@@ -171,7 +177,7 @@ export class CityView implements View {
     o.material = m; scene.fog = null; try { return gr.prepare(o, lens, scene, rush); } finally { o.material = own; scene.fog = fog; }
   }
   private readonly shade = new MeshDepthMaterial();
-  private readonly known = new WeakMap<Material, Map<string, Wait>>(); /** what is hidden, for how many looks, and the layers it was on */ private readonly held = new Map<Object3D, { mask: number; n: number }>(); private readonly seen = new WeakMap<object, { material: Material | Material[]; geometry: unknown; version: number; placed: boolean }>(); /** how many are at it */ private warming = 0;
+  private readonly known = new WeakMap<Material, Map<string, Wait>>(); /** what is hidden, for how many looks, and the layers it was on */ private readonly held = new Map<Object3D, { mask: number; n: number }>(); private seen = new WeakMap<object, { material: Material | Material[]; geometry: unknown; version: number; placed: boolean }>(); /** how many are at it */ private warming = 0;
 
   /** what of the pieces that have come is not built yet: one kind of thing after the other, a little in every picture, so that nobody feels a piece come in */
   private due: { l: Layer; c: Chunk; key: string }[] = []; private readonly eye = { x: NaN, z: NaN };
@@ -186,6 +192,7 @@ export class CityView implements View {
   async hurry(lens: PerspectiveCamera): Promise<void> {
     this.mark(); this.people.hasten(lens); this.sky.hasten();
     while (this.due.length) { this.build(8); await breath(); }
+    await stuffCame(); // or the houses would stand there smooth at first
     const sheets = new Set<Texture>(), take = (v: unknown) => { const t = v as Texture | null; if (t?.isTexture && t.version && !t.isRenderTargetTexture) sheets.add(t); };
     this.world.traverse((o) => { for (const m of ([] as Material[]).concat((o as Mesh).material ?? [])) { for (const v of Object.values(m)) take(v); for (const { value } of Object.values((m as ShaderMaterial).uniforms ?? {})) take(value); } });
     await this.gr.upload(sheets); await this.warm(lens, true);
@@ -222,6 +229,7 @@ export class CityView implements View {
     // from high above the wet ground shows little, and what it shows hardly changes from one picture to the next
     if (shared.reflection && (up < FEW_MIRRORS || this.mirrors++ % 3 === 0)) shared.reflection.render(gr.gl, scene, lens, this.layers.flatMap((l) => l.hidden?.() ?? []));
     shared.rear?.render(gr.gl, scene, floor, this.layers.flatMap((l) => l.behind?.() ?? []));
+    if (shared.live?.render(gr.gl, scene, floor, () => this.layers.flatMap((l) => l.hidden?.() ?? [])) && shared.rear) shared.rear.on = true;
     // where nothing is alive the picture has less colour as well
     const { post: look } = this, bleak = 1 - (life.at(x, z, 'strom') + life.at(x, z, 'haus') + life.at(x, z, 'natur') + life.at(x, z, 'leute')) / 4; look.saturation = 1.14 - 0.6 * bleak; look.exposure = (1.14 + 0.16 * bleak) * (1 - 0.5 * life.dark(x, z)); look.vignette = 0.34 + 0.16 * bleak;
     gr.render(scene, lens, post ? post(look) : look, time);
@@ -230,6 +238,6 @@ export class CityView implements View {
 
   dispose() {
     for (const l of this.layers) l.dispose();
-    this.carpet?.dispose(); this.shared.reflection?.dispose(); this.shared.rear?.dispose(); this.moon.dispose(); this.scene.clear();
+    this.carpet?.dispose(); this.shared.reflection?.dispose(); this.shared.rear?.dispose(); this.shared.live?.dispose(); this.moon.dispose(); this.scene.clear();
   }
 }

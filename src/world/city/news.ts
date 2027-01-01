@@ -7,6 +7,65 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Roboter und Drohnen',
+    points: [
+      'Das Robotertaxi ist ein neues Auto: weißer Perlmuttlack, Flügeltüren, Glas, in dem sich die Stadt spiegelt, und ein echter Innenraum mit Ledersitzen. Der Roboter bleibt darin zu Hause: Seine Augen blinzeln vorn aus dem Kühler und aus dem Armaturenbrett.',
+      'Aus 38 Platten wird ein Taxi: Zuerst zeichnet der Roboter den Umriss aus Licht auf den Boden. Dann schieben sich Boden, Räder, Sitze, Heck und Front heraus, die Türen schwingen von oben herab, und der Lack läuft von vorn nach hinten darüber. Jede Platte rastet mit Funken ein. Alle Mitspieler sehen dasselbe.',
+      'Im Flug klappen die Räder flach und werden zu leuchtenden Triebwerken. Auf dem Dach steht TAXI als Hologramm, darum läuft eine Schrift mit den Versprechen vom Amt für Fortbewegung. Wer einsteigt, fährt hinter dunklem Glas: Hinten steht dann BESETZT.',
+      '33 Roboter arbeiten jetzt in der Stadt: Kehrroboter vom Amt für Glanz, Lampenputzer vom Lichtamt, Wahlhelfer mit schwebender Urne, das Bürgeramt auf Rädern und Demo-Roboter mit Leuchtschild. Jeder hat seine eigene Runde, und alle Mitspieler sehen ihn an derselben Stelle.',
+      'Sprich sie mit E an. Der Kehrroboter zeigt, was Politiker so verlieren, der Lampenputzer schickt eine Lichtwelle von Laterne zu Laterne, der Wahlhelfer zählt mehr Stimmen als Wähler, am Bürgeramt ziehst Du eine Nummer, und der Demo-Roboter trägt Deinen Spruch. Passanten kommen dazu und jubeln.',
+      'Wo der Kehrroboter war, glänzt das Pflaster wie ein Spiegel. Wer alle fünf Stempel auf dem Laufzettel hat, gibt ihn beim Bürgeramt ab. Die kleinen Lieferroboter zeigen auf Wunsch, was im Paket ist.',
+      'Zwölf Drohnenports stehen auf den großen Plätzen. Bestell am Pult ein Wahlgeschenk: Die Drohne fliegt zwischen den Häusern an, lässt das Paket an vier Lichtseilen herunter, und Du machst es auf. Zwölf Geschenke gibt es, von der geliehenen Krone bis zum dreilagigen Koalitionsvertrag. Alles kostenlos, und Mitspieler sehen zu. Wer alle hat, bekommt die goldene Drohne.',
+      'Kanal Null sendet live: Zu jedem Straßenkampf kommt eine Pressedrohne, leuchtet die beiden an und zeigt auf einer Leinwand aus Licht, was ihre Kamera sieht. Darunter laufen Schlagzeilen, die keiner bestellt hat. Am Drohnenport kannst Du die Presse auch selbst rufen und ein Statement geben. Was sie daraus macht, entscheidet sie.',
+      'Lichtbild über dem Platz: Ein Schwarm aus leuchtenden Drohnen zeichnet sechs Bilder in den Himmel, vom Amtsschimmel im Hamsterrad bis zum Versprechen, das platzt. Jedes bewegt sich. Du rufst es am Drohnenport, und alle Mitspieler in der Nähe sehen es mit.',
+      'Steuere selbst eine Kameradrohne: Am Drohnenport startest Du sie, dann fliegst Du mit ihren Augen über die Dächer. Auf zwölf Dächern steht etwas, das von unten keiner sehen sollte. Halte die Lichtsäule in die Bildmitte, bis die Schrift aufleuchtet. Der Akku reicht 75 Sekunden, und hinter dem Funkloch ist Schluss.',
+    ],
+    places: [
+      { id: 'roboter-potsdamer', x: -199, z: 1036, heading: 0.35, title: 'Roboter bei der Arbeit', text: 'Hier fahren ein Kehrroboter, ein Bürgeramt und ein Demo-Roboter. Sprich jeden mit E an. Zieht das Kehren eine spiegelnde Spur? Kommen Leute und jubeln?' },
+      { id: 'roboter-licht', x: 926, z: 646, heading: -0.3, title: 'Lichtshow der Laternen', text: 'Such den orangen Roboter mit dem Arm und drück „Mach mal Licht!“. Ringe laufen über den Platz, und aus jeder Laterne steigt eine Lichtsäule.' },
+      { id: 'drohnen-tor', x: -6.7, z: 291.2, heading: -0.5, title: 'Wahlgeschenke per Drohne', text: 'Geh ans Pult, drück E und bestell ein Wahlgeschenk. Kommt die Drohne, lässt sie das Paket herunter? Mach es auf: Steigt das Geschenk aus dem Licht, und jubeln die Leute?' },
+      { id: 'drohnen-dach', x: -319.96, z: 108.69, heading: -0.5, title: 'Was steht auf dem Dach?', text: 'Geh ans Pult, drück E und wähl „Kameradrohne steuern“. W fliegt vor, Leertaste steigt, die Maus schaut. Halte das Dach unter der Lichtsäule in die Bildmitte: Leuchtet die Schrift auf? Danach probier „Lichtbild zeigen“ und schau nach oben.' },
+    ],
+  },
+  {
+    version: '0.20.0', title: 'Berlin zum Hinhören',
+    points: [
+      'Berlin klingt echt: Schläge, Schritte auf trockenem und nassem Stein, Regen, Wind, Menschen, Autos, Boote, Bahnen und Feuerwerk haben jetzt echte Aufnahmen als Kern. Darüber liegt leise eine elektrische Schicht, und alles steht in denselben Räumen.',
+      'Regen, Wind und Verkehr wiederholen sich erst nach doppelt bis viermal so langer Zeit. An Gedenkorten bleibt es still.',
+    ],
+    places: [
+      { id: 'klang-strasse', x: 300, z: 283, heading: 1.6, title: 'So klingt die Straße', text: 'Bleib kurz stehen und hör zu: Schritte, Autos, Menschen und Wetter. Ist etwas zu laut, zu leise oder fehlt etwas?' },
+    ],
+  },
+  {
+    version: '0.20.0', title: 'Alle Häuser neu',
+    points: [
+      'Alle Häuser in Berlin sind neu: Putz, Sandstein, Klinker, Beton, Blech und Dachziegel stammen von echten Fotos, und jede Bauart hat ihr eigenes Gesicht. Das gilt für jedes Haus in jedem Viertel, bis zum Horizont.',
+      'Die Fassaden haben Tiefe: Erker, Gesimse mit Zahnschnitt, Giebel über den Fenstern, Türrahmen, Fallrohre und Gauben im Dach. Am Plattenbau siehst Du die Fugen, am Bürohaus die Rippen aus Metall.',
+      'Jedes Haus hat eine echte Tür mit Hausnummer, Klingel und Lampe, und jeder Laden seinen Eingang. Auf den Dächern stehen Schornsteine, Solarzellen, Antennen, Treppenhäuser und Rechner, an den Balkonen blühen Geranien.',
+      'Licht sitzt jetzt im Haus statt davor: Es kommt aus Fugen und hinter Gesimsen hervor und streift über den Stuck. Große Lichtbilder tragen nur noch einzelne Häuser, dafür fallen sie auf.',
+    ],
+    places: [
+      { id: 'haus-erker', x: 2445.2, z: 859.9, heading: 2.4, title: 'Neue Häuser mit Erkern', text: 'Schau an den Häusern hoch: Erker, Gesims und Giebel stehen wirklich vor der Wand. Geh dann dicht heran, der Putz hat Körnung und Risse.' },
+      { id: 'haus-kreuzberg', x: 2306.6, z: 1921.0, heading: -2.98, title: 'Neue Häuser in Kreuzberg', text: 'Vergleiche die Häuser nebeneinander: Klinker, Putz und Beton, jedes anders gegliedert, das Licht versteckt hinter den Gesimsen.' },
+    ],
+  },
+  {
+    version: '0.20.0', title: 'Berlin unter Deinen Füßen',
+    points: [
+      'Die Lichtlinie am Bordstein hat jetzt eine Aufgabe: Sie zeigt Dir den Weg. Hast Du ein Ziel, wird sie grün, und Lichter laufen darauf zu. Ohne Ziel führt sie Dich zur nächsten dunklen Stelle, die Du reparieren kannst.',
+      'Lichtlauf: Wer auf der Linie am Bordstein rennt, lädt sich auf und wird fast anderthalbmal so schnell. Die Linie flammt um Dich herum auf.',
+      'Die Linie warnt auch: Steht ein Gegner in der Nähe, den Du noch nicht besiegt hast, pocht sie dort rot.',
+      'Neuer Boden: Asphalt, Mosaikpflaster und Großsteinpflaster haben echte Steine, Fugen und Kratzer. In kleinen Straßen und an Abbrüchen kommt das alte Kopfsteinpflaster hervor.',
+      'Technik im Boden: Metallplatten mit Licht von unten, leuchtende Steine im Bordstein und Lichtpunkte in den Strichen der Fahrbahn.',
+      'Neue Minikarte: quer, größer und unten links. Sie zeigt Dein Blickfeld, ein Raster von 50 Metern, Norden in Gold und die Meter bis zum Ziel. Am Handy bleibt sie oben, weil unten die Daumen liegen.',
+    ],
+    places: [
+      { id: 'bordstein', x: -237, z: 781, heading: 5.06, title: 'Lichtlauf am Bordstein', text: 'Stell Dich auf die leuchtende Linie am Bordstein und renn los. Nach einer Sekunde bist Du schneller.' },
+      { id: 'boden-neu', x: 986, z: 557, heading: 1.61, title: 'Neuer Boden', text: 'Schau beim Gehen nach unten: Steine, Fugen, Metallplatten mit Licht und die Linie am Bordstein.' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Die Figuren der Lichtgeschichte',
     points: [
       'Laterne Nummer 1826, die Hauptsicherung und Herr Lampe vom Amt für Licht sind neu gebaut und wirken fast echt: Gusseisen mit Patina, dickes, schmutziges Glas, Messing, Porzellan mit feinen Rissen, Leder und Tweed, dazu Kabel, Gelenke und eine Druckanzeige. Die Gasflamme leuchtet auf Eisen und Pflaster.',

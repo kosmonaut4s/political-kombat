@@ -1,7 +1,7 @@
 /**
  * Renders all sounds of the game with its own synthesiser and packs them into MP3 files. The game used to do that on every device after every start,
  * which cost a phone more than three seconds of computing while the menu was moving. Needs ffmpeg with libmp3lame.
- *   npm run assets:sounds              all files
+ *   npm run assets:sounds              all files but those with recordings in them ("real" in the table); tools/recordings/build.py makes those
  *   npm run assets:sounds -- interface voice_112
  * PW_CHANNEL=chrome takes the installed Chrome, PORT another port than any free one.
  */
@@ -25,10 +25,10 @@ try {
   page.on('pageerror', (e) => { console.error('Seitenfehler:', e.message); process.exitCode = 1; });
   await page.goto(`http://localhost:${server.httpServer.address().port}/tools/sounds.html`);
   await page.waitForFunction(() => window.packs, null, { timeout: 60_000 });
-  const packs = await page.evaluate(() => window.packs), stock = only.length && existsSync(table) ? JSON.parse(readFileSync(table, 'utf8')) : { recipes: '', packs: {} };
+  const packs = await page.evaluate(() => window.packs), stock = existsSync(table) ? JSON.parse(readFileSync(table, 'utf8')) : { recipes: '', packs: {} };
   let sum = 0;
   for (const pack of packs) {
-    if (only.length && !only.includes(pack)) continue;
+    if (only.length ? !only.includes(pack) : stock.packs[pack]?.real) continue;
     const { pcm, ...rest } = await page.evaluate((p) => window.renderPack(p), pack), file = `${out}${pack}.mp3`;
     const r = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'f32le', '-ar', rest.rate, '-ac', rest.channels, '-i', 'pipe:0', '-c:a', 'libmp3lame', '-q:a', quality(pack), '-compression_level', '0', '-map_metadata', '-1', '-id3v2_version', '0', '-fflags', '+bitexact', file], { input: Buffer.from(pcm, 'base64') });
     if (r.status) throw new Error(`${pack}: ${r.stderr}`);

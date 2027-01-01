@@ -1,4 +1,4 @@
-import { SRGBColorSpace, Texture } from 'three';
+import { type IUniform, SRGBColorSpace, Texture } from 'three';
 import { readSheet } from '../../../game/engine/assets';
 import { assetUrl } from '../../../services/assetUrl';
 import type { Uniforms } from './BuildingsShape';
@@ -28,12 +28,15 @@ vec3 shShop( vec2 p, vec2 r, float col, float seed, float half1, float px ) {
   return 0.75 * mix( shLayer( uShopBack, id, p, r, 2.9, wide, px ).rgb, front.rgb, front.a );
 }
 `;
-export const shUniforms = (s: Shared): Uniforms => {
-  const sheet = (name: string) => {
-    // black until it has come; a quarter of the memory is enough for a phone
-    const at = { value: new Texture() }; let gone = false; at.value.addEventListener('dispose', () => { gone = true; });
-    void readSheet(assetUrl(`assets/shops/${name}.webp`), true, s.q.id === 'LOW' ? 0.5 : 1).then(async (t) => { t.colorSpace = SRGBColorSpace; if (!gone) await s.gr.upload([t]); if (gone) t.dispose(); else at.value = t; }).catch(() => { console.warn('Die Schaufenster ließen sich nicht laden.'); });
-    return at;
-  };
-  return { uShopBack: sheet('back'), uShopFront: sheet('front') };
-};
+/** Fetches the pictures as sharp as the level wants them; what is there already stays until they have come. */
+export function shSharpen(s: Shared, { uShopBack, uShopFront }: Uniforms) {
+  // a quarter of the memory is enough for a phone
+  const size = s.q.id === 'LOW' ? 0.5 : 1;
+  for (const [name, at] of [['back', uShopBack], ['front', uShopFront]] as [string, IUniform<Texture>][]) {
+    const old = at.value, { userData } = old; if ((userData.size ?? 0) >= size) continue; const had = userData.size; userData.size = size;
+    let gone = false; old.addEventListener('dispose', () => { gone = true; });
+    void readSheet(assetUrl(`assets/shops/${name}.webp`), true, size).then(async (t) => { t.colorSpace = SRGBColorSpace; t.userData.size = size; if (!gone) await s.gr.upload([t]); if (gone || userData.size !== size) t.dispose(); else { at.value = t; old.dispose(); } }).catch(() => { userData.size = had; console.warn('Die Schaufenster ließen sich nicht laden.'); });
+  }
+}
+/** Black until they have come. */
+export const shUniforms = (s: Shared): Uniforms => { const u = { uShopBack: { value: new Texture() }, uShopFront: { value: new Texture() } }; shSharpen(s, u); return u; };
