@@ -11,6 +11,7 @@ export const NEWS: readonly News[] = [
     points: [
       'Das Spiel spricht jetzt auch Litauisch und Russisch, Litauisch so, wie junge Gamer reden. Die Sprache wählst Du in den Einstellungen.',
       'Die ganze Stadt spricht mit: Leuchtschilder, Plakate, Anzeigen, Aufträge und Gespräche. Straßennamen und die Schilder der U-Bahnhöfe bleiben deutsch, wie in echt.',
+      'Auf Englisch klingt vieles jetzt natürlicher. Und in der Geschichte vom Licht sprechen auch Schalter, Zettel und Zurufe Deine Sprache.',
     ],
     places: [],
   },

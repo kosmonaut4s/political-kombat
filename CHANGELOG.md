@@ -8,6 +8,8 @@
 * **Mehrzahl, Zahlen und Meter:** „1 kreditas, 2 kreditai, 10 kreditų“: Die Form richtet sich nach der Zahl, Datum und Meter nach der Sprache
 * **Der Ansager** spricht in den neuen Sprachen nur, wenn das Gerät eine passende Stimme hat, sonst schweigt er
 * Ein Test verlangt ab jetzt für jeden neuen Text alle vier Sprachen, dieselben Platzhalter und auf Schildern nur Zeichen, die es dort gibt
+* **Texte durchgesehen:** Alle rund 4000 Texte noch einmal gelesen. Englisch klingt natürlicher und nennt jede Sache überall gleich, Deutsch schreibt „Du“, „Dir“ und „Dein“ überall groß, Litauisch und Russisch sind lockerer, genauer und auf Knöpfen kürzer. Feste Wörter stehen in `src/i18n.woerter.md`
+* **Vergessene Texte übersetzt:** Schalter, Zettel, Hauptschalter und Zurufe in der Geschichte vom Licht, der Stempel „ERLEDIGT“, das Zentralarchiv und einige Fehlermeldungen kamen bisher in jeder Sprache deutsch. Ein Test passt darauf auf
 * Kein Muttersprachler hat die Texte geprüft
 
 ## 0.19.0 – in Arbeit

@@ -73,7 +73,7 @@ export const SIGNS: Record<string, string> = {
   'Redezeit: null Sekunden': 'Time to speak: zero seconds',
   'Fertigstellung: demnächst': 'Completion: soon',
   'Alles muss raus': 'Everything must go',
-  'Bitte hinten anstellen': 'Please join the back of the queue',
+  'Bitte hinten anstellen': 'Back of the queue, please',
   'Entscheidung folgt': 'Decision to follow',
   'Nicht anfassen': 'Do not touch',
   'Heute pünktlich': 'On time today',
