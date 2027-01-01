@@ -9,7 +9,7 @@ export const NEWS: readonly News[] = [
   {
     version: '0.20.0', title: 'Alexanderplatz: echte Blumen, Cafés und Marktstände',
     points: [
-      'Was der Platz zurückbekommt, sind jetzt echte Modelle: Blumenbeete mit Sitzbank, Kaffeetische unter Schirmen mit Lichterketten, Marktstände mit Obst in Kisten und Bänke mit einer Wand aus Licht.',
+      'Was der Platz zurückbekommt, sind jetzt echte Modelle: Blumenbeete mit Sitzbank, Kaffeetische unter Schirmen mit Lichterketten, Marktstände mit Obst in Kisten und Bänke mit einer Wand aus Licht. Auf der Bühne stehen Schlagzeug, Gitarren, Verstärker und Boxen unter einem Dach mit Scheinwerfern.',
       'Vorher liegt dort Gerümpel: ein altes Sofa, Fernseher, Reifen, Müllsäcke und Kartons. In den Beeten steht Vertrocknetes, und die Stühle stehen auf den Tischen.',
     ],
     places: [

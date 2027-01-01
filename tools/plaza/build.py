@@ -35,8 +35,9 @@ def look(name, tex, metres, tint=(1, 1, 1), sat=1.0, val=1.0, bump=.25, rough=1.
     return m
 LOOK = dict(
     concrete=look('concrete', 'brushed_concrete_03', 2.6, (.95, 1, 1.08), .35, 1.5, .3), rust=look('rust', 'rust_coarse_01', 1.1, bump=.4, val=1.15), wood=look('wood', 'wood_floor_deck', 1, (1, 1.02, .86), .78, 1.05, .5, 1.1),
-    soil=look('soil', 'farm_soil', 1.4, (.62, .58, .55), .8, 1, 1), steel=look('steel', 'rust_coarse_01', 2.2, (.2, .215, .24), .12, 1.1, .12, .75), cloth=look('cloth', 'denim_fabric_05', .8, (1, 1, 1), 0, 2.6, .12, 1.2, weave=260))
-DENSE = dict(concrete=.8, rust=.6, wood=1, soil=.5, steel=.5, cloth=.62); METAL = dict(steel=.9, rust=.15)
+    soil=look('soil', 'farm_soil', 1.4, (.62, .58, .55), .8, 1, 1), steel=look('steel', 'rust_coarse_01', 2.2, (.2, .215, .24), .12, 1.1, .12, .75), alu=look('alu', 'brushed_concrete_03', 1.4, (.62, .65, .7), .1, 2, .1, .7), tarp=look('tarp', 'denim_fabric_05', 1.2, (1, 1, 1), 0, 2.2, .2, .8),
+    cloth=look('cloth', 'denim_fabric_05', .8, (1, 1, 1), 0, 2.6, .12, 1.2, weave=260))
+DENSE = dict(concrete=.8, rust=.6, wood=1, soil=.5, steel=.5, cloth=.62, alu=.3, tarp=.24); METAL = dict(steel=.9, rust=.15, alu=.95)
 
 # ---------- boards, once each ----------
 PROTO, PIECES = {}, {}
@@ -162,6 +163,57 @@ for s in (-1, 1):
     for y in (.04, .105): put('crate', board(.5, .052, .008, .0015), 0, y, s * .17, tilt=math.pi / 2)
 for k in range(4): put('crate', board(.5, .075, .008, .0015), 0, .012, -.125 + k * .083)
 
+# ---------- the stage: 9.2 by 5.2 m, its floor 0.98 m above the ground ----------
+STAGE = .98; proto('plate', 'wood', lambda bm: box(bm, 2.29, .05, 1.29, .004, 1), (.2, .2, .22)); proto('skirt', 'steel', lambda bm: box(bm, 2.28, .86, .03, .008, 1)); proto('skirtside', 'steel', lambda bm: box(bm, 2.58, .86, .03, .008, 1))
+for i in range(4):
+    x = -3.45 + i * 2.3; put('deck', 'skirt', x, .47, 2.56); put('deck', 'skirt', x, .47, -2.56)
+    for j in range(4): put('deck', 'plate', x, STAGE - .025, -1.95 + j * 1.3, yaw=math.pi * ((i + j) % 2))
+for s in (-1, 1):
+    for z in (-1.3, 1.3): put('deck', 'skirtside', s * 4.56, .47, z, yaw=math.pi / 2)
+for z in (-2.6, 2.6): proto('edge', 'alu', lambda bm: box(bm, 4.6, .07, .05, .006, 1)); put('deck', 'edge', -2.3, STAGE - .02, z); put('deck', 'edge', 2.3, STAGE - .02, z)
+for s in (-1, 1): proto('edgeside', 'alu', lambda bm: box(bm, 5.2, .07, .05, .006, 1)); put('deck', 'edgeside', s * 4.6, STAGE - .02, 0, yaw=math.pi / 2)
+def truss(x0, y0, z0, way, n, side=.29, step=1.15):
+    """`n` pieces of a lattice of four pipes, from there along x, y or z."""
+    roll, yaw = (math.pi / 2, 0) if way == 'y' else (0, 0 if way == 'x' else -math.pi / 2); chord, slant = rod(step, .024, 'alu', 7), rod(round(math.hypot(step / 2, side), 3), .011, 'alu', 5); lean = math.atan2(side, step / 2); base = Matrix.Translation(V((x0, y0, z0))) @ at(yaw=yaw, roll=roll)
+    for i in range(n):
+        for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1)): PIECES['rig'].append((chord, base @ at((i + .5) * step, a * side / 2, b * side / 2), 'none'))
+        for half in (0, 1):
+            x, tip = (i + .25 + half / 2) * step, lean * (1 if half else -1)
+            for s in (-1, 1): PIECES['rig'].append((slant, base @ at(x, 0, s * side / 2, roll=tip), 'none')); PIECES['rig'].append((slant, base @ Matrix.Rotation(math.pi / 2, 4, 'X') @ at(x, 0, s * side / 2, roll=tip), 'none'))
+PIECES['rig'] = []
+for x in (-4.38, 4.38):
+    for z in (-2.3, 2.3): truss(x, STAGE, z, 'y', 4); proto('foot', 'steel', lambda bm: box(bm, .5, .03, .5, .004, 1)); put('rig', 'foot', x, STAGE + .015, z)
+    truss(x, 5.72, -2.3, 'z', 4)
+for z in (-2.3, 2.3): truss(-4.6, 5.72, z, 'x', 8)
+def roof(bm): skin(bm, [[(x, 5.93 + .5 * (1 - (x / 4.9) ** 2) - .05 * abs(math.sin(x * 2.73)) - .04 * math.cos(z * 2.2), z) for x in [-4.9 + 9.8 * i / 28 for i in range(29)]] for z in [-2.9 + 5.8 * j / 8 for j in range(9)]] + [[(x, 5.62 + .44 * (1 - (x / 4.9) ** 2) - .03 * abs(math.sin(x * 5.4)), 2.92) for x in [-4.9 + 9.8 * i / 28 for i in range(29)]]])
+proto('openroof', 'tarp', roof, (.05, .055, .075), 60); put('rig', 'openroof')
+# the wall of screens: 6 by 4 of them
+proto('screen', 'steel', lambda bm: box(bm, 1.27, .94, .09, .012, 1))
+for i in range(6):
+    for j in range(4): put('rig', 'screen', -3.2 + i * 1.28, 1.52 + j * .95, -2.05)
+proto('riser', 'steel', lambda bm: box(bm, 2.3, .25, 1.75, .012, 1)); put('rig', 'riser', .05, STAGE + .125, -.95)
+# lamps that turn: on the floor and under the roof
+proto('lampbase', 'steel', lambda bm: box(bm, .3, .11, .26, .02, 2)); proto('lamparm', 'steel', lambda bm: box(bm, .035, .3, .1, .012, 2)); proto('lamphead', 'steel', lambda bm: [bmesh.ops.create_cone(bm, cap_ends=True, segments=18, radius1=.125, radius2=.1, depth=.34)])
+def lamp(x, y, z, up, yaw, tilt, kind):
+    b = at(x, y, z, yaw, math.pi if not up else 0); head = b @ at(0, .32, 0) @ Matrix.Rotation(tilt, 4, 'X'); PIECES['rig'] += [('lampbase', b @ at(0, .055, 0), 'none'), ('lamparm', b @ at(-.155, .25, 0), 'none'), ('lamparm', b @ at(.155, .25, 0), 'none'), ('lamphead', head, 'none')]
+    bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=18, radius1=.105, radius2=.105, depth=.012, matrix=Matrix.Translation((0, 0, -.172))); bmesh.ops.triangulate(bm, faces=bm.faces); PIECES.setdefault('rigLight', []).append((bm, head, kind))
+for i in range(6): lamp(-3.5 + i * 1.4, 5.55, 2.3, False, 0, math.pi + .5, 'pink' if i % 2 else 'cyan')
+for i in range(4): lamp([-3.3, -1.75, 1.75, 3.3][i], STAGE, -1.6, True, 0, math.pi - .45, 'cyan' if i % 2 else 'pink')
+glow('rigLight', 'cyan', lambda bm: box(bm, 9.1, .018, .014, 0), 0, STAGE - .02, 2.63); glow('rigLight', 'pink', lambda bm: box(bm, 9.1, .012, .012, 0), 0, .07, 2.58)
+for s in (-1, 1): glow('rigLight', 'cyan', lambda bm: box(bm, .012, 4.5, .012, 0), s * 4.38, 3.3, 2.3); glow('rigLight', 'cyan', lambda bm: box(bm, .025, 3.8, .03, 0), s * 3.86, 2.95, -1.99)
+for y in (1.03, 4.87): glow('rigLight', 'cyan', lambda bm: box(bm, 7.74, .025, .03, 0), 0, y, -1.99)
+# a stand for the keys
+for s in (-1, 1): PIECES['rig'].append((rod(.98, .014, n=8), at(-3.05, STAGE + .36, .35 + s * .09, .5, roll=s * .82), 'none'))
+# until then there is a sheet over all of it
+def sheet(bm):
+    lumps = [(-1.6, -.3, 1.1, .9, 1.25), (.2, -.5, 1.0, .8, 1.5), (1.7, -.2, .9, .9, .95), (.2, .7, 1.5, .6, .6)]; rows = []
+    for j in range(31):
+        z = -1.9 + 3.8 * j / 30; rows.append([])
+        for i in range(53):
+            x = -3.1 + 6.2 * i / 52; h = max(0, *(a[4] * max(0, 1 - max(abs(x - a[0]) / (a[2] * 1.35), abs(z - a[1]) / (a[3] * 1.5)) ** 4) ** .8 for a in lumps)); f = noise.noise(Vector((x * 2.1, z * 2.1, 3))) * .1 + abs(noise.noise(Vector((x * 4.3 + z, z * 3.1, 7)))) * .1; rows[-1].append((x + f * .3, STAGE + .015 + h * (1 - f * .8) + f * .5 * min(1, h * 3 + .25), z))
+    skin(bm, rows)
+proto('opensheet', 'tarp', sheet, (.16, .34, .42), 70); put('sheet', 'opensheet')
+
 # ---------- all boards on one sheet ----------
 scene.render.engine = 'CYCLES'; c = scene.cycles; prefs = bpy.context.preferences.addons['cycles'].preferences; prefs.compute_device_type = 'OPTIX'; prefs.get_devices(); [setattr(d, 'use', d.type == 'OPTIX') for d in prefs.devices]; c.device = 'GPU'; c.samples = 12; c.use_denoising = False
 names = list(PROTO); [bpy.ops.object.select_all(action='DESELECT')]
@@ -169,11 +221,14 @@ for i, k in enumerate(names): o, mat = PROTO[k]; o.select_set(True); me = o.data
 bpy.context.view_layer.objects.active = PROTO[names[0]][0]; bpy.ops.object.join(); whole = bpy.context.object; me = whole.data
 bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0, area_weight=0, scale_to_bounds=False); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.object.mode_set(mode='OBJECT')
 uv = np.zeros(len(me.loops) * 2, 'f'); me.uv_layers['sheet'].uv.foreach_get('vector', uv); uv = uv.reshape(-1, 2); mats = [s.material.name for s in whole.material_slots]
-for p in me.polygons: uv[p.loop_start:p.loop_start + p.loop_total] *= DENSE[mats[p.material_index]]
+ROUGHLY = dict(openroof=.1, opensheet=.24, plate=.5, skirt=.3, skirtside=.3, riser=.3, screen=.4, edge=.25, edgeside=.25, opensoil=.4); which = np.zeros(len(me.polygons), 'i'); me.attributes['who'].data.foreach_get('value', which)   # large things are not looked at from so near
+for p in me.polygons: uv[p.loop_start:p.loop_start + p.loop_total] *= ROUGHLY.get(names[which[p.index]], DENSE[mats[p.material_index]])
 me.uv_layers['sheet'].uv.foreach_set('vector', uv.ravel()); bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(margin_method='FRACTION', margin=.0015, rotate=True, scale=True); bpy.ops.object.mode_set(mode='OBJECT')
 me.uv_layers['sheet'].uv.foreach_get('vector', uv_ := np.zeros(len(me.loops) * 2, 'f')); uv = uv_.reshape(-1, 2); area = real = 0
 for p in me.polygons: q = uv[p.loop_start:p.loop_start + p.loop_total]; x, y = q.T; area += abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))) / 2; real += p.area
-print('SHEET used', round(area, 3), 'points a metre', round(math.sqrt(area / real) * SIZE), 'boards', len(names))
+share = {}
+for p in me.polygons: q = uv[p.loop_start:p.loop_start + p.loop_total]; x, y = q.T; k = names[which[p.index]]; share[k] = share.get(k, 0) + abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1))) / 2
+print('MOST', [(k, round(v, 3)) for k, v in sorted(share.items(), key=lambda e: -e[1])[:12]]); print('SHEET used', round(area, 3), 'points a metre', round(math.sqrt(area / real) * SIZE), 'boards', len(names))
 scene.render.bake.margin = 6
 def bake(kind, out):
     im = bpy.data.images.new(out, SIZE, SIZE); im.colorspace_settings.name = 'sRGB' if out == 'HUE' else 'Non-Color'
@@ -204,4 +259,9 @@ for folder, share in dict(flower_gazania=.5, flower_ursinia=.17, periwinkle_plan
         if share < 1: d = o.modifiers.new('d', 'DECIMATE'); d.ratio = share; bpy.ops.object.modifier_apply(modifier='d')
         m = o.data; u = np.zeros(len(m.loops) * 2, 'f'); m.uv_layers[0].uv.foreach_get('vector', u); p, n, u, f = arrays(m, u.reshape(-1, 2)); w = np.array(o.matrix_world); r = w[:3, :3]; p, n = game(p @ r.T + w[:3, 3]), game(n @ r.T); n /= np.linalg.norm(n, axis=1, keepdims=True); mi = np.zeros(len(m.polygons), 'i'); m.polygons.foreach_get('material_index', mi)
         out |= {f'raw/{folder}/{o.name}/P': p, f'raw/{folder}/{o.name}/N': n, f'raw/{folder}/{o.name}/U': u, f'raw/{folder}/{o.name}/M': np.array([s.material.name for s in o.material_slots])[mi[f]]}; print('FREE', folder, o.name, len(p) // 3, p.min(0).round(2), p.max(0).round(2))
+# and the band, a file each
+for name, share in {'drum-kit': .3, 'electric-guitar': .11, 'bass-guitar': .11, 'guitar-amplifier': .06, 'microphone-stand': .1, 'handheld-stage-microphone': .03, 'synthesizer-keyboard': .09, 'studio-monitor-speaker': .07}.items():
+    before = set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f'{SRC}/buehne/mint/{name}/{name}.glb'); bpy.context.view_layer.update(); o = next(o for o in bpy.data.objects if o not in before and o.type == 'MESH'); bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    d = o.modifiers.new('w', 'WELD'); d.merge_threshold = 1e-5; bpy.ops.object.modifier_apply(modifier='w'); d = o.modifiers.new('d', 'DECIMATE'); d.ratio = share; bpy.ops.object.modifier_apply(modifier='d'); m = o.data; u = np.zeros(len(m.loops) * 2, 'f'); m.uv_layers[0].uv.foreach_get('vector', u); p, n, u, f = arrays(m, u.reshape(-1, 2)); w = np.array(o.matrix_world); r = w[:3, :3]; p, n = game(p @ r.T + w[:3, 3]), game(n @ r.T)
+    out |= {f'raw/{name}/{name}/P': p, f'raw/{name}/{name}/N': n / np.linalg.norm(n, axis=1, keepdims=True), f'raw/{name}/{name}/U': u, f'raw/{name}/{name}/M': np.full(len(p), name)}; print('FREE', name, len(p) // 3, p.min(0).round(2), p.max(0).round(2))
 np.savez(f'{WORK}/plaza.npz', **out)

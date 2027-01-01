@@ -5,7 +5,7 @@ What Alexanderplatz gets back, step 2 of 2: one file with all models and two she
 
 Free models from Poly Haven, all CC0: see ASSET_REGISTER.md. Needs numpy, scipy and Pillow.
 """
-import math, site, sys
+import io, json, math, site, struct, sys
 from pathlib import Path
 sys.path.append(site.getusersitepackages()); sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'vote'))
 import numpy as np
@@ -15,12 +15,14 @@ from glb import write
 SRC, WORK, TO = map(Path, sys.argv[1:4]); TO.mkdir(parents=True, exist_ok=True); data = np.load(WORK / 'plaza.npz'); rng = np.random.default_rng(5); SIDE = 2048; LEAF = 7
 
 # ---------- the sheet of the free models: squares, in quarters of 1024 (column, row, width) ----------
-SQUARE = {'sofa_02': (0, 0, 4), 'flower_gazania': (4, 0, 2), 'flower_ursinia': (6, 0, 2), 'periwinkle_plant': (4, 2, 2), 'shrub_03': (6, 2, 2), 'outdoor_table_chair_set_01_chair': (0, 4, 2), 'outdoor_table_chair_set_01_table': (2, 4, 2), 'Television_01': (4, 4, 2), 'cardboard_box_01': (6, 4, 2),
-          'old_tyre': (0, 6, 1), 'trashbag': (1, 6, 1), 'wicker_basket_01': (2, 6, 1), 'food_apple_01': (3, 6, 1), 'food_lime_01': (0, 7, 1), 'food_pomegranate_01': (1, 7, 1), 'food_pears_asian_01': (2, 7, 1), 'wooden_lantern_01': (3, 7, 1), 'jug_01': (4, 6, 1), 'standing_chalkboard_01_frame': (5, 6, 1), 'standing_chalkboard_01_board': (4, 7, 1), 'menu': (6, 6, 2)}
+SQUARE = {'sofa_02': (0, 0, 2), 'drum-kit': (2, 0, 2), 'studio-monitor-speaker': (0, 2, 2), 'electric-guitar': (2, 2, 1), 'bass-guitar': (3, 2, 1), 'guitar-amplifier': (2, 3, 1), 'synthesizer-keyboard': (3, 3, 1), 'microphone-stand': (4.5, 7, .5), 'handheld-stage-microphone': (4, 7.5, .5), 'flower_gazania': (4, 0, 2), 'flower_ursinia': (6, 0, 2), 'periwinkle_plant': (4, 2, 2), 'shrub_03': (6, 2, 2), 'outdoor_table_chair_set_01_chair': (0, 4, 2), 'outdoor_table_chair_set_01_table': (2, 4, 2), 'Television_01': (4, 4, 2), 'cardboard_box_01': (6, 4, 2),
+          'old_tyre': (0, 6, 1), 'trashbag': (1, 6, 1), 'wicker_basket_01': (2, 6, 1), 'food_apple_01': (3, 6, 1), 'food_lime_01': (0, 7, 1), 'food_pomegranate_01': (1, 7, 1), 'food_pears_asian_01': (2, 7, 1), 'wooden_lantern_01': (3, 7, 1), 'jug_01': (4, 6, 1), 'standing_chalkboard_01_frame': (5, 6, 1), 'standing_chalkboard_01_board': (4, 7, .5), 'menu': (6, 6, 2)}
 hue, fine, METAL = np.full((SIDE, SIDE, 3), 60, 'u1'), np.full((SIDE, SIDE, 3), (128, 128, 200), 'u1'), {}
-def lay(name, c, f): x, y, w = (k * 256 for k in SQUARE[name]); hue[y:y + w, x:x + w] = np.asarray(Image.fromarray(c).resize((w, w), Image.LANCZOS)); fine[y:y + w, x:x + w] = np.asarray(Image.fromarray(f).resize((w, w), Image.LANCZOS))
+def lay(name, c, f): x, y, w = (int(k * 256) for k in SQUARE[name]); hue[y:y + w, x:x + w] = np.asarray(Image.fromarray(c).resize((w, w), Image.LANCZOS)); fine[y:y + w, x:x + w] = np.asarray(Image.fromarray(f).resize((w, w), Image.LANCZOS))
 for name in SQUARE:
     if name == 'menu': continue
+    if (glb := SRC / 'buehne' / 'mint' / name / f'{name}.glb').exists():   # its three pictures are in the file
+        b = glb.read_bytes(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); part = lambda i: np.asarray(Image.open(io.BytesIO(b[28 + n + (v := j['bufferViews'][j['images'][i]['bufferView']]).get('byteOffset', 0):][:v['byteLength']])).convert('RGB').resize((1024, 1024), Image.LANCZOS)); c, a, n = part(0), part(1), part(2); lay(name, c, np.dstack([n[..., 0], n[..., 1], a[..., 1]])); METAL[name] = a[..., 2]; continue
     folder = next(p for p in SRC.iterdir() if p.is_dir() and name.startswith(p.name)); c, n, a = (np.asarray(Image.open(next(f for k in ks for f in [folder / 'textures' / f'{name}_{k}_1k.jpg'] if f.exists())).convert('RGB')) for ks in (('diff', 'color', 'col'), ('nor_gl',), ('arm', 'rough')));
     if not (folder / 'textures' / f'{name}_arm_1k.jpg').exists(): a = a * np.array([1, 1, 0], 'u1')   # only how rough it is: no metal
     f = np.dstack([n[..., 0], n[..., 1], a[..., 1]])
@@ -81,6 +83,12 @@ for k, (folder, size, nx, nz) in enumerate((('food_apple_01', 1.05, 4, 3), ('foo
 keep('crates', 'own', *crates); basket = raw('wicker_basket_01')
 goods += [moved(basket, -1.1, 1.363, -.97, .1, 1.1), moved(basket, -.55, 1.363, -.98, -.15, 1.1), moved(raw('jug_01'), .15, 1.363, -.97, .6), moved(raw('jug_01'), .5, 1.363, -.95, 2.2, .85), moved(raw('wooden_lantern_01'), 1.15, 1.363, -.97, .2), moved(raw('wooden_lantern_01'), 1.53, 1.046, .78, .3, .8), moved(basket, .9, 1.813, -.97, 0, 1.2), moved(raw('cardboard_box_01'), -.9, 1.813, -.97, 1.5, .9)]
 keep('goods', 'raw', *goods)
-write(TO / 'plaza.glb', out, unit=10000)
+# the stage and its band
+for n in ('deck', 'rig', 'rigLight', 'sheet'): keep(n, 'own', own(n))
+TOP = .98; on = lambda name, k, x, y, z, yaw=0, tilt=0: moved(raw(name), x, TOP + y, z, yaw, k, tilt); stand = on('microphone-stand', .83, 0, 0, 1.45, math.pi / 2); tip = stand[0][stand[0][:, 2] < stand[0][:, 2].min() + .03].mean(0)
+band = [on('drum-kit', .95, .05, .25, -.95), stand, moved(raw('handheld-stage-microphone', foot=False), *(tip + (0, .01, -.02)), 0, .1, -1.1), on('guitar-amplifier', .38, -2.35, 0, -1), on('electric-guitar', .53, -2.3, .02, -.62, .1, -.2), on('guitar-amplifier', .42, 2.35, 0, -1, -.15), on('bass-guitar', .6, 2.3, .02, -.58, -.2, -.2),
+        on('synthesizer-keyboard', .52, -3.05, .7, .35, .5), *(on('studio-monitor-speaker', .3, x, .02, 2.1, math.pi, -.7) for x in (-1.3, 1.3)), *(on('studio-monitor-speaker', .6, s * 4.0, h, 1.75, -s * .12) for s in (-1, 1) for h in (0, 1.15))]
+keep('band', 'raw', *band)
+write(TO / 'plaza.glb', out, unit=5000)
 for name, a, q in (('own', data['own_hue'], 82), ('own-n', data['own_fine'], 84), ('raw', hue, 82), ('raw-n', fine, 84)):
     f = TO / f'{name}.webp'; Image.fromarray(a).save(f, quality=q, method=6, use_sharp_yuv=True); print(f.name, f.stat().st_size)

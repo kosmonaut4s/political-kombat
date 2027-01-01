@@ -4,9 +4,10 @@ import { Rng } from '@/utils/random';
 import { type Kit, type Lamps, LAMPS, lampsOf, readKit, siteLook } from '../site/SiteKit';
 import { type Item, put } from './RevivalWorks';
 import { type Shared, uStill } from './shared';
+import { StageLight } from './StageLight';
 
 /** What a district gets back, or what lies there until then. */
-export type Gift = 'tub' | 'dry' | 'bloom' | 'bloom2' | 'shut' | 'cafe' | 'slate' | 'junk' | 'market' | 'seat';
+export type Gift = 'tub' | 'dry' | 'bloom' | 'bloom2' | 'shut' | 'cafe' | 'slate' | 'junk' | 'market' | 'seat' | 'deck' | 'sheet' | 'show';
 export interface Given { x: number; z: number; turn: number; kind: Gift }
 /** `hue`: of a plant; only plants have one. */
 interface Part extends Item { hue?: Color }
@@ -30,11 +31,13 @@ export const GIFTS: Readonly<Record<Gift, readonly Part[]>> = {
   cafe: [put('parasol', 0, 0), put('parasolLight', 0, 0), put('table', 0, 0, 0.3), chair(0.3), chair(2.5), chair(4.5)], slate: [put('slate', 0, 0)],
   junk: [put('sofa', -0.45, -0.35, 0.12), put('tv', 0.95, -0.4, -0.5), put('tv', -0.1, -0.28, 0.5, 0.85, 0.42), put('tyre', 1.1, 0.5, 0, 1, 0.08, -Math.PI / 2), put('tyre', 1.14, 0.47, 0.8, 1, 0.24, -Math.PI / 2), put('trash', -1.25, 0.42, 0.4), put('trash', -0.72, 0.55, 2.2, 1.1), put('trash', -0.95, -0.15, 1, 0.9, 0.42), put('carton', 0.15, 0.5, 0.2, 1.2), put('carton', 0.62, 0.62, 1.4, 1.1), put('carton', 0.32, 0.55, 0.8, 1, 0.4)],
   market: [put('stall', 0, 0), put('stallLight', 0, 0), put('crates', 0, 0), put('goods', 0, 0)], seat: [put('bench', 0, 0), put('benchLight', 0, 0)],
+  deck: [put('deck', 0, 0)], sheet: [put('sheet', 0, 0), put('tyre', 3.1, 0.9, 0, 1, 1.06, -Math.PI / 2), put('carton', 3.6, -0.6, 0.4, 1.3, 0.98), put('carton', 3.3, -1.1, 1.2, 1.1, 0.98), put('trash', -3.7, 0.7, 0.5, 1, 0.98), put('trash', -3.9, -0.1, 2, 1.1, 0.98)], show: [put('rig', 0, 0), put('rigLight', 0, 0), put('band', 0, 0)],
 };
 const BED = [new Vector3(0, 1.5, 0.35), new Vector3(0, -1, 0), -2, 0.45, [1, 0.8, 0.85]] as const;
 /** Where a lamp hangs in some of them, which way it shines and from which cosine on, how strong and in which colour. */
 const LIT: Partial<Record<Gift, readonly [at: Vector3, way: Vector3, from: number, power: number, hue: readonly [number, number, number]]>> = {
   bloom: BED, bloom2: BED,
+  show: [new Vector3(0, 5.3, 2.4), new Vector3(0, -0.72, -0.69), 0.15, 4.5, [1, 0.62, 0.85]],
   cafe: [new Vector3(0, 2.05, 0), new Vector3(0, -1, 0), 0.1, 1.5, [1, 0.72, 0.4]], market: [new Vector3(0, 2.15, 0.75), new Vector3(0, -0.96, -0.28), 0, 2, [1, 0.76, 0.46]], seat: [new Vector3(0, 1.35, 0.6), new Vector3(0, -1, 0), -2, 0.5, [0.35, 0.9, 1]],
 };
 /** What nobody can make out from further away than so many metres. */
@@ -53,9 +56,9 @@ const load = () => (file ??= readKit(assetUrl('assets/plaza/plaza.glb'), [assetU
 export class RevivalPlaza {
   private kit: Kit | null = null; private asked = false; private gone = false; private drawn = 0; private readonly seen = new Vector3(Infinity, 0, Infinity);
   private readonly lamps: Lamps = lampsOf(); private readonly was: Float32Array; private readonly made = new Map<string, InstancedMesh>(); private looks: ReturnType<typeof siteLook>[] = [];
-  private readonly items: { item: Part; i: number }[];
+  private readonly items: { item: Part; i: number }[]; private readonly beams: StageLight;
 
-  constructor(private readonly s: Shared, private readonly given: readonly Given[]) { this.was = new Float32Array(given.length).fill(-1); this.items = given.flatMap(({ kind }, i) => GIFTS[kind].map((item) => ({ item, i }))); }
+  constructor(private readonly s: Shared, private readonly given: readonly Given[]) { this.beams = new StageLight(s); this.was = new Float32Array(given.length).fill(-1); this.items = given.flatMap(({ kind }, i) => GIFTS[kind].map((item) => ({ item, i }))); }
 
   private async fetch() {
     this.asked = true;
@@ -76,7 +79,7 @@ export class RevivalPlaza {
   update(near: boolean, at: readonly Vector4[], x: number, z: number) {
     if (near && !this.asked) void this.fetch(); if (!this.kit) return;
     // the first pictures show all of it once, so that nothing has to be compiled later
-    const first = this.drawn < 2; if (first) this.drawn++; for (const m of this.made.values()) m.visible = near || first; if (!near) return;
+    const first = this.drawn < 2; if (first) this.drawn++; for (const m of this.made.values()) m.visible = near || first; if (!near) { this.beams.show(undefined); return; }
     let other = first || Math.hypot(x - this.seen.x, z - this.seen.z) > 4; at.forEach((v, i) => { if (v.w !== this.was[i]) { this.was[i] = v.w; other = true; } }); if (!other) return; this.seen.set(first ? Infinity : x, 0, z); // and what is too far away goes in the next one
     const { detail } = this.s.q, far = detail ? 50 : 32, feet = this.given.map((g, i) => new Matrix4().compose(new Vector3(at[i].x, at[i].y, at[i].z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), g.turn), new Vector3().setScalar(at[i].w))), away = at.map((v) => Math.hypot(v.x - x, v.z - z)), n = new Map<string, number>(), m = new Matrix4();
     this.items.forEach(({ item, i }, k) => {
@@ -84,6 +87,7 @@ export class RevivalPlaza {
       const mesh = this.made.get(item.name)!, j = n.get(item.name) ?? 0; n.set(item.name, j + 1); mesh.setMatrixAt(j, m.multiplyMatrices(feet[i], item.at)); if (item.hue) mesh.setColorAt(j, item.hue);
     });
     for (const [name, mesh] of this.made) { mesh.count = n.get(name) ?? 0; mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+    const stage = this.given.findIndex((g, i) => g.kind === 'show' && at[i].w > 0.9); this.beams.show(first ? feet[0] : feet[stage]);
     // there are more of them than lamps: the nearest ones shine
     const lit = this.given.map((g, i) => ({ l: LIT[g.kind], i })).filter(({ l, i }) => l && at[i].w > 0.9).sort((a, b) => away[a.i] - away[b.i]), { uLampAt, uLampWay, uLampHue } = this.lamps;
     for (let k = 0; k < LAMPS; k++) {
@@ -91,5 +95,5 @@ export class RevivalPlaza {
       uLampAt.value[k].set(p.x, p.y, p.z, power); uLampWay.value[k].set(w.x, w.y, w.z, from); uLampHue.value[k].setRGB(...hue);
     }
   }
-  dispose() { this.gone = true; for (const m of this.made.values()) { m.removeFromParent(); m.dispose(); m.geometry.dispose(); } for (const l of this.looks) l.dispose(); if (this.kit) { for (const t of [...this.kit.sheets.own, ...this.kit.sheets.raw]) t.dispose(); file = undefined; } }
+  dispose() { this.gone = true; this.beams.dispose(); for (const m of this.made.values()) { m.removeFromParent(); m.dispose(); m.geometry.dispose(); } for (const l of this.looks) l.dispose(); if (this.kit) { for (const t of [...this.kit.sheets.own, ...this.kit.sheets.raw]) t.dispose(); file = undefined; } }
 }
