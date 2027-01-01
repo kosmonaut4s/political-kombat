@@ -31,14 +31,14 @@ export function WorldTouch({ world, flies, act, above = false }: { world: WorldS
   const at = ([x, y, d]: readonly [number, number, number]) => ({ '--x': x, '--y': y, '--d': d }) as CSSProperties;
   const button = (id: GlyphId, says: string, place: keyof typeof PLACE, press: (e: PointerEvent) => void) => <button key={id} type="button" className="tact" data-glyph={id} style={at(PLACE[place])} aria-label={t(says)} onPointerDown={press}><Glyph id={id} /></button>;
   return (
-    <div className="world-touch" style={{ '--size': scale, '--see': opacity } as CSSProperties} data-above={above || undefined} data-testid="world-touch">
+    <div className="world-touch" style={{ '--size': scale, '--see': opacity } as CSSProperties} data-above={above || undefined} data-covers data-testid="world-touch">
       <div ref={base} className="world-stick" data-testid="world-stick" aria-hidden="true" onPointerDown={above ? (e) => world.tread(e) : undefined}><b ref={knob} /></div>
       {fights && !flies && <>{button('lp', 'Leichter Schlag', 'lp', () => world.give('lp'))}{button('hp', 'Schwerer Schlag', 'hp', () => world.give('hp'))}{button('lk', 'Leichter Tritt', 'lk', () => world.give('lk'))}{button('hk', 'Schwerer Tritt', 'hk', () => world.give('hk'))}{button('block', 'Blocken', 'block', (e) => world.cover(e.pointerId))}</>}
       {(!fights || flies) && button('view', 'Perspektive', 'view', () => world.give('view'))}
       {flies ? <>{button('sink', 'Sinken', 'run', (e) => world.climb(-1, e.pointerId))}{button('up', 'Steigen', 'jump', (e) => world.climb(1, e.pointerId))}</> : drives ? button('jump', 'Handbremse, Drift', 'jump', (e) => world.climb(1, e.pointerId)) : !fights && button('jump', 'Springen', 'jump', () => world.give('jump'))}
       {!flies && !fights && !drives && world.brawl && button('strike', 'Schlagen', 'strike', () => world.give('strike'))}
       <button ref={run} type="button" className="tact" hidden={(flies && !drives) || fights} data-glyph="run" style={at(PLACE[flies && drives ? 'strike' : 'run'])} aria-label={t(drives ? 'Turbo' : 'Rennen')} aria-pressed="false" onPointerDown={() => world.hurry()}><Glyph id="run" /></button>
-      <div className="contents" aria-live="polite">
+      <div className="contents" aria-live="polite" data-covers>
         {act && !fights && <button type="button" className="tact" data-glyph="act" style={at(PLACE.act)} data-testid="world-use" onClick={act.onClick} onPointerDown={act.onPointerDown}><Glyph id={act.fight ? 'hp' : 'view'} /><span className="tact-says label">{act.says}</span></button>}
       </div>
     </div>

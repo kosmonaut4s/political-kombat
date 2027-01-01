@@ -3476,6 +3476,13 @@ export const EN: Book = {
   'WÄHLEN|1 – 30': 'CHOOSE|1 – 30',
   'KAFFEE · LIMO · BREZEL|ALLES 10 CREDITS': 'COFFEE · SODA · PRETZEL|ALL 10 CREDITS',
   'Die Haare der Passanten leuchten nicht mehr im Pink der Schilder, sie behalten ihre eigene Farbe. Gefärbte Haare sind jetzt grün bis blau.': 'The hair of passers-by no longer glows in the pink of the signs, it keeps its own colour. Dyed hair is now green to blue.',
+  'Amt, Stromkasten und Hauptschalter': 'Office, power cabinet and main switch',
+  'Die Schalter vom Amt für Licht sind neu gebaut: Eiche, Messing, Linoleum, eine Wand voller Aktenschubladen, Telefon, Klingel, Stempelkissen und der Antrag auf Licht in dreifacher Ausführung. Die Tafel über dem Schalter zeigt Dir, wer gerade offen hat.': 'The counters of the Office for Light are newly built: oak, brass, linoleum, a wall full of file drawers, a telephone, a bell, an ink pad and the application for light in triplicate. The board above each counter shows you which one is open.',
+  'Der Stromkasten ist aus genietetem Eisen mit Rost, Dellen und Vorhängeschloss. Innen: eine Schiefertafel mit Kupferschienen, zwölf Sicherungen vom Kanzleramt bis zum Döner und die leere Stelle, an der die Hauptsicherung saß.': 'The power cabinet is made of riveted iron with rust, dents and a padlock. Inside: a slate board with copper bars, twelve fuses from the Chancellery to the kebab shop, and the empty spot where the main fuse used to sit.',
+  'Der Hauptschalter auf dem Dach ist jetzt eine echte Schalttafel: Schiefer, Messing, Zeiger, die ausschlagen, und ein Messgerät mit lebender Kurve. Wer den Griff umlegt, sieht, wie Berlin allein weiterläuft.': 'The main switch on the roof is now a real switchboard: slate, brass, needles that swing and a measuring device with a live curve. Pull the handle and you see Berlin carry on by itself.',
+  'Sprechblasen rutschen von selbst zur Seite, wenn sonst eine Anzeige oder die Minikarte darüber läge, auch am Handy im Querformat.': 'Speech bubbles move aside by themselves when a display or the mini map would cover them, on a phone in landscape too.',
+  'Der neue Stromkasten': 'The new power cabinet',
+  'Lauf um den Kasten herum und sieh Dir Nieten, Rost und Schilder an. Die Türen gehen in Kapitel zwei auf, die Schalter und den Hauptschalter findest Du in den Kapiteln vier und fünf.': 'Walk around the cabinet and look at the rivets, rust and signs. Its doors open in chapter two; you find the counters and the main switch in chapters four and five.',
   // Painted or said without a translation until 0.20: the story of the light, the archive, and what goes wrong while loading
   'Einer!': 'One!',
   'Zwei!': 'Two!',

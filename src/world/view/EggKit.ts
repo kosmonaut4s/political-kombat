@@ -24,7 +24,7 @@ export function form(c: CanvasRenderingContext2D, w: number, h: number, title: s
 }
 
 /** Something flat that is written on and can be written on anew. */
-export interface Screen { mesh: Mesh; put(state: string | number): void }
+export interface Screen { mesh: Mesh<PlaneGeometry, MeshBasicMaterial>; put(state: string | number): void }
 /** Many of the same: every one is told where it is. */
 export interface Swarm { mesh: InstancedMesh; set(i: number, x: number, y: number, z: number, rx?: number, ry?: number, rz?: number, s?: number): void; done(): void }
 
@@ -51,7 +51,7 @@ void main() {
 export class Kit {
   readonly group = new Group();
   readonly time = { value: 0 };
-  private readonly d = new Disposer();
+  /** frees what is given to it together with the rest */ readonly d = new Disposer();
   private readonly skin = this.d.add(new ShaderMaterial({ uniforms: { uTime: this.time }, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide }));
   private soft: CanvasTexture | null = null;
   /** `fine`: rounder and more of it */
@@ -87,9 +87,9 @@ export class Kit {
     const power = (k: number) => { at.visible = k > 0.01; look.color.copy(c).multiplyScalar(k); }; power(0); return { at, power };
   }
   /** The same light in front of a wall: it stands still and looks to +z, where a halo would turn with the camera and be cut by the wall. */
-  glare(color: string, size: number, x: number, y: number, z: number): { power(k: number): void } {
+  glare(color: string, size: number, x: number, y: number, z: number): { at: Mesh; power(k: number): void } {
     const c = new Color(color), look = this.d.add(new MeshBasicMaterial({ map: this.blob, blending: AdditiveBlending, depthWrite: false, transparent: true })), at = new Mesh(this.d.add(new PlaneGeometry(size, size)), look); at.position.set(x, y, z); this.group.add(at);
-    const power = (k: number) => { at.visible = k > 0.01; look.color.copy(c).multiplyScalar(k); }; power(0); return { power };
+    const power = (k: number) => { at.visible = k > 0.01; look.color.copy(c).multiplyScalar(k); }; power(0); return { at, power };
   }
   /** The dark below something that stands there. */
   shade(w: number, d: number, x = 0, z = 0): void { const m = new Mesh(this.d.add(new PlaneGeometry(w, d).rotateX(-Math.PI / 2)), this.d.add(new MeshBasicMaterial({ map: this.blob, color: 0, transparent: true, opacity: 0.85, depthWrite: false }))); m.position.set(x, 0.02, z); this.group.add(m); }

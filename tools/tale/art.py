@@ -1,5 +1,5 @@
 """
-What is written and drawn on the figures of the story: number plates, a gauge, a circuit board, what is stamped into porcelain, and stickers on a suitcase.
+What is written and drawn on the figures and the things of the story: number plates, a gauge, a circuit board, what is stamped into porcelain, and stickers on a suitcase.
 
   python tools/tale/art.py <work>
 
@@ -81,7 +81,49 @@ def ring(c, r, w, h):
         for i in range(48): d.line((w * i / 48, 0, w * i / 48, h * (.22 if i % 4 else .3)), fill=k, width=3)
 def stamp(c, r, w, h): c.rectangle((0, 0, w, h), fill=(120, 14, 14, 255)); c.rectangle((16, 16, w - 17, h - 17), outline=WHITE, width=9); words(c, (w / 2, h / 2), 'GENEHMIGT', 800, 120, WHITE, gap=6)
 
+BLUE = (16, 34, 74, 255)
+def bulb(c, x, y, r, fill):
+    c.ellipse((x - r, y - r, x + r, y + r), outline=fill, width=max(3, int(r / 7))); c.rectangle((x - r * .42, y + r * .95, x + r * .42, y + r * 1.55), fill=fill); c.line([(x - r * .35, y + r * .8), (x - r * .25, y), (x, y + r * .3), (x + r * .25, y), (x + r * .35, y + r * .8)], fill=fill, width=max(3, int(r / 9)), joint='curve')
+    for i in range(7): a = math.pi * (1 + i / 6); c.line([(x + math.cos(a) * r * k, y + math.sin(a) * r * k) for k in (1.25, 1.55)], fill=fill, width=max(3, int(r / 8)))
+def office(c, r, w, h):
+    c.rounded_rectangle((0, 0, w - 1, h - 1), 30, fill=WHITE); c.rounded_rectangle((12, 12, w - 13, h - 13), 22, fill=BLUE); bulb(c, h * .62, h * .52, h * .19, WHITE); words(c, (w * .57, h * .38), 'AMT FÜR LICHT', 800, 186, WHITE, gap=14); words(c, (w * .57, h * .78), 'NEBENSTELLE MITTE  ·  ABTEILUNG ABSCHALTEN', 600, 62, WHITE, gap=3)
+def ticket(c, r, w, h): c.rectangle((0, 0, w, h), fill=(238, 232, 214, 255)); words(c, (w / 2, h * .17), 'NUMMER', 600, 54, INK); words(c, (w / 2, h * .46), '0815', 800, 150, INK); c.line((20, h * .68, w - 20, h * .68), fill=INK, width=4); words(c, (w / 2, h * .82), 'vor Ihnen: 4711', 600, 40, INK)
+def paper(c, r, w, h):
+    c.rectangle((0, 0, w, h), fill=(240, 236, 222, 255)); c.rectangle((40, 40, w - 40, 150), fill=BLUE); words(c, (w / 2, 96), 'ANTRAG AUF LICHT', 800, 76, WHITE); words(c, (44, 184), 'Formular L 26, dreifach', 600, 40, INK, 'lm')
+    for i, t in enumerate(('Name', 'Straße', 'Lampe', 'Grund', 'seit wann dunkel', 'Hund')): y = 250 + i * 62; c.rectangle((44, y - 18, 80, y + 18), outline=INK, width=4); words(c, (100, y), t, 500, 42, INK, 'lm'); c.line((376, y + 20, w - 44, y + 20), fill=(90, 96, 112, 255), width=3)
+    for i in (1, 3): y = 250 + i * 62; c.line([(50, y - 12), (74, y + 12)], fill=(28, 62, 140, 255), width=6); c.line([(74, y - 12), (50, y + 12)], fill=(28, 62, 140, 255), width=6)
+    words(c, (w / 2, h - 210), 'HIER STEMPELN', 700, 58, (168, 26, 20, 255)); c.rectangle((60, h - 280, w - 60, h - 60), outline=(168, 26, 20, 255), width=5)
+def meter(text, low, step, each, ok):
+    def f(c, r, w, h):
+        m = w / 2; c.ellipse((0, 0, w, h), fill=WHITE); q = m * 1.25
+        def at(a, rad): a = math.radians(a); return m + math.cos(a) * rad, q + math.sin(a) * rad
+        c.arc((m - m * .86, q - m * .86, m + m * .86, q + m * .86), ok[0], ok[1], fill=(40, 120, 70, 255), width=26)
+        for i in range(31): a = 210 + i * 4; c.line([at(a, m * k) for k in ((.70 if i % 5 == 0 else .78), .88)], fill=INK, width=8 if i % 5 == 0 else 4)
+        for i in range(7): words(c, at(210 + i * 20, m * .99), str(low + i * step), 700, 46, INK)
+        words(c, (m, m * 1.02), text, 800, 88, INK); words(c, (m, m * 1.62), each, 500, 36, INK)
+    return f
+def pull(c, r, w, h): c.rounded_rectangle((0, 0, w - 1, h - 1), 20, fill=RED); c.rounded_rectangle((10, 10, w - 11, h - 11), 13, outline=WHITE, width=6); words(c, (w / 2, h * .34), 'BITTE NUMMER ZIEHEN', 800, 92, WHITE, gap=3); words(c, (w / 2, h * .74), 'und Geduld mitbringen', 600, 62, WHITE, gap=2)
+def tags(*names):
+    def f(c, r, w, h):
+        for i, t in enumerate(names): x = w * i / len(names); c.rounded_rectangle((x + 6, 4, x + w / len(names) - 6, h - 4), 10, fill=WHITE); words(c, (x + w / len(names) / 2, h / 2), t, 700, 50 if len(t) < 9 else 40, INK)
+    return f
+def knot(c, r, w, h):
+    c.rounded_rectangle((0, 0, w - 1, h - 1), 18, fill=(20, 22, 26, 255)); cy = (96, 214, 236, 255); words(c, (40, h * .24), 'NETZKNOTEN MITTE', 700, 92, WHITE, 'lm', 0); words(c, (40, h * .54), 'Nachrüstung 2026, Abnahme offen', 500, 56, cy, 'lm'); words(c, (40, h * .80), 'Bitte nicht gießen', 600, 56, GOLD, 'lm')
+
+def emblem(c, r, w, h):
+    for d, k in ((c, GOLD), (r, 205)): bulb(d, w * .5, h * .50, h * .20, k); d.ellipse((8, 8, w - 9, h - 9), outline=k, width=12)
+
+# what stands beside the knobs of the machine: (words, middle and size on a picture of its front that is 1400 wide), see lever.py
+MACHINE = (('BITTE WARTEN', 121, 191, 116, 48), ('V', 291, 126, 32, 36), ('Hz', 119, 290, 44, 32), ('AUS · EIN', 812, 143, 96, 26), ('ZU', 746, 178, 40, 26), ('LEGISLATUR', 1148, 184, 176, 38), ('JAHRE', 1286, 242, 74, 32), ('MEHRHEIT', 1104, 571, 168, 34), ('SCHULDEN', 1121, 708, 168, 28), ('DUNKEL', 172, 731, 72, 28), ('HELL', 172, 824, 72, 28), ('STIMMUNG', 729, 829, 156, 30))
+def small(text):
+    def f(c, r, w, h):
+        c.rectangle((0, 0, w, h), fill=(24, 25, 27, 255)); c.rectangle((3, 3, w - 4, h - 4), outline=(150, 146, 130, 255), width=2); lines = text.split(' ') if h > 90 else [text]
+        for i, t in enumerate(lines): words(c, (w / 2, h * (i + .5) / len(lines) + 1), t, 700, int(min(h / len(lines) * .74, 2.1 * w / max(2, len(t)))), WHITE)
+    return f
+
 
 for name, *q in (('plate', 8, 8, 512, 288, plate), ('dial', 536, 8, 384, 384, dial), ('board', 936, 8, 512, 704, board), ('service', 8, 312, 256, 192, service), ('rating', 8, 520, 512, 320, rating), ('bolt', 280, 312, 128, 192, bolt), ('made', 8, 856, 760, 88, cut('HAUPTSICHERUNG  ·  BERLIN 1885', 700, 104, 6)), ('sea', 1464, 8, 288, 352, sea), ('frail', 1464, 376, 352, 160, frail), ('spa', 1464, 552, 256, 256, spa),
-                 ('badge', 1464, 824, 256, 104, badge), ('ring', 8, 960, 1400, 56, ring), ('stamp', 536, 408, 384, 112, stamp), ('cast', 8, 1032, 700, 80, cut('STÄDTISCHE GASWERKE 1826', 700, 96, 6, (0, 0, 0, 0)))): put(name, *q)
-hue.save(WORK / 'hue.png'); high.save(WORK / 'high.png'); (WORK / 'art.json').write_text(json.dumps(at)); print('PRINTS', len(at))
+                 ('badge', 1464, 824, 256, 104, badge), ('ring', 8, 960, 1400, 56, ring), ('stamp', 536, 408, 384, 112, stamp), ('cast', 8, 1032, 700, 80, cut('STÄDTISCHE GASWERKE 1826', 700, 96, 6, (0, 0, 0, 0))),
+                 ('office', 8, 1130, 1000, 176, office), ('ticket', 1024, 1130, 144, 192, ticket), ('form', 1184, 1130, 320, 440, paper), ('volt', 1520, 1130, 256, 256, meter('V', 0, 100, 'Volt', (298, 320))), ('hertz', 1784, 1130, 256, 256, meter('Hz', 47, 1, 'Takt der Stadt', (262, 278))), ('pull', 8, 1320, 480, 120, pull),
+                 ('tagsA', 504, 1332, 660, 48, tags('KANZLERAMT', 'BUNDESTAG', 'FINANZEN', 'SPÄTI', 'CLUB', 'DÖNER')), ('tagsB', 504, 1390, 660, 48, tags('OPPOSITION', 'VERKEHR', 'AMT', 'U-BAHN', 'TEGEL', 'RESERVE')), ('lit', 8, 1456, 760, 84, cut('LICHT FÜR BERLIN  ·  1885', 700, 104, 6)), ('knot', 8, 1556, 480, 200, knot), ('emblem', 504, 1556, 256, 256, emblem), *((f'm{i}', 8 + i % 6 * 300, 1830 + i // 6 * 90, round(w * 1.6), round(h * 1.6), small(t)) for i, (t, _, _, w, h) in enumerate(MACHINE))): put(name, *q)
+hue.save(WORK / 'hue.png'); high.save(WORK / 'high.png'); (WORK / 'art.json').write_text(json.dumps(at)); (WORK / 'machine.json').write_text(json.dumps(MACHINE)); print('PRINTS', len(at))

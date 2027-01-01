@@ -22,6 +22,18 @@ export const NEWS: readonly News[] = [
     ],
   },
   {
+    version: '0.20.0', title: 'Amt, Stromkasten und Hauptschalter',
+    points: [
+      'Die Schalter vom Amt für Licht sind neu gebaut: Eiche, Messing, Linoleum, eine Wand voller Aktenschubladen, Telefon, Klingel, Stempelkissen und der Antrag auf Licht in dreifacher Ausführung. Die Tafel über dem Schalter zeigt Dir, wer gerade offen hat.',
+      'Der Stromkasten ist aus genietetem Eisen mit Rost, Dellen und Vorhängeschloss. Innen: eine Schiefertafel mit Kupferschienen, zwölf Sicherungen vom Kanzleramt bis zum Döner und die leere Stelle, an der die Hauptsicherung saß.',
+      'Der Hauptschalter auf dem Dach ist jetzt eine echte Schalttafel: Schiefer, Messing, Zeiger, die ausschlagen, und ein Messgerät mit lebender Kurve. Wer den Griff umlegt, sieht, wie Berlin allein weiterläuft.',
+      'Sprechblasen rutschen von selbst zur Seite, wenn sonst eine Anzeige oder die Minikarte darüber läge, auch am Handy im Querformat.',
+    ],
+    places: [
+      { id: 'dinge-kasten', x: -101.6, z: 990.6, heading: 1.57, title: 'Der neue Stromkasten', text: 'Lauf um den Kasten herum und sieh Dir Nieten, Rost und Schilder an. Die Türen gehen in Kapitel zwei auf, die Schalter und den Hauptschalter findest Du in den Kapiteln vier und fünf.' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Litauisch und Russisch',
     points: [
       'Das Spiel spricht jetzt auch Litauisch und Russisch, Litauisch so, wie junge Gamer reden. Die Sprache wählst Du in den Einstellungen.',

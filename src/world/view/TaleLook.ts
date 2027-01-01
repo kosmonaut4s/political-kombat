@@ -1,6 +1,6 @@
-import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, Group, Matrix4, type Mesh, type Object3D, ShaderMaterial, Skeleton, SkinnedMesh, Sphere, SRGBColorSpace, type Texture, Vector2, Vector3, type Bone } from 'three';
+import { BufferAttribute, BufferGeometry, DataTexture, DoubleSide, FrontSide, Group, Matrix4, Mesh, type Object3D, PlaneGeometry, ShaderMaterial, Skeleton, SkinnedMesh, Sphere, SRGBColorSpace, type Texture, Vector2, Vector3, type Bone } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { Disposer } from '@/game/arenas/kit';
+import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { readSheet } from '@/game/engine/assets';
 import { markActor } from '@/game/rendering/PlanarReflection';
 import { assetUrl } from '@/services/assetUrl';
@@ -9,26 +9,26 @@ import { DUSK_GLSL } from './city/PropsTrees';
 import { AROUND_GLSL, GLOW_GLSL, type Shared, uStill } from './city/shared';
 
 /** What glows in a corner, as tools/tale/craft.py writes it down. */
-export const GLOW = { none: 0, eyeL: 1, eyeR: 2, flame: 3, warm: 4, cyan: 5, voice: 6, pane: 7, wire: 8, red: 9 } as const;
-/** Whole numbers in the file are sixteenths of a millimetre. */
-const UNIT = 16000;
+export const GLOW = { none: 0, eyeL: 1, eyeR: 2, flame: 3, warm: 4, cyan: 5, voice: 6, pane: 7, wire: 8, red: 9, /** painted in the colour it is given; rolls up into a box; and two kinds of lamps */ tint: 10, slat: 11, lampA: 12, lampB: 13 } as const;
 
-/** What a figure of the story is like right now, for its look. */
+/** What a figure or a thing of the story is like right now, for its look. */
 export interface PuppetState {
   /** the light of what burns in it, on itself */ uFire: { value: Vector3 }; /** where the flame leans to, how high it is, and its restlessness */ uFlame: { value: Vector3 }; uWild: { value: number };
   /** where the eyes look, from their middle; what they shine in; how wide they are open for light */ uGaze: { value: Vector2 }; uIris: { value: Vector3 }; uPupil: { value: number };
   /** 1 while a sound comes out of it */ uTalk: { value: number }; /** how hot the wire is */ uHeat: { value: number };
   uFoot: { value: number }; /** metres from its middle to its skin: this close to the camera it dissolves */ uThick: { value: number }; uMid: { value: Vector3 }; /** from 0 to 1: the lamp beside the camera of a film, or nobody would see who plays in a city without light */ uStage: { value: number };
+  /** the colour of its paint, and of its two kinds of lamps; how high its shutter is seen at all */ uTint: { value: Vector3 }; uLamps: { value: [Vector3, Vector3] }; uCut: { value: number };
 }
-export interface Puppet { root: Group; bones: Record<string, Object3D>; /** where every bone sits on the one it hangs on */ rest: Record<string, Vector3>; state: PuppetState; /** the plain one is enough from so far away */ far(is: boolean): void; dispose(): void }
+const asleep = (): PuppetState => ({ uFire: { value: new Vector3() }, uFlame: { value: new Vector3(0, 0, 1) }, uWild: { value: 0 }, uGaze: { value: new Vector2() }, uIris: { value: new Vector3(0.12, 0.9, 1.5) }, uPupil: { value: 0.4 }, uTalk: { value: 0 }, uHeat: { value: 0 }, uFoot: { value: 0 }, uThick: { value: 0.2 }, uMid: { value: new Vector3() }, uStage: { value: 0 }, uTint: { value: new Vector3(1, 1, 1) }, uLamps: { value: [new Vector3(), new Vector3()] }, uCut: { value: 1e3 } });
+export interface Puppet { root: Group; bones: Record<string, Object3D>; /** where every bone sits on the one it hangs on */ rest: Record<string, Vector3>; state: PuppetState; /** the plain one is enough from so far away */ far(is: boolean): void }
 
-/** What stands in the file only once is there on the other side too: mirrored, and moved by the bones of that side. */
-export function whole(g: BufferGeometry, bones: readonly string[]): BufferGeometry {
+/** What stands in the file only once is there on the other side too: mirrored, and moved by the bones of that side. `unit`: metres that one of its whole numbers is. */
+export function whole(g: BufferGeometry, bones: readonly string[], unit: number): BufferGeometry {
   const { position: p, normal: n, uv, _bone: b, _part: part } = g.attributes, count = p.count, twin = new Int32Array(count).fill(-1); let all = count; for (let i = 0; i < count; i++) if (part.getY(i)) twin[i] = all++;
   const over = bones.map((name) => (name.endsWith('L') ? Math.max(0, bones.indexOf(`${name.slice(0, -1)}R`)) : bones.indexOf(name)));
   const at = new Float32Array(all * 3), up = new Int8Array(all * 3), on = new Uint16Array(all * 2), who = new Uint8Array(all * 4), much = new Uint8Array(all * 4), what = new Uint8Array(all * 4), from = g.index!, index: number[] = [];
   const put = (o: number, i: number, side: 1 | -1) => {
-    at.set([(p.getX(i) / UNIT) * side, p.getY(i) / UNIT, p.getZ(i) / UNIT], o * 3); up.set([Math.round(n.getX(i) * 127) * side, Math.round(n.getY(i) * 127), Math.round(n.getZ(i) * 127)], o * 3); on.set([Math.round(uv.getX(i) * 65535), Math.round(uv.getY(i) * 65535)], o * 2);
+    at.set([p.getX(i) * unit * side, p.getY(i) * unit, p.getZ(i) * unit], o * 3); up.set([Math.round(n.getX(i) * 127) * side, Math.round(n.getY(i) * 127), Math.round(n.getZ(i) * 127)], o * 3); on.set([Math.round(uv.getX(i) * 65535), Math.round(uv.getY(i) * 65535)], o * 2);
     const [b0, b1] = [b.getX(i), b.getY(i)], glow = part.getX(i); who.set(side > 0 ? [b0, b1] : [over[b0], over[b1]], o * 4); much.set([b.getZ(i), b.getW(i)], o * 4); what.set([side < 0 && glow === GLOW.eyeL ? GLOW.eyeR : glow, side > 0 ? part.getZ(i) : 256 - Math.max(1, part.getZ(i)), part.getW(i)], o * 4);
   };
   for (let i = 0; i < count; i++) { put(i, i, 1); if (twin[i] >= 0) put(twin[i], i, -1); }
@@ -41,7 +41,7 @@ const files = new Map<string, Promise<File>>();
 /** Every file is only read once. */
 export const read = (name: string) => {
   let f = files.get(name); if (!f) files.set(name, f = new GLTFLoader().loadAsync(assetUrl(`assets/tale/${name}.glb`)).then(({ scene }) => {
-    const bones = scene.userData.bones as string[], of = (part: string) => { const m = scene.getObjectByName(part) as Mesh | undefined; return m ? whole(m.geometry, bones) : null; }, near = of('near'), far = of('far'); if (!near || !far) throw new Error(`Modell fehlt: ${name}`);
+    const bones = scene.userData.bones as string[], of = (part: string) => { const m = scene.getObjectByName(part) as Mesh | undefined; return m ? whole(m.geometry, bones, m.scale.x) : null; }, near = of('near'), far = of('far'); if (!near || !far) throw new Error(`Modell fehlt: ${name}`);
     return { bones, trees: bones.map((b) => scene.getObjectByName(b)!).filter((b) => !bones.includes(b.parent!.name)), near, far, glass: of('nearGlass') };
   }).catch((e: unknown) => { files.delete(name); throw e; })); return f;
 };
@@ -53,15 +53,20 @@ export async function skins(d: Disposer, s: Shared, gone: () => boolean, name: s
   hue.colorSpace = SRGBColorSpace; for (const t of sheets) { t.anisotropy = Math.min(8, s.q.anisotropy); d.add(t); } await s.gr.upload(sheets); return { hue, fine, made };
 }
 
-/** A figure out of a file, on bones. Null when nobody waits for it any more. */
-export async function puppet(d: Disposer, s: Shared, gone: () => boolean, name: string, worn?: Skins): Promise<Puppet | null> {
+/** A figure or a thing out of a file, on bones, `wide` metres from its middle at the most. Null when nobody waits for it any more. */
+export async function puppet(d: Disposer, s: Shared, gone: () => boolean, name: string, worn?: Skins, wide = 1.7): Promise<Puppet | null> {
   const [file, art] = await Promise.all([read(name), worn ?? skins(d, s, gone, name)]); if (!art || gone()) return null;
-  const state: PuppetState = { uFire: { value: new Vector3() }, uFlame: { value: new Vector3(0, 0, 1) }, uWild: { value: 0 }, uGaze: { value: new Vector2() }, uIris: { value: new Vector3(0.12, 0.9, 1.5) }, uPupil: { value: 0.4 }, uTalk: { value: 0 }, uHeat: { value: 0 }, uFoot: { value: 0 }, uThick: { value: 0.2 }, uMid: { value: new Vector3() }, uStage: { value: 0 } };
-  const root = new Group(), bones: Record<string, Object3D> = {}, rest: Record<string, Vector3> = {}; root.add(...file.trees.map((t) => t.clone())); root.updateMatrixWorld(true); root.traverse((o) => { if (file.bones.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.position.clone(); } });
-  const skeleton = new Skeleton(file.bones.map((b) => bones[b] as Bone)), solid = d.add(look(s, state, art, false)), clear = d.add(look(s, state, art, true)), flat = new Matrix4();
-  const mesh = (g: BufferGeometry, m: ShaderMaterial) => { const o = new SkinnedMesh(g, m); o.bind(skeleton, flat); o.boundingSphere = new Sphere(new Vector3(0, 0.95, 0), 1.7); o.castShadow = m === solid; o.onBeforeRender = () => { state.uFoot.value = root.matrixWorld.elements[13]; }; root.add(o); return o; };
+  const state = asleep(), root = new Group(), bones: Record<string, Object3D> = {}, rest: Record<string, Vector3> = {}; root.add(...file.trees.map((t) => t.clone())); root.updateMatrixWorld(true); root.traverse((o) => { if (file.bones.includes(o.name)) { bones[o.name] = o; rest[o.name] = o.position.clone(); } });
+  const skeleton = d.add(new Skeleton(file.bones.map((b) => bones[b] as Bone))), solid = d.add(look(s, state, art, false)), clear = d.add(look(s, state, art, true)), flat = new Matrix4();
+  const mesh = (g: BufferGeometry, m: ShaderMaterial) => { const o = new SkinnedMesh(g, m); o.bind(skeleton, flat); o.boundingSphere = new Sphere(new Vector3(0, wide > 2 ? 1.3 : 0.95, 0), wide); o.castShadow = m === solid; o.onBeforeRender = () => { state.uFoot.value = root.matrixWorld.elements[13]; }; root.add(o); return o; };
   const near = mesh(file.near, solid), plain = mesh(file.far, solid); plain.visible = false; if (file.glass) mesh(file.glass, clear).renderOrder = 1;
-  markActor(root); return { root, bones, rest, state, far: (is) => { near.visible = !is; plain.visible = is; }, dispose: () => { skeleton.dispose(); root.removeFromParent(); } };
+  markActor(root); return { root, bones, rest, state, far: (is) => { near.visible = !is; plain.visible = is; } };
+}
+
+/** Something written on enamel or paper, in the same light as the thing that wears it. */
+export function plate(d: Disposer, s: Shared, state: PuppetState, w: number, h: number, dots: number, draw: (c: CanvasRenderingContext2D, w: number, h: number) => void, rough = 0.35): Mesh {
+  const one = (...rgb: number[]) => { const t = d.add(new DataTexture(new Uint8Array([...rgb, 255]), 1, 1)); t.needsUpdate = true; return t; }, hue = canvasTexture(d, dots, Math.round((dots * h) / w), draw);
+  return new Mesh(d.add(new PlaneGeometry(w, h)), d.add(look(s, state, { hue, fine: one(128, 128, 255), made: one(0, Math.round(rough * 255), 0) }, false)));
 }
 
 /**
@@ -93,7 +98,7 @@ function look(s: Shared, state: PuppetState, { hue, fine, made }: Skins, clear: 
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
-      uniform sampler2D tHue, tFine, tMade; uniform float uTime, uStill, uTalk, uHeat, uPupil, uThick, uStage; uniform vec2 uGaze; uniform vec3 uHaze, uFire, uIris, uMid;
+      uniform sampler2D tHue, tFine, tMade; uniform float uTime, uStill, uTalk, uHeat, uPupil, uThick, uStage; uniform vec2 uGaze; uniform vec3 uHaze, uFire, uIris, uMid, uTint, uLamps[ 2 ]; uniform float uCut;
       varying vec3 vN, vSpot; varying vec2 vUv, vOn; varying float vHigh; flat varying float vGlow;
       #include <fog_pars_fragment>
       ${GLOW_GLSL} ${DUSK_GLSL} ${AROUND_GLSL}
@@ -120,7 +125,8 @@ function look(s: Shared, state: PuppetState, { hue, fine, made }: Skins, clear: 
       void main() {
         // it dissolves in front of a camera that it runs into, all of it alike, or one would look into its hollow inside
         float close = distance( cameraPosition, uMid ) - uThick; if ( close < 2.4 && fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) > smoothstep( 1.1, 2.4, close ) ) discard;
-        float glow = floor( vGlow + 0.5 ), front = gl_FrontFacing ? 1.0 : -1.0; vec3 n = normalize( vN ) * front, to = normalize( cameraPosition - vSpot );
+        float glow = floor( vGlow + 0.5 ); if ( glow == ${GLOW.slat}.0 && vHigh > uCut ) discard; // it is in its box
+        float front = gl_FrontFacing ? 1.0 : -1.0; vec3 n = normalize( vN ) * front, to = normalize( cameraPosition - vSpot );
         #ifdef CLEAR
         if ( glow == ${GLOW.flame}.0 ) {
           // blue where the gas comes out, then nearly nothing, then white and yellow
@@ -130,7 +136,8 @@ function look(s: Shared, state: PuppetState, { hue, fine, made }: Skins, clear: 
         }
         #endif
         // the night takes more from old iron than from porcelain: what is dark is lifted
-        vec3 albedo = pow( max( texture2D( tHue, vUv ).rgb, 0.0 ), vec3( 0.76 ) ), t = texture2D( tFine, vUv ).xyz, m = texture2D( tMade, vUv ).rgb; vec2 bump = t.xy * 2.0 - 1.0; float ao = t.z, rough = m.g, metal = m.r, own = m.b * m.b;
+        vec3 paint = texture2D( tHue, vUv ).rgb; if ( glow == ${GLOW.tint}.0 ) paint *= mix( uTint * 1.35, vec3( 1.0 ), smoothstep( 0.05, 0.22, paint.r - paint.b ) ); // rust and gold stay what they are
+        vec3 albedo = pow( max( paint, 0.0 ), vec3( 0.76 ) ), t = texture2D( tFine, vUv ).xyz, m = texture2D( tMade, vUv ).rgb; vec2 bump = t.xy * 2.0 - 1.0; bump *= smoothstep( 0.008, 0.05, length( bump ) ); /* a sheet knows 256 steps: on smooth iron the smallest would shine as squares */ float ao = t.z, rough = m.g, metal = m.r, own = m.b * m.b;
         #ifndef CLEAR
         bool eye = glow == ${GLOW.eyeL}.0 || glow == ${GLOW.eyeR}.0; if ( eye ) { rough = 0.05; metal = 0.0; ao = 1.0; own = 0.0; bump = vec2( 0.0 ); albedo = vec3( 0.0 ); }
         #else
@@ -159,6 +166,8 @@ function look(s: Shared, state: PuppetState, { hue, fine, made }: Skins, clear: 
         else if ( glow == ${GLOW.cyan}.0 ) c = vec3( 0.2, 1.7, 2.5 ) * ( 0.8 + 0.4 * sin( uTime * mix( 3.0, 0.6, uStill ) + vSpot.y * 40.0 ) );
         else if ( glow == ${GLOW.red}.0 ) c = vec3( 2.8, 0.10, 0.05 ) * mix( 0.12 + 0.88 * step( 0.55, fract( uTime * 0.7 ) ), 0.6, uStill );
         else if ( glow == ${GLOW.voice}.0 ) c = uFire * ( vOn.x > 0.5 ? 0.35 + 1.9 * uTalk : 0.85 );
+        else if ( glow == ${GLOW.lampA}.0 ) c = uLamps[ 0 ] * ( 0.65 + 0.35 * facing );
+        else if ( glow == ${GLOW.lampB}.0 ) c = uLamps[ 1 ] * ( 0.65 + 0.35 * facing );
         else if ( glow == ${GLOW.wire}.0 ) c = heat( uHeat ) * ( 0.75 + 0.25 * facing );
         gl_FragColor = vec4( c, 1.0 );
         #include <fog_fragment>
