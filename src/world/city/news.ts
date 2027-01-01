@@ -7,6 +7,18 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Alle Häuser neu',
+    points: [
+      'Alle Häuser in Berlin sind neu: Putz, Sandstein, Klinker, Beton, Blech und Dachziegel stammen von echten Fotos, und jede Bauart hat ihr eigenes Gesicht. Das gilt für jedes Haus in jedem Viertel, bis zum Horizont.',
+      'Die Fassaden haben Tiefe: Erker, Gesimse mit Zahnschnitt, Giebel über den Fenstern, Türrahmen, Fallrohre und Gauben im Dach. Am Plattenbau siehst Du die Fugen, am Bürohaus die Rippen aus Metall.',
+      'Licht sitzt jetzt im Haus statt davor: Es kommt aus Fugen und hinter Gesimsen hervor und streift über den Stuck. Große Lichtbilder tragen nur noch einzelne Häuser, dafür fallen sie auf.',
+    ],
+    places: [
+      { id: 'haus-erker', x: 965.9, z: 389.0, heading: -3.07, title: 'Neue Häuser mit Erkern', text: 'Schau an den Häusern hoch: Erker, Gesims und Giebel stehen wirklich vor der Wand. Geh dann dicht heran, der Putz hat Körnung und Risse.' },
+      { id: 'haus-kreuzberg', x: 2326.3, z: 1729.3, heading: 2.61, title: 'Neue Häuser in Kreuzberg', text: 'Vergleiche die Häuser nebeneinander: Klinker, Putz und Beton, jedes anders gegliedert, das Licht versteckt hinter den Gesimsen.' },
+    ],
+  },
+  {
     version: '0.19.0', title: 'Berlin lebt wieder',
     points: [
       'Der Alexanderplatz ist dunkel, leer und kaputt, und Du bringst ihn zurück ins Licht, auch allein und in wenigen Minuten. 14 Stellen warten auf Dich. Was Du reparierst, bleibt für Dich hell, und jeder sieht seinen eigenen Fortschritt.',

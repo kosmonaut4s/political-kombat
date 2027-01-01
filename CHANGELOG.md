@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.20.0 – in Arbeit
+
+* **Alle Häuser neu:** Jede der 15 Bauarten hat ein Rezept aus Oberfläche, Gliederung, Fenstern, Erdgeschoss, Dach und Lichtnote, alles in `BuildingsRecipe.ts`. Neue Viertel bekommen es von selbst aus den Hausdaten, auch die Blöcke am Horizont
+* **Echte Oberflächen:** Putz, Sandstein, Travertin, Ziegel, Klinker, Beton, Blech, Dachziegel und Schiefer aus 15 freien Fotomaterialien (CC0) in einem gemeinsamen Bild, 3,2 MB auf HOCH und ULTRA, sonst 0,7 MB. Der Ladebildschirm wartet darauf
+* **Bauteile mit Tiefe:** Erker, Gesimse mit Zahnschnitt, Giebel und Bögen über den Fenstern, Türrahmen, Fallrohre und Gauben als Form, dazu Lisenen, Bänder, Eckquader, Rahmen und Fensterbänke als Relief im Shader (NIEDRIG: dieselben Bauteile, das Relief nur als Licht und Schatten)
+* **Licht im Haus statt davor:** Lichtbilder über die ganze Front nur noch an einzelnen Häusern, sonst verstecktes Licht hinter Gesimsen und in Fugen. Lichtrahmen nur noch um einen Teil der Schaufenster
+* **Behoben:** An Häusern mit gerader Fensterzahl hing das Vordach ein Fenster neben der Tür
+
 ## 0.19.1 – in Arbeit
 
 * **Grafikstufe in Berlin wechseln, ohne dass das Bild steht:** Von „Niedrig“ auf eine höhere Stufe brauchen Straßen, Häuser und Figuren neue Shader, weil Schatten und Lichter dazukommen. Bisher entstanden alle in einem einzigen Bild. Jetzt erscheint die Stadt von oben wie beim Laden, bis alles bereit ist, und man steht danach da, wo man war. Bei einem Kampf oder Film bleibt alles, wie es war

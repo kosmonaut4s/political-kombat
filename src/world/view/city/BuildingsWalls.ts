@@ -244,7 +244,7 @@ export const wlExtra: Extra = {
     }
     // bay windows, between the columns of balconies; the floor below the roof has a terrace on each of them
     const every = n > 7 ? 6 : 3, bays = new Set<number>();
-    if (look === LOOK.old && floors > 2 && wide > 9 && chance(seed, 401) < 0.5) for (let c = Math.floor(((seed & 31) / 31) * 3) + 1; c < n - 1; c += every) {
+    if (floors > 2 && chance(seed, 401) < (look === LOOK.old ? 0.6 : look === LOOK.brick ? 0.3 : 0)) for (let c = Math.floor(((seed & 31) / 31) * 3) + 1; c < n - 1; c += every) {
       const x0 = c * bay + 0.12, x1 = x0 + bay - 0.24, y0 = first + 0.3, y1 = first + (floors - 1) * storey - 0.14; if (x0 < a || x1 > b || hides(true, x0 - 1.4, x1 + 1.4, y0 - 0.6, y1 + 1.2) || hides(false, x0, x1, y0 - 0.6, y1)) continue;
       bays.add(c); out.bay(p, h, x0, x1, y0, y1, 0.95, eaves);
       out.box(p, h, MATTER.trim, HANGS, x0 + 0.1, x1 - 0.1, y0 - 0.28, y0, 0, 0.7); out.box(p, h, MATTER.trim, HANGS, x0 + 0.45, x1 - 0.45, y0 - 0.55, y0 - 0.28, 0, 0.36);
