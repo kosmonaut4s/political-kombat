@@ -1,20 +1,20 @@
 import { tr } from '@/i18n';
 /** The figures are drawn on a sheet of this size; a step on it is half a metre in the sky. */
 export const SHEET = { w: 320, h: 180, metre: 0.5 };
-type Pen = CanvasRenderingContext2D;
+export type Pen = CanvasRenderingContext2D;
 /** Where a part is in a frame: moved, turned and stretched around `hold`, and whether its lamps are down. */
 type Move = readonly [x: number, y: number, turn?: number, wide?: number, high?: number, dark?: boolean];
 /** Every part gets drones by its size. They keep their places in it while it moves. */
-interface Part { draw(c: Pen): void; hold?: readonly [number, number]; moves?: readonly Move[] }
+export interface Part { draw(c: Pen): void; hold?: readonly [number, number]; moves?: readonly Move[] }
 /** `beats`: which frame, how many seconds it takes to get there, how long it stays. `turn`: seconds for going once around. */
 export interface Figure { frames: number; parts: Part[]; beats: readonly (readonly [frame: number, move: number, stay: number])[]; turn?: number }
 
-const blob = (c: Pen, color: string, ...list: (readonly [number, number, number, number?, number?])[]) => { c.fillStyle = color; for (const [x, y, a, b = a, t = 0] of list) { c.beginPath(); c.ellipse(x, y, a, b, t, 0, 7); c.fill(); } };
-const area = (c: Pen, color: string, ...p: number[]) => { c.fillStyle = color; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); };
-const stroke = (c: Pen, color: string, wide: number, ...p: number[]) => { c.strokeStyle = color; c.lineWidth = wide; c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); };
-const write = (c: Pen, text: string, font: string, x: number, y: number, wide: number) => { text = tr(text); c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(x, y); c.scale(wide / c.measureText(text).width, 1); c.fillText(text, 0, 0); c.restore(); };
-const again = <T,>(n: number, list: readonly T[]): T[] => Array.from({ length: n }, () => list).flat();
-const HEAVY = '900 104px "Arial Black", "Segoe UI Black", Arial, sans-serif', BOLD = '700 26px "Arial Narrow", Arial, sans-serif';
+export const blob = (c: Pen, color: string, ...list: (readonly [number, number, number, number?, number?])[]) => { c.fillStyle = color; for (const [x, y, a, b = a, t = 0] of list) { c.beginPath(); c.ellipse(x, y, a, b, t, 0, 7); c.fill(); } };
+export const area = (c: Pen, color: string, ...p: number[]) => { c.fillStyle = color; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); };
+export const stroke = (c: Pen, color: string, wide: number, ...p: number[]) => { c.strokeStyle = color; c.lineWidth = wide; c.lineCap = c.lineJoin = 'round'; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.stroke(); };
+export const write = (c: Pen, text: string, font: string, x: number, y: number, wide: number) => { text = tr(text); c.font = font; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(x, y); c.scale(wide / c.measureText(text).width, 1); c.fillText(text, 0, 0); c.restore(); };
+export const again = <T,>(n: number, list: readonly T[]): T[] => Array.from({ length: n }, () => list).flat();
+export const HEAVY = '900 104px "Arial Black", "Segoe UI Black", Arial, sans-serif', BOLD = '700 26px "Arial Narrow", Arial, sans-serif';
 
 const letters: Figure = { frames: 1, beats: [[0, 0, 9]], parts: [{ draw: (c) => { const g = c.createLinearGradient(0, 0, 320, 0); g.addColorStop(0, '#00c8ff'); g.addColorStop(0.5, '#8a5cff'); g.addColorStop(1, '#ff2f92'); c.fillStyle = g; write(c, 'BERLIN', HEAVY, 160, 94, 314); } }] };
 
@@ -155,16 +155,18 @@ function along(x: number, y: number): number {
   return d;
 }
 
-/** First row of every figure in the picture of places; row 0 is the lawn on which they wait. */
-export const ROWS: readonly number[] = FIGURES.map((_, i) => 1 + FIGURES.slice(0, i).reduce((n, f) => n + f.frames, 0));
-export const ALL_ROWS = ROWS[ROWS.length - 1] + FIGURES[FIGURES.length - 1].frames;
+/** First row of every figure in the picture of places; row 0 is where they wait. */
+export const ROWS: readonly number[] = FIGURES.map((_, i) => rowsOf(FIGURES.slice(0, i)));
+export const ALL_ROWS = rowsOf(FIGURES);
+export function rowsOf(figures: readonly Figure[]): number { return 1 + figures.reduce((n, f) => n + f.frames, 0); }
 
 /** Fills the picture of places for `n` drones: x and y in metres from the middle, nothing, colour. It stops again and again, so that it can be spread over many pictures. */
-export function* rehearse(n: number, out: Float32Array): Generator<void> {
+export function* rehearse(n: number, out: Float32Array, figures: readonly Figure[] = FIGURES): Generator<void> {
   const el = document.createElement('canvas'); el.width = W; el.height = H;
   const c = el.getContext('2d', { willReadFrequently: true })!, side = Math.ceil(Math.sqrt(n * 1.8));
   for (let i = 0; i < n; i++) out.set([((i % side) / side - 0.5) * 90, -130, (Math.floor(i / side) / side) * 80 - 20, 0], i * 4);
-  for (const [k, { parts, frames }] of FIGURES.entries()) {
+  let first = 1;
+  for (const { parts, frames } of figures) {
     const list: { x: number; y: number; color: number; part: Part; at: number }[] = [], all: Drawing[] = [];
     for (const p of parts) { all.push(drawn(c, p.draw)); yield; }
     const whole = all.reduce((v, a) => v + a.full, 0);
@@ -178,8 +180,8 @@ export function* rehearse(n: number, out: Float32Array): Generator<void> {
     list.sort((a, b) => a.at - b.at);
     for (let f = 0; f < frames; f++) for (const [i, { x, y, color, part: { hold: [hx, hy] = [160, 90], moves } }] of list.entries()) {
       const [dx, dy, turn = 0, wide = 1, high = 1, dark] = moves?.[f] ?? [0, 0], px = (x - hx) * wide, py = (y - hy) * high, s = Math.sin(turn), q = Math.cos(turn);
-      out.set([(hx + dx + px * q - py * s - SHEET.w / 2) * SHEET.metre, (SHEET.h / 2 - hy - dy - px * s - py * q) * SHEET.metre, 0, dark ? STAR : color], ((ROWS[k] + f) * n + i) * 4);
+      out.set([(hx + dx + px * q - py * s - SHEET.w / 2) * SHEET.metre, (SHEET.h / 2 - hy - dy - px * s - py * q) * SHEET.metre, 0, dark ? STAR : color], ((first + f) * n + i) * 4);
     }
-    yield;
+    first += frames; yield;
   }
 }

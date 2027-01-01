@@ -8,12 +8,13 @@ import type { Ground } from '@/world/core/Ground';
 import { MEMORIAL } from '@/world/city/format';
 import { calm } from '@/world/fight/passerby';
 import { PORTS } from '@/world/guide/dronePorts';
-import { boxAt, deskOf, DRONE, Drones, type Flight, OPENS, PAD, parcelAt, PRESS, pressAt, reach, TALKS, THINGS_MOST, TRIP } from '@/world/guide/drones';
-import { GIFT_IDS, giftOf, GIVEN, HEADLINES, nextGift } from '@/world/guide/droneTexts';
+import { boxAt, danceAt, deskOf, DRONE, Drones, type Flight, LIGHT, LIGHTS_OVER, OPENS, PAD, parcelAt, PRESS, pressAt, reach, TALKS, THINGS_MOST, TRIP } from '@/world/guide/drones';
+import { GIFT_IDS, giftOf, GIVEN, HEADLINES, LIGHT_PICTURES, nextGift } from '@/world/guide/droneTexts';
 import { Press } from '@/world/guide/Press';
 import { ROUNDS } from '@/world/guide/workerRounds';
 import { Course } from '@/world/guide/workers';
 import { packRows, unpackRows } from '@/world/online/creatures';
+import { DRONE_FIGURES } from '@/world/view/city/DroneFigures';
 import { Haunts } from '@/world/view/city/Life';
 
 const DIR = 'public/assets/world/', haunts = new Haunts(), flat = () => 0;
@@ -79,6 +80,20 @@ describe('the press', () => {
   });
   it('does not come where there is no room, nor where it has to be quiet, nor for a fight that is over at once', () => {
     const p = new Press(); p.call({ x: -6, z: 320, yaw: 0 }); fly(p, 1, () => 2); expect(p.ring).toBeNull(); p.call({ x: -6, z: 320, yaw: 0 }); fly(p, 1); p.call(null); fly(p, 4); expect(p.ring).toBeNull(); p.call({ x: (MEMORIAL.x0 + MEMORIAL.x1) / 2, z: (MEMORIAL.z0 + MEMORIAL.z1) / 2, yaw: 0 }); expect(p.ring).toBeNull();
+  });
+});
+
+describe('the picture of light', () => {
+  it('leaves the pad, holds its figure, and comes home, without a jump from one frame to another', () => {
+    expect(DRONE_FIGURES.length).toBe(LIGHT_PICTURES.length);
+    for (const { beats, turn = 0, frames } of DRONE_FIGURES) {
+      let was = danceAt(beats, turn, 0); expect(was).toMatchObject({ from: 0, to: 0 }); for (let t = 0.02; t < LIGHTS_OVER; t += 0.02) { const d = danceAt(beats, turn, t); expect(Math.max(d.from, d.to)).toBeLessThanOrEqual(frames); if (d.to !== was.to) { expect(d.from, `at ${t}`).toBe(was.to); expect(was.since, `at ${t}`).toBeGreaterThan(was.move - 0.03); } expect(Math.abs(Math.sin((d.turn - was.turn) / 2)), `at ${t}`).toBeLessThan(0.04); was = d; } expect(was.to).toBe(0);
+      for (const t of [8, 15, 30]) expect(danceAt(beats, turn, t, true)).toEqual(danceAt(beats, turn, 9, true));
+    }
+  });
+  it('stands over the square, as far behind the pad as there is room, and is the same for the others', () => {
+    const d = new Drones(), b = new Drones(); run(d, 0.1); run(b, 0.1); d.order(4, 3, false, LIGHT); d.update(0.05, flat, (...w) => Math.min(w[6], 20)); const p = PORTS[4], { sky } = d.jobs.get(4)!; expect(Math.hypot(sky!.x - p.x, sky!.z - p.z)).toBeCloseTo(14, 5); expect((sky!.x - p.x) * Math.sin(p.yaw) + (sky!.z - p.z) * Math.cos(p.yaw)).toBeLessThan(0);
+    expect(d.open(4)).toBeNull(); expect(d.say(4, 1)).toBe(false); expect(d.box(p.x, p.z)).toBeNull(); tell(d, b, p); expect(b.jobs.get(4)).toMatchObject({ what: LIGHT, thing: 3, from: 7 }); run(d, LIGHTS_OVER + 0.2); expect(d.jobs.size).toBe(0);
   });
 });
 

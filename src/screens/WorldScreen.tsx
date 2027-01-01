@@ -385,7 +385,7 @@ export function WorldScreen() {
             const worker = r || o || helper || port !== null ? null : life?.workers.nearest(x, z, WORKER);
             if (port !== null) return { title: tr(parcel === null ? 'Drohnenport benutzen' : 'Wahlgeschenk öffnen'), use: () => {
               const { drones } = life!, p = PORTS[port], y = drones.height(port) ?? s.mover.y; let high = sight(drones.jobs.get(port)), last = performance.now();
-              covered.current = true; s.listen(false); setNote(null); s.watch = watchRobot({ x: p.x, y, z: p.z }, () => { const now = performance.now(); high += (sight(drones.jobs.get(port)) - high) * (1 - Math.exp((last - now) / 420)); last = now; return [high, 3.4]; }, p.yaw, s.mover, s.ground, besideCard, !filmed()); setTalk({ port });
+              covered.current = true; s.listen(false); setNote(null); s.watch = watchRobot({ x: p.x, y, z: p.z }, () => { const now = performance.now(); high += (sight(drones.jobs.get(port)) - high) * (1 - Math.exp((last - now) / 420)); last = now; return [high, 3.4]; }, p.yaw, s.mover, s.ground, besideCard, !filmed(), undefined, () => drones.sky(port)); setTalk({ port });
             } };
             if (worker) return { title: tr('{name} ansprechen', { name: tr(CREW[worker.round.trade].name) }), use: () => { life!.workers.talk(worker); covered.current = true; s.listen(false); setNote(null); s.watch = watchRobot(worker, SIZE[worker.round.trade], worker.yaw, s.mover, s.ground, besideCard, !filmed(), () => (worker.round.trade === 'lamp' && worker.act ? Math.min(worker.age / 1.4, (9 - worker.age) / 2) : 0)); setTalk({ worker }); } };
             if (helper) return life!.robots.lead?.who === helper ? { title: tr('Danke, ab hier allein'), use: () => { life!.robots.dismiss(); setWay(null); } }
@@ -587,8 +587,8 @@ export function WorldScreen() {
   };
   /** a drone is on its way, has put down its parcel, or the parcel was opened, or somebody is on the air: that can be heard, and people come and cheer */
   const flown = (what: PortAct) => {
-    if (!ready || !talk || !('port' in talk)) return; const { x, z, yaw } = PORTS[talk.port]; audio.play(({ order: 'whoosh', down: 'land', open: 'heal', asks: 'tick', air: 'gong' } as const)[what]);
-    if (what === 'open' || what === 'air') { audio.play('cheer'); ready.view.stage?.({ x, z, yaw, r: 4.5, cheer: true, robots: true }); } else if (what === 'order') ready.view.stage?.(null);
+    if (!ready || !talk || !('port' in talk)) return; const { x, z, yaw } = PORTS[talk.port]; audio.play(({ order: 'whoosh', down: 'land', open: 'heal', asks: 'tick', air: 'gong', light: 'heal' } as const)[what]);
+    if (what === 'open' || what === 'air' || what === 'light') { audio.play('cheer'); ready.view.stage?.({ x, z, yaw, r: 4.5, cheer: true, robots: true }); } else if (what === 'order') ready.view.stage?.(null);
   };
   /** the robot sets out as soon as it knows the way, and only then it is paid */
   const lead = (what: Way) => {

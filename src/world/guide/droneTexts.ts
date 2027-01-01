@@ -20,9 +20,19 @@ export const GIFTS: Readonly<Record<GiftId, { name: string; text: string }>> = {
 export const DRONE_ICON = 'M1.500 4.500h8v1.700h-8z M14.500 4.500h8v1.700h-8z M4.700 6.200h1.700v2.300h11.200V6.200h1.700v4.300H16v2.700H8v-2.700H4.700z M7.500 14.800h3.700v6.700H7.500z M12.800 14.800h3.700v6.700h-3.700z';
 /** What stands on the desk and over the pad. */
 export const PORT = 'DROHNENPORT';
-export const SCREENS: readonly (readonly [string, string])[] = [[PORT, 'BITTE BERÜHREN'], ['IM ANFLUG', 'WAHLGESCHENK'], ['GELIEFERT', 'BITTE ÖFFNEN'], ['FÜR ALLE', 'NUR FÜR DICH'], ['ZURÜCK AN', 'DIE PARTEI'], ['PRESSE KOMMT', 'BITTE LÄCHELN'], ['AUF SENDUNG', 'KANAL NULL'], ['KANAL NULL', 'JETZT LIVE']];
+export const SCREENS: readonly (readonly [string, string])[] = [[PORT, 'BITTE BERÜHREN'], ['IM ANFLUG', 'WAHLGESCHENK'], ['GELIEFERT', 'BITTE ÖFFNEN'], ['FÜR ALLE', 'NUR FÜR DICH'], ['ZURÜCK AN', 'DIE PARTEI'], ['PRESSE KOMMT', 'BITTE LÄCHELN'], ['AUF SENDUNG', 'KANAL NULL'], ['KANAL NULL', 'JETZT LIVE'], ['LICHTBILD', 'KOPF HOCH']];
 /** The page of the desk for each thing that goes on, and the one with what stands over a picture that is on the air. */
-export const PAGE = { free: 0, comes: 1, waits: 2, open: 3, back: 4, press: 5, air: 6, sign: 7 } as const;
+export const PAGE = { free: 0, comes: 1, waits: 2, open: 3, back: 4, press: 5, air: 6, sign: 7, light: 8 } as const;
+/** What the swarm draws over the square, in the order of DRONE_FIGURES. The name stands below it. */
+export const LIGHT_PICTURES: readonly { name: string; text: string }[] = [
+  { name: 'DIE REFORM LÄUFT', text: 'Sie läuft seit zwölf Jahren. Das Rad wurde zweimal geölt, vom Fleck kam niemand.' },
+  { name: 'TURBO FÜRS LAND', text: 'Der Turbo ist gezündet. Laut ist er schon, schnell wird er nach der Ausschreibung.' },
+  { name: 'DAS VERSPRECHEN', text: 'Vor der Wahl wird es größer und größer. Danach hört man es noch genau einmal.' },
+  { name: 'FESTE ÜBERZEUGUNG', text: 'Fest verschraubt und frei drehbar. Die Richtung kommt täglich per Umfrage.' },
+  { name: 'RÜCKTRITT JEDERZEIT', text: 'Er würde ja gehen, aber der Sessel lässt ihn nicht. Den Klebstoff hat er selbst bestellt.' },
+  { name: 'DER OFFENE DIALOG', text: 'Beide reden, niemand hört zu. Die Sendung dauert vier Stunden und wird wiederholt.' },
+];
+export const LIGHT_TEXTS = { pick: 'Was soll über dem Platz leuchten? Genehmigt ist alles, gelesen hat es keiner.', comes: 'Der Schwarm steigt auf. Kopf hoch, das ist ausnahmsweise wörtlich gemeint.' } as const;
 /** What one can say to the press, and what it makes of that. */
 export const STATEMENTS: readonly (readonly [says: string, headline: string])[] = [
   ['Dazu sage ich nichts.', 'AUSFÜHRLICHES STATEMENT: NICHTS'], ['Das war so nie geplant.', 'ALLES LÄUFT EXAKT NACH PLAN'],
@@ -46,4 +56,4 @@ export const giftOf = (id: GiftId): string => `geschenk-${id}`;
 export const GIVEN: readonly { id: string }[] = GIFT_IDS.map((id) => ({ id: giftOf(id) }));
 /** One that somebody does not have yet, in an order of their own; any of them once they have all. `n` counts on. */
 export function nextGift(found: readonly string[], n: number): number { const left = GIFT_IDS.map((_, i) => i).filter((i) => !found.includes(giftOf(GIFT_IDS[i]))), all = left.length ? left : GIFT_IDS.map((_, i) => i); return all[(n * 7) % all.length]; }
-export const DRONE_TEXTS: readonly string[] = [...Object.values(GIFTS).flatMap((g) => [g.name, g.text]), ...new Set(SCREENS.flat()), ...Object.values(PARCEL_TEXTS).flat(), ...STATEMENTS.map(([s]) => s), ...HEADLINES, ...Object.values(PRESS_TEXTS)];
+export const DRONE_TEXTS: readonly string[] = [...Object.values(GIFTS).flatMap((g) => [g.name, g.text]), ...new Set(SCREENS.flat()), ...Object.values(PARCEL_TEXTS).flat(), ...STATEMENTS.map(([s]) => s), ...HEADLINES, ...Object.values(PRESS_TEXTS), ...LIGHT_PICTURES.flatMap((l) => [l.name, l.text]), ...Object.values(LIGHT_TEXTS)];

@@ -1,11 +1,12 @@
 import { Group, Matrix4, type Object3D, type ShaderMaterial, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
-import { boxAt, deskOf, type Drones, type Flight, HOLDS, type Job, OPENS, PAD, PARCEL, parcelAt, type Port, PRESS, pressAt, TALKS, TRIP } from '../../guide/drones';
+import { boxAt, deskOf, type Drones, type Flight, HOLDS, type Job, LIGHT, LIGHTS, OPENS, PAD, PARCEL, parcelAt, type Port, PRESS, pressAt, TALKS, TRIP } from '../../guide/drones';
 import { GIFT_IDS, type GiftId, PAGE } from '../../guide/droneTexts';
 import type { Press } from '../../guide/Press';
-import { Gears, gearWords, giftText, headText, pageText, SCALE } from './Gears';
+import { Gears, gearWords, giftText, headText, lightText, pageText, SCALE } from './Gears';
 import { HoloQuads, type Hue } from './HoloQuads';
 import { SPRITE, type Sprites } from './LifeSprites';
+import { HIGH, LightPicture, WIDE } from './LightPicture';
 import { type Shared, uStill } from './shared';
 import { HOLO } from './WorkerLook';
 
@@ -17,6 +18,8 @@ export const DRONE_SPRITES = 90;
 const PAD_MID = 0.098 * SCALE.pad, DESK_MID = 0.956 * SCALE.desk, SHUT = 2.66, RISE = 1.18;
 const soft = (v: number) => { const k = Math.max(0, Math.min(1, v)); return k * k * (3 - 2 * k); };
 const CYAN: Hue = [0.1, 1.35, 2.3], WARM: Hue = [3, 1.9, 0.75], MINT: Hue = [0.12, 2.3, 1.45], PINK: Hue = [2.7, 0.22, 1.5], COLD: Hue = [1.3, 1.7, 2.1];
+/** The colour of each picture of light, of its name and of what it throws on the square; and how far its drones are followed as balls. */
+const LIGHT_HUES: readonly Hue[] = [WARM, MINT, PINK, CYAN, [1.5, 0.6, 3], [2.6, 1, 0.4]], SKY_RISE = 24, ONE = new Vector3(1, 1, 1);
 /** The duck is a small one, and stands on its feet: how large each present is drawn, and how far its middle is over its own zero. */
 const LOOKS: Partial<Record<GiftId, readonly [size: number, mid: number]>> = { duck: [2.5, 0.1425], crown: [0.42, 0], typer: [0.42, 0] };
 interface Eye { x: number; y: number; z: number }
@@ -30,9 +33,9 @@ export class DroneShow extends HoloQuads {
   readonly root = new Group();
   /** not in the mirror */
   readonly unseen: Object3D[] = [];
-  private readonly gears: Gears; private readonly body = new Matrix4(); private readonly turn = new Matrix4(); private readonly size = new Vector3(); private readonly turns: Record<string, Matrix4> = {};
+  private readonly gears: Gears; private readonly picture: LightPicture; private readonly body = new Matrix4(); private readonly turn = new Matrix4(); private readonly size = new Vector3(); private readonly turns: Record<string, Matrix4> = {};
   constructor(private readonly s: Shared, d: Disposer, private readonly drones: Drones, private readonly press: Press, gone: () => boolean) {
-    const letters = gearWords(d); super(s, d, letters, QUADS); this.gears = new Gears(s, d, this.root, letters, gone); this.root.add(this.holos.mesh); this.unseen.push(this.holos.mesh);
+    const letters = gearWords(d); super(s, d, letters, QUADS); this.gears = new Gears(s, d, this.root, letters, gone); this.root.add(this.holos.mesh); this.unseen.push(this.holos.mesh); this.picture = new LightPicture(d, s); this.root.add(this.picture.mesh);
   }
   private part(name: string): Matrix4 { return this.turns[name] ??= new Matrix4(); }
 
@@ -40,11 +43,29 @@ export class DroneShow extends HoloQuads {
   update(time: number, eye: Eye, ahead: Vector3, height: (x: number, z: number) => number | null, sprites: Sprites) {
     const [far, lit] = FAR[this.s.q.id], still = uStill.value > 0, { ring } = this.press; this.n = 0; this.gears.begin(); this.ahead = ahead; (this.holos.mesh.material as ShaderMaterial).uniforms.tLive.value = this.s.live?.picture ?? null;
     const y = ring && height(ring.x, ring.z); if (ring && y !== null && Math.hypot(ring.x - eye.x, ring.z - eye.z) < far) this.fight(y, still ? 0 : time, eye, sprites, still);
+    // a picture in the sky is seen from much further away than its port
+    const [art] = [...this.drones.jobs].filter(([i, j]) => j.what === LIGHT && this.drones.height(i) !== null).map(([i, job]) => ({ i, job, away: Math.hypot(this.drones.ports[i].x - eye.x, this.drones.ports[i].z - eye.z) })).sort((a, b) => a.away - b.away); this.seen = !!art && this.picture.show(this.drones.ports[art.i], art.job, this.drones.height(art.i)!, eye) ? art.job : null; if (!this.seen) this.picture.hide(); else this.light(this.drones.ports[art.i], art.job, this.drones.height(art.i)!, still ? 0 : time, eye, sprites, still);
     this.drones.ports.forEach((p, i) => { const y = this.drones.height(i); if (y === null || Math.hypot(p.x - eye.x, p.z - eye.z) > far) return; this.port(p, y, this.drones.jobs.get(i) ?? null, still ? 0 : time, eye, lit, height, sprites, still); });
     this.gears.end();
   }
 
   private ahead = new Vector3();
+  /** whose picture the swarm draws */
+  private seen: Job | null = null;
+  /** The swarm leaves the pad as small balls, rises along a spiral, and becomes a picture with a name under it. In the end all of it comes home. */
+  private light(p: Port, job: Job, y: number, t: number, eye: Eye, sprites: Sprites, still: boolean) {
+    const { starts, flies, stays, home } = LIGHTS, { age } = job, sky = job.sky!, end = starts + flies + stays, on = soft((age - starts - flies * 0.75) / 1.6) * soft((end - age) / 0.8), tone = LIGHT_HUES[job.thing % LIGHT_HUES.length], { mesh } = this.picture, many = this.s.q.id === 'LOW' ? 8 : 22;
+    for (let i = 0; i < many && !still; i++) {
+      // up at the start, and down again at the end
+      const late = i * (1.9 / many), up = (age - starts * 0.5 - late) / 3, down = (end + home + 0.4 - age - late * 0.5) / 2.6, l = Math.min(up, down); if (l <= 0 || l >= 1) continue; const a = i * 2.39996 + l * 7, r = PAD.r * 0.75 * (1 - l) + 1.5 * l + 9 * l * l, high = y + PAD.high + 0.16 + SKY_RISE * l ** 1.7, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, there = soft((1 - l) * 4), k = 0.55 * there;
+      this.gears.put('spark', this.turned(x, high, z, a + t, SCALE.spark), Math.hypot(x - eye.x, high - eye.y, z - eye.z), { ground: y, there, lamps: 1.6, spot: 0.2 }); sprites.put(SPRITE.glow, x, high, z, tone[0] * k, tone[1] * k, tone[2] * k, 1.5);
+    }
+    const fly = soft((age - starts) / 0.8) * soft((starts + flies - age) / 2), beam = Math.max(fly, soft((age - end) / 0.6) * soft((end + home - age) / 1.2)); if (beam > 0) this.put(this.span(p.x, y + PAD.high, p.z, sky.x, sky.y, sky.z, WIDE * 0.5, eye), HOLO.beam, tone, 0.16 * beam);
+    if (on <= 0) return; const { elements: e } = mesh.matrixWorld.compose(mesh.position, mesh.quaternion, ONE), low = -HIGH / 2 - 2, wide = WIDE * 0.95 * Math.max(0.05, on), put = (x: number, h: number, w: number, tall: number) => { this.one.set(e[0] * w, e[4] * tall, e[8], sky.x + e[0] * x + e[4] * h, e[1] * w, e[5] * tall, e[9], sky.y + e[1] * x + e[5] * h, e[2] * w, e[6] * tall, e[10], sky.z + e[2] * x + e[6] * h, 0, 0, 0, 1); return this.one; };
+    this.put(put(0, low, wide, (WIDE * 0.95) / 16), HOLO.text, tone, 1.5 * on, { cell: lightText(job.thing) }); this.put(put(0, low - 1.6, wide * 0.42, 0.09), HOLO.beam, tone, 1.5 * on);
+    // what shines up there lights the square as well
+    sprites.put(SPRITE.beam, (p.x + sky.x) / 2, y + 0.06, (p.z + sky.z) / 2, 0.3 * on, 0, 0, 30);
+  }
   /** Two fight, and the press is there: it lights them, shows them on its screen, and has its own opinion. */
   private fight(y: number, t: number, eye: Eye, sprites: Sprites, still: boolean) {
     const { press } = this, r = press.ring!, f = press.flight(y), at = press.screen(y); if (!f || !at) return; const { on } = press, place = this.machine('press', f, PINK, false, t, eye, y, sprites, still, new Vector3(r.x, y + 1.1, r.z)), from = place(0, ARMS.press.low, ARMS.press.front);
@@ -73,8 +94,8 @@ export class DroneShow extends HoloQuads {
   }
 
   private port(p: Port, y: number, job: Job | null, t: number, eye: Eye, lit: number, height: (x: number, z: number) => number | null, sprites: Sprites, still: boolean) {
-    const { gears, base, body } = this, away = Math.hypot(p.x - eye.x, y - eye.y, p.z - eye.z), near = soft((lit - away) / 10), desk = deskOf(p), flight = job ? parcelAt(p, job.age, y) : null, age = job?.age ?? -1, open = job?.open ?? -1, talks = job?.what === PRESS, over = flight && !talks ? soft((16 - Math.hypot(flight.x - p.x, flight.z - p.z)) / 14) : 0, glad = open >= 0 && !talks ? soft(open / 0.6) * soft((OPENS.over - open) / 1.5) : 0;
-    const calls = talks ? 0.5 : Math.max(job && age < TRIP.down ? 0.5 + 0.5 * over : 0, glad), goes = !job ? 0 : talks ? (open >= 0 ? Math.min(1, open / TALKS.air) : age < TALKS.there ? age / TALKS.there : Math.max(0.01, 1 - (age - TALKS.there) / TALKS.patience)) : age < TRIP.down ? age / TRIP.down : open >= 0 ? 1 : 1 - (age - TRIP.down) / (TRIP.back - TRIP.down), page = !job ? PAGE.free : talks ? (age < TALKS.there ? PAGE.press : PAGE.air) : open >= 0 ? PAGE.open : age < TRIP.down ? PAGE.comes : age > TRIP.back - 4 ? PAGE.back : PAGE.waits;
+    const { gears, base, body } = this, away = Math.hypot(p.x - eye.x, y - eye.y, p.z - eye.z), near = soft((lit - away) / 10), desk = deskOf(p), flight = job ? parcelAt(p, job.age, y) : null, age = job?.age ?? -1, open = job?.open ?? -1, talks = job?.what === PRESS, art = job?.what === LIGHT, over = flight && !talks && !art ? soft((16 - Math.hypot(flight.x - p.x, flight.z - p.z)) / 14) : 0, glad = open >= 0 && !talks && !art ? soft(open / 0.6) * soft((OPENS.over - open) / 1.5) : 0;
+    const calls = art ? (age < LIGHTS.starts + LIGHTS.flies || age > LIGHTS.starts + LIGHTS.flies + LIGHTS.stays ? 1 : 0.3) : talks ? 0.5 : Math.max(job && age < TRIP.down ? 0.5 + 0.5 * over : 0, glad), goes = !job ? 0 : art ? Math.min(1, age / (LIGHTS.starts + LIGHTS.flies + LIGHTS.stays)) : talks ? (open >= 0 ? Math.min(1, open / TALKS.air) : age < TALKS.there ? age / TALKS.there : Math.max(0.01, 1 - (age - TALKS.there) / TALKS.patience)) : age < TRIP.down ? age / TRIP.down : open >= 0 ? 1 : 1 - (age - TRIP.down) / (TRIP.back - TRIP.down), page = !job ? PAGE.free : art ? PAGE.light : talks ? (age < TALKS.there ? PAGE.press : PAGE.air) : open >= 0 ? PAGE.open : age < TRIP.down ? PAGE.comes : age > TRIP.back - 4 ? PAGE.back : PAGE.waits;
     gears.put('pad', this.turned(p.x, y + PAD_MID, p.z, p.yaw, SCALE.pad), away, { ground: y, page: job ? 1 : 0, goes: calls, lamps: 1 + calls, spot: over * 0.35 });
     gears.put('desk', this.turned(desk.x, y + DESK_MID, desk.z, p.yaw, SCALE.desk), Math.hypot(desk.x - eye.x, y - eye.y, desk.z - eye.z), { ground: y, page, goes });
     const slope = (u: number, v: number) => (height(p.x + u, p.z + v) ?? y) - (height(p.x - u, p.z - v) ?? y), east = slope(0.5, 0), south = slope(0, 0.5);
@@ -82,13 +103,14 @@ export class DroneShow extends HoloQuads {
     if (near > 0) {
       sprites.put(SPRITE.beam, p.x, y + 0.03, p.z, (0.14 + 0.3 * calls) * near, east, south, 6.5 + calls * 2.5); base.makeRotationY(p.yaw).setPosition(p.x, y, p.z);
       // four thin columns of light at its edge show from far away where something lands; none of them stands before what is shown there. Its name turns to whoever looks
-      const tone = talks ? PINK : glad > 0 ? WARM : job ? MINT : CYAN, tall = 1.5 + 2.6 * calls; for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2, x = Math.sin(a) * PAD.r, z = Math.cos(a) * PAD.r, before = glad * soft((x * (eye.x - p.x) + z * (eye.z - p.z)) / (PAD.r * Math.hypot(eye.x - p.x, eye.z - p.z)) + 0.6); this.put(this.span(p.x + x, y + PAD.high, p.z + z, p.x + x, y + PAD.high + tall, p.z + z, 0.16, eye), HOLO.beam, tone, (0.55 + 0.5 * calls) * (1 - before) * near); }
+      const tone = talks || art ? PINK : glad > 0 ? WARM : job ? MINT : CYAN, tall = 1.5 + 2.6 * calls; for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2, x = Math.sin(a) * PAD.r, z = Math.cos(a) * PAD.r, before = glad * soft((x * (eye.x - p.x) + z * (eye.z - p.z)) / (PAD.r * Math.hypot(eye.x - p.x, eye.z - p.z)) + 0.6); this.put(this.span(p.x + x, y + PAD.high, p.z + z, p.x + x, y + PAD.high + tall, p.z + z, 0.16, eye), HOLO.beam, tone, (0.55 + 0.5 * calls) * (1 - before) * near); }
       this.put(this.lay(base, PAD.high + 0.02, 2.66), HOLO.ring, tone, (0.28 + 0.4 * calls) * near, { goes: 0.985, own: 1 }); if (!still) { const l = (t * 0.45) % 1; this.put(this.lay(base, PAD.high + 0.03 + l * (0.7 + 1.6 * calls), 2.5 - l * 0.5), HOLO.ring, tone, (0.5 + 0.5 * calls) * (1 - l) * soft(l * 6) * near, { goes: 0.985, own: 1 }); }
-      const look = Math.atan2(eye.x - desk.x, eye.z - desk.z), bob = y + 1.98 + Math.sin(t * 1.2) * 0.02; const w = 1.5 * Math.max(0.5, Math.min(1, Math.hypot(desk.x - eye.x, desk.z - eye.z) / 4.5)); this.put(this.turned(desk.x, bob, desk.z, look, w, w / 8), HOLO.text, tone, 1.1 * near * (1 - glad), { cell: pageText(0, 0) }); this.line(desk.x, bob - w * 0.093, desk.z, look, w * 0.9, tone, 0.8 * near * (1 - glad));
+      // the name of a picture in the sky has the word, not that of the port
+      const sign = near * (1 - glad) * (art ? 1 - soft(age - LIGHTS.starts) * soft((LIGHTS.starts + LIGHTS.flies + LIGHTS.stays - age) / 1.5) : 1), look = Math.atan2(eye.x - desk.x, eye.z - desk.z), bob = y + 1.98 + Math.sin(t * 1.2) * 0.02; const w = 1.5 * Math.max(0.5, Math.min(1, Math.hypot(desk.x - eye.x, desk.z - eye.z) / 4.5)); this.put(this.turned(desk.x, bob, desk.z, look, w, w / 8), HOLO.text, tone, 1.1 * sign, { cell: pageText(0, 0) }); this.line(desk.x, bob - w * 0.093, desk.z, look, w * 0.9, tone, 0.8 * sign);
       // as long as nobody has ordered anything, an empty parcel of light turns over the pad
       if (!job) { const a0 = t * 0.5, w = 0.62, h = 0.44, up = y + 1.12 + Math.sin(t * 1.1) * 0.04; body.makeTranslation(p.x, up, p.z); for (let i = 0; i < 4; i++) { const a = a0 + (i * Math.PI) / 2; this.put(this.at(body, Math.sin(a) * w * 0.5, 0, Math.cos(a) * w * 0.5, w, h, a), HOLO.wire, CYAN, 0.75 * near, { own: i, long: w / h }); } for (const v of [1, -1]) this.put(this.at(body, 0, v * h * 0.5, 0, w, w, a0, Math.PI / 2), HOLO.wire, CYAN, 0.5 * near, { long: 1 }); this.put(this.at(body, 0, -0.42, 0, 0.9, 0.84), HOLO.beam, CYAN, 0.3 * near); this.put(this.at(body, 0, -0.42, 0, 0.9, 0.84, Math.PI / 2), HOLO.beam, CYAN, 0.3 * near); }
     }
-    if (!job) return; if (talks) { this.talk(p, job, t, eye, y, near, sprites, still); return; } gears.need('box'); gears.need('parcel'); const gift = GIFT_IDS[job.thing]; if (gift) gears.need(`gift-${gift}`);
+    if (!job) return; if (talks) { this.talk(p, job, t, eye, y, near, sprites, still); return; } if (art) return; gears.need('box'); gears.need('parcel'); const gift = GIFT_IDS[job.thing]; if (gift) gears.need(`gift-${gift}`);
     if (flight) this.fly(p, flight, job, t, eye, y, over, sprites, still); this.box(p, job, gift, t, eye, y, near, over, glad, sprites, still);
   }
   /** Upright, turned to one side, with its size. */

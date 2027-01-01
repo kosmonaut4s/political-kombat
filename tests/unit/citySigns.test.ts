@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GERMAN, SIGNS } from '@/i18n.signs';
 
 describe('the signs in English', () => {
-  const DIR = 'src/world/view/city/', FILES = ['SignsArt', 'MediaArt', 'LifeArt', 'PropsFurniture', 'BuildingsArt', 'CarsLook', 'SkyDrones', 'SkyShip', 'LandmarksFestival', 'LandmarksBoards', 'Life', 'ShowStage', 'ShowFigures', 'ShowPlaza', 'Revival', 'WorkerLook', 'Gears', 'DroneShow'];
+  const DIR = 'src/world/view/city/', FILES = ['SignsArt', 'MediaArt', 'LifeArt', 'PropsFurniture', 'BuildingsArt', 'CarsLook', 'SkyDrones', 'SkyShip', 'LandmarksFestival', 'LandmarksBoards', 'Life', 'ShowStage', 'ShowFigures', 'ShowPlaza', 'Revival', 'WorkerLook', 'Gears', 'DroneShow', 'DroneFigures'];
   /** What is written in capitals in the source, and is no name for the shader. */
   const written = FILES.flatMap((f) => [...readFileSync(`${DIR}${f}.ts`, 'utf8').matchAll(/'([^'\n]*)'/g)].flatMap((m) => (f === 'Revival' ? m[1].split('|') : [m[1]])).filter((s) => /^[^a-z{}()=;<>/]*[A-ZÄÖÜ]{2}[^a-z{}=;<>]*$/.test(s) || /^[A-ZÄÖÜ][a-zäöüß]+[^{}()=;<>/]* [^{}=;<>]*$/.test(s)));
   // names of the shader, defines, and the letters of the pixel bear
