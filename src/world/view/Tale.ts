@@ -24,8 +24,8 @@ const THINGS = [null, 'cabinet', 'cabinet', 'counter', 'lever', 'lever'] as cons
 const WORDS = { x: 2.7, y: 0.92 };
 /** How high their eyes are. */
 const EYE: Readonly<Record<Who, number>> = { lantern: 1.36, fuse: 0.95 };
-/** How wide the trail of light leaves them out. */
-export const WIDE = 0.7;
+/** How wide the trail of light leaves them out: the hand of the fuse gets as far as 0.714 when she waves. */
+export const WIDE = 0.75;
 /** The lantern follows beside the player: metres it may stay behind, from which on it comes another way, and between two places it goes to. */
 const mid = new Vector3(), away = new Vector3(), BEHIND = 0.3, LOST = 22, STEP = 0.4;
 /** How many footprints are drawn, and how many of them lie behind the player. */
