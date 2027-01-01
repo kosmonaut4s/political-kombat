@@ -7,7 +7,7 @@ import { CY_FRAG, MARQUEE } from './BuildingsCyber';
 import { LT_FRAG, ltUniforms } from './BuildingsLight';
 import type { Surroundings } from './BuildingsMirror';
 import { STUFF } from './BuildingsRecipe';
-import { ASIDE, BLIND, FORM, FRONT, LOOK, MATTER, OWN, PART, QUIET, type Uniforms } from './BuildingsShape';
+import { ASIDE, BLIND, FORM, FRONT, LOOK, MATTER, OWN, PART, QUIET, RAILS, type Uniforms } from './BuildingsShape';
 import { sharpenStuff } from './BuildingsStuff';
 import { WL_FRAG, WL_VERT, wlUniforms } from './BuildingsWalls';
 import { SH_FRAG, shSharpen, shUniforms } from './BuildingsShops';
@@ -40,7 +40,7 @@ bool pkAway = false;
   // a box that stands for a model knows where that is: near the player it makes room for it
   bool stand = ( bits & ${PART | BLIND} ) == ${PART | BLIND}; if ( stand ) vWall.y = 0.0;
   vOut = normalize( normal ); vAt = vec4( aWall.x * 0.01, position.y - aHouse.x * 0.01, ( modelMatrix * vec4( position, 1.0 ) ).xz ); vRay = ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition;
-  if ( stand ) { vAt.x = position.x + position.z; pkAway = distance( aWall.xz * 0.005 - ${ASIDE}.0 + modelMatrix[ 3 ].xz, uNear.xy ) < ( ( bits >> 4 ) > 0 ? uNear.w : uNear.z ); }
+  if ( stand ) { vAt.x = dot( position.xz, vec2( normal.z, - normal.x ) ); pkAway = distance( aWall.xz * 0.005 - ${ASIDE}.0 + modelMatrix[ 3 ].xz, uNear.xy ) < ( ( bits >> 4 ) > 15 ? min( uNear.z, ${RAILS}.0 ) : ( bits >> 4 ) > 0 ? uNear.w : uNear.z ); }
 }`;
 
 /** Thousands of houses stand partly inside others and share the plane of a wall with them, and there the two would take turns. The lower one gives way, by a centimetre or two at a hundred metres, and only in the depth. */
@@ -207,7 +207,7 @@ const FRAG = /* glsl */`
     else if ( matter == ${MATTER.awning} ) { float stripe = joint( u + 0.2, 0.8, 0.4, w.x ); base = mix( vec3( 0.42, 0.4, 0.37 ), vHouse.y > 0.6 ? vec3( 0.32, 0.03, 0.05 ) : vHouse.y > 0.3 ? vec3( 0.03, 0.12, 0.2 ) : vec3( 0.16, 0.04, 0.2 ), stripe ); pkGlow += base * ( vOut.y < 0.0 ? 0.5 : 0.1 ) * vec3( 1.0, 0.75, 0.5 ); }
     else if ( matter == ${MATTER.balcony} ) {
       float up = fract( ( y - vForm.x + 0.14 ) / vGrid.y ) * vGrid.y;
-      base = up < 0.17 || ! side ? base * 0.9 : vHouse.x > 0.5 || look == ${LOOK.old} ? mix( base * 0.42 * ( 0.5 + 0.5 * up ), vec3( 0.07, 0.068, 0.07 ), max( max( joint( u, 0.13, 0.03, w.x ), within( up - 1.07, 0.04, w.y ) ), max( within( up - 0.27, 0.02, w.y ), within( up - 0.9, 0.02, w.y ) ) ) ) : wlStuff( int( uWlMade[ wlLook() * 4 ].y + 0.5 ), at, pkDx, pkDy, mix( base, vec3( 0.16, 0.15, 0.14 ), 0.5 ) );
+      base = up < 0.17 || ! side ? base * 0.9 : vHouse.x > 0.5 || look == ${LOOK.old} ? mix( base * 0.3, vec3( 0.042, 0.044, 0.05 ), max( max( joint( u, 0.073, 0.032, w.x ), within( up - 1.09, 0.03, w.y ) ), within( up - 0.95, 0.04, w.y ) ) ) : wlStuff( int( uWlMade[ wlLook() * 4 ].y + 0.5 ), at, pkDx, pkDy, mix( base, vec3( 0.16, 0.15, 0.14 ), 0.5 ) );
       if ( vOut.y < 0.0 ) base *= 0.5;
     }
     else if ( matter == ${MATTER.glow} ) { base = vec3( 0.02 ); pkGlow += uNeon[ int( fract( vHouse.x * 13.0 ) * 4.9 ) ] * ( has( ${QUIET} ) ? 0.0 : 1.7 ) * ( 1.0 - uCalm ); }

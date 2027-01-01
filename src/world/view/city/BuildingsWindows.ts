@@ -80,11 +80,15 @@ vec3 wnSurround( PkWall F, PkWin W, vec3 base ) {
     vec3 q = ( wnStyle & ${UP} ) != 0 ? vec3( d.x, size.x, w.x ) / F.bay : vec3( d.y, size.y, w.y ) / F.storey;
     base *= 1.0 - 0.46 * mix( row( q.x + 0.5, 2.0 * q.y, q.z ), within( q.x, q.y, q.z ), near );
   }
-  #ifndef PLAIN
+  float arch = 1.0;
+  #ifdef PLAIN
+  near = 1.0 - smoothstep( 0.05, 0.2, F.px );
+  #else
   // a walled up window: newer bricks under thin plaster
   if ( wnDead ) base *= 1.0 - within( d, size, w ) * ( 0.2 + 0.25 * F.grain.b * near );
   // a frame follows the head of its window
-  int head = wnStyle & 3; float arch = head != 0 ? wnHead( head, d, size + 0.15, F.px ) : 1.0;
+  int head = wnStyle & 3; if ( head != 0 ) arch = wnHead( head, d, size + 0.15, F.px );
+  #endif
   if ( look <= ${LOOK.slab} && ! shop && ! W.door && ! wnStair ) {
     float paint = fract( wnR.z * 5.0 + wnR.y * 3.0 ), gap = F.bay * 0.5 - size.x, leaf = min( size.x, gap - 0.1 ) * 0.5;
     bool wood = paint >= 0.3 && paint < 0.54 && look <= ${LOOK.stone} && gap > 0.55 && ( wnStyle & ${UP | ACROSS} ) == 0;
@@ -95,7 +99,6 @@ vec3 wnSurround( PkWall F, PkWin W, vec3 base ) {
       base = mix( base, c * ( 0.7 + 0.6 * F.grain.b ), on * near );
     }
   }
-  #endif
   return base;
 }
 /** How much of the pixel on the glass is frame or bar. */

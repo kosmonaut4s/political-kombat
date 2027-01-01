@@ -81,11 +81,11 @@ export const fitExtra: Extra = {
       /** As far towards this corner as something may be that needs so much room around it; null if it would stand in what is in the middle. */
       const spot = (r: number): readonly [number, number] | null => { const t = Math.min(0.66, 1 - r / room); return t * Math.hypot(cu, cd) > box + r ? [cu * t, cd * t] : null; };
       const r = any(60 + i), k = 70 + i * 5; let s: readonly [number, number] | null;
-      if (r < chimneys) { if ((s = spot(0.75))) { const [u, d] = s; out.fit(p, h, 'stack', u, y - 0.1, d, 1, 0.8 + 0.25 * any(k)); out.stand(p, h, MATTER.trim, ALL, u - 0.36, u + 0.36, y - 0.1, y + 1.9, d - 0.36, d + 0.36, u, d, true); continue; } }
-      else if (r < chimneys + sun) { if ((s = spot(2.2))) { const [u, d] = s; for (let j = -1; j < 2; j++) { const x = u + j * 1.4; out.fit(p, h, 'solar', x, y - 0.05, d, 1, 1, 0, south); out.stand(p, h, MATTER.metal, ALL, x - 0.55, x + 0.55, y, y + 1.2, d - 0.3, d + 0.3, x, d, true); } continue; } }
+      if (r < chimneys) { if ((s = spot(0.75))) { const [u, d] = s; out.fit(p, h, 'stack', u, y - 0.1, d, 1, 0.8 + 0.25 * any(k)); out.stand(p, h, MATTER.trim, ALL, u - 0.36, u + 0.36, y - 0.1, y + 1.9, d - 0.36, d + 0.36, u, d, 1); continue; } }
+      else if (r < chimneys + sun) { if ((s = spot(2.2))) { const [u, d] = s; for (let j = -1; j < 2; j++) { const x = u + j * 1.4; out.fit(p, h, 'solar', x, y - 0.05, d, 1, 1, 0, south); out.stand(p, h, MATTER.metal, ALL, x - 0.55, x + 0.55, y, y + 1.2, d - 0.3, d + 0.3, x, d, 1); } continue; } }
       else if (r < chimneys + sun + machines && !quiet) {
         if ((s = spot(1.3))) {
-          const [u, d] = s, core = any(k + 1) < 0.4, size = core ? 0.8 : 0.42; out.stand(p, h, MATTER.metal, ALL, u - size, u + size, y, y + 1.7, d - size, d + size, u, d, true);
+          const [u, d] = s, core = any(k + 1) < 0.4, size = core ? 0.8 : 0.42; out.stand(p, h, MATTER.metal, ALL, u - size, u + size, y, y + 1.7, d - size, d + size, u, d, 1);
           if (core) out.fit(p, h, 'core', u, y - 0.05, d, 1, 1); else for (const x of [u - 0.5, u + 0.5]) out.fit(p, h, 'rack', x, y - 0.05, d, 1, 1);
           continue;
         }

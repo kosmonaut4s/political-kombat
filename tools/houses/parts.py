@@ -13,6 +13,8 @@ sys.path.append(site.getusersitepackages())
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as ndi
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 RAW, WORK, ONLY = sys.argv[1], sys.argv[2], sys.argv[3:]
 SIZE, HIGH = 2048, 1600; GAP = 6
@@ -164,11 +166,26 @@ PARTS = {
     'vent': dict(file=PH('modular_airduct_circular_01'), only=['modular_airduct_circular_smooth_double', 'modular_airduct_circular_fan'], place={'modular_airduct_circular_smooth_double': [(UP90, (0, 0, 0))], 'modular_airduct_circular_fan': [(UP90, (0, .43, 0))]}, size=(.72, .8, .72), views='zxy', stands=True, per=130, tris=(560, 70), look=plain),
     'flowers': dict(file='flowers', size=(1.1, .62, .42), views='zxy', per=190, tris=(1300, 120), look=plain),
 }
+# the railing of a balcony: a leaf of a wrought iron gate up to its second bar, with the rings from further up between the two bars; twice in front, once at each side, and a handrail. What is drawn are flat pieces with holes
+PARTS['rail'] = dict(file='rail', size=(2.6, 1.0, 1.05), views='zx', per=200, tris=(64, 64), look=plain)
 # what is drawn here: 64 plates with the number of a house, and boxes for letters with their bells
 PARTS['plate'] = dict(file='drawn', size=(.34, .34, .07), views='z', per=1130, tris=(10, 10))
 PARTS['post'] = dict(file='drawn', size=(1.0, .78, .16), views='z', per=230, tris=(10, 10))
 PARTS['glass']['look'] = panes(lambda c, x, y, z: ((SMOOTH[0] > .275) & (SMOOTH[0] < .5) & (hue(c) < .14) & (abs(x - .5) < .36) & (y > .07) & (y < .97) & (abs(x - .5) > .045), 1))
 PARTS['slide']['look'] = panes(lambda c, x, y, z: ((lum(c) > .42) & (abs(x - .5) < .46) & (y > .05) & (y < .96), 1))
+
+def block(a, b):
+    """The triangles of a box, seen from outside."""
+    a, b = np.array(a, float), np.array(b, float); P, N = [], []
+    for k in range(3):
+        for s in (0, 1):
+            u, v = (k + 1) % 3, (k + 2) % 3; c = np.tile(b if s else a, (4, 1)); c[:, u] = np.array([a[u], b[u], b[u], a[u]]); c[:, v] = np.array([a[v], a[v], b[v], b[v]]); c = c if s else c[::-1]; n = np.zeros(3); n[k] = 2 * s - 1; P.append(c[[0, 1, 2, 0, 2, 3]]); N.append(np.tile(n, (6, 1)))
+    return np.concatenate(P), np.concatenate(N)
+
+def sheet_of(w, h, d, r=.05):
+    """The flat pieces of a railing: its front, both sides seen from both sides, and the handrail as boxes."""
+    x, z = w / 2 - r / 2, d - r / 2; quad = lambda a, b, c, e: np.array([a, b, c, a, c, e], float); side = [quad((s * x, 0, z), (s * x, 0, 0), (s * x, h - r, 0), (s * x, h - r, z)) for s in (1, -1)]
+    return np.concatenate([quad((-x, 0, z), (x, 0, z), (x, h - r, z), (-x, h - r, z)), *side, *(q[::-1] for q in side), *(block(a, b)[0] for a, b in (((-w / 2, h - r, d - r), (w / 2, h, d)), ((w / 2 - r, h - r, 0), (w / 2, h, d - r)), ((-w / 2, h - r, 0), (-w / 2 + r, h, d - r))))])
 
 def load(name, p):
     if p['file'] == 'acg':  # a picture with heights becomes a shape
@@ -179,6 +196,22 @@ def load(name, p):
         i = (np.arange(ny - 1)[:, None] * nx + np.arange(nx - 1)).ravel(); t = np.stack([i, i + nx, i + 1, i + 1, i + nx, i + nx + 1], 1).ravel()
         mr = np.zeros((2048, 2048, 3), np.float32); mr[..., 1] = get('Roughness', 'L'); mr[..., 2] = get('Metalness', 'L')
         return pos[t], np.tile([0., 0, 1], (len(t), 1)), uv[t], np.zeros(len(t) // 3, int), [{'c': get('Color'), 'f': [1, 1, 1, 1], 'mr': mr, 'n': get('NormalGL')}]
+    if p['file'] == 'rail':
+        P, N, U, M, mats = read(f'{RAW}/' + MINT('cast-iron-double-gate')); key = np.unique(np.round(P, 4), axis=0, return_inverse=True)[1].reshape(-1, 3)
+        # which triangles hang together
+        _, piece = connected_components(coo_matrix((np.ones(len(key) * 2), (np.r_[key[:, 0], key[:, 1]], np.r_[key[:, 1], key[:, 2]])), shape=(key.max() + 1,) * 2), directed=False); piece = np.repeat(piece[key[:, 0]], 3)
+        lo, hi = (np.stack([f(P[:, k], piece, np.arange(piece.max() + 1)) for k in range(3)], 1)[piece] for f in (ndi.minimum, ndi.maximum)); foot, top = .05, 1.07
+        ring = (lo[:, 1] > 1.8) & (hi[:, 1] < 2.02) & (hi[:, 0] - lo[:, 0] < .2); ring &= hi[:, 0] - lo[:, 0] > .08; keep = (hi[:, 0] < 0) & (lo[:, 0] < -.07) & (lo[:, 0] > -1.45) & ((lo[:, 1] < .95) | ring); P = P - np.where(ring, .917, 0)[:, None] * [0, 1, 0]; P = P + [.039, 0, 0]; P[:, 1] = np.clip(P[:, 1], foot, top) - foot
+        leaf = [v[keep] for v in (P, N, U, np.repeat(M, 3))]; post = (hi - lo)[keep][:, 0] > .034; post &= hi[keep][:, 1] > 2; L, h, out = -leaf[0][:, 0].min(), top - foot, []
+        flip = np.arange(len(leaf[0])).reshape(-1, 3)[:, ::-1].ravel()
+        for turn_, ids, mirror in ((I3, slice(None), 1), (I3, flip, -1), (np.array([[0, 0, 0], [0, 1, 0], [-.75, 0, 0]]), np.nonzero(~post)[0], 1)):
+            p_, n_, u_, m_ = (v[ids] for v in leaf); p_ = p_ * [mirror, 1, 1]; n_ = n_ * [mirror, 1, 1]
+            if turn_ is not I3: p_ = np.stack([L - .022 + p_[:, 2] * .2, p_[:, 1], (p_[:, 0] + L) * -.77], 1); n_ = np.stack([n_[:, 2], n_[:, 1], -n_[:, 0]], 1)
+            out.append((p_, n_, u_, m_))
+        # the handrail, in the colour of a post
+        c = leaf[2][post][:3].mean(0) if post.any() else leaf[2][:3].mean(0); y0, y1 = h, h + .05
+        for a, b in (((-.011, 0, -.01), (.011, h, .01)), ((-L, y0, -.045), (L, y1, .03)), ((L - .05, y0, -1.1), (L, y1, .03)), ((-L, y0, -1.1), (-L + .05, y1, .03))): q, n = block(a, b); out.append((q, n, np.tile(c, (len(q), 1)), np.zeros(len(q), int)))
+        P, N, U, M = (np.concatenate(v) for v in zip(*out)); return P, N, U, M.reshape(-1, 3)[:, 0], mats
     if p['file'] == 'flowers':  # three plants in a box
         a, b = read(f'{RAW}/' + MINT('wooden-window-box-planter')), read(f'{RAW}/' + MINT('potted-red-geranium')); P, N, U, M, mats = a; out = [[P], [N], [U], [M]]
         for dx, s, r in ((-.6, .42, .4), (0, .46, 2.2), (.58, .4, 4.1)):
@@ -221,10 +254,10 @@ def part(name, p):
         for r, k in ((.025, 9), (.08, 3.2)): shade *= np.clip(1 - k * np.maximum(0, blur(z, max(1, int(r * px))) - z), .45, 1)
         H, W = z.shape; X, Y = np.meshgrid((np.arange(W) + .5) / W, 1 - (np.arange(H) + .5) / H); rgb, glow, hole, paint = p['look'](np.clip(rgb, 0, 1), smooth, X, Y, ndi.maximum_filter(z, int(.05 * px) | 1) - z); rgb = rgb * shade[..., None] ** (1 - .8 * glow[..., None])
         # holes only where they are larger than a few pixels
-        hole = blur(hole.astype(float), 2) > .5
+        hole = blur(hole.astype(float), 2) > .5 if name != 'rail' else ndi.binary_erosion(~there, iterations=1)  # wire is thinner than that
         rgb, lean, smooth, paint, glow = grown(there, rgb, lean, smooth, paint * 1.0, glow * 1.0)
         half = lambda t: (t[::2, ::2] + t[1::2, ::2] + t[::2, 1::2] + t[1::2, 1::2]) / 4; fields.append(dict(view=v, lo=a[:2].tolist(), hi=b[:2].tolist(), img=[half(np.asarray(t, float)) for t in (rgb, lean, smooth, paint, glow, hole)]))
-    return P, N, fields
+    return (P, N, fields) if name != 'rail' else (sheet_of(*p['size']), N, fields)
 
 def main():
     os.makedirs(f'{WORK}/teile', exist_ok=True); made = {}

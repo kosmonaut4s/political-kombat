@@ -1,9 +1,9 @@
-import { BufferAttribute, Color, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, type Texture, Vector4 } from 'three';
+import { BufferAttribute, Color, DynamicDrawUsage, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, Sphere, type Texture, Vector4 } from 'three';
 import { readFile, readSheet } from '../../../game/engine/assets';
 import { assetUrl } from '../../../services/assetUrl';
 import { FIT, ON_ROOF, PAINTS } from './BuildingsParts';
 import { KINDS } from './BuildingsRecipe';
-import { QUIET, type Uniforms } from './BuildingsShape';
+import { QUIET, RAILS, type Uniforms } from './BuildingsShape';
 import { alsoComing } from './BuildingsStuff';
 import { NIGHT_GLSL, paint } from './BuildingsWalls';
 import { LIFE_GLSL, uLife, uVeil, uWake, WAKE_GLSL } from './LifeField';
@@ -14,7 +14,7 @@ const REACH = { LOW: [0, 42, 0, 95], MEDIUM: [20, 75, 26, 170], HIGH: [32, 115, 
 /** They are gathered anew once the player has gone so far, and a little beyond where the plain boxes begin, so that there is never neither of the two. */
 const STEP = 6, MORE = 1;
 /** Numbers of one model for the chip: its foot and where it looks, its size, its own number and its paint, the foot and the number of its house and its bits. */
-const EACH = 12, PLATE = KINDS.indexOf('plate'), FLOWERS = KINDS.indexOf('flowers');
+const EACH = 12, PLATE = KINDS.indexOf('plate'), FLOWERS = KINDS.indexOf('flowers'), RAIL = KINDS.indexOf('rail');
 /** What blooms in the boxes of a house. */
 const PETALS = ['#ff2a22', '#ff5aa0', '#fff2e0', '#a45cff', '#ff9a2e'] as const;
 
@@ -55,7 +55,7 @@ ${AROUND_GLSL}
 vec3 pkGlow, pkN;`;
 const FRAG = /* glsl */`
 {
-  vec4 c = texture2D( uSheet, vPic ), s = texture2D( uSkin, vPic ); if ( c.a < 0.16 ) discard;
+  vec4 c = texture2D( uSheet, vPic ), s = texture2D( uSkin, vPic ); if ( c.a < 0.16 - 0.08 * smoothstep( 0.0012, 0.003, fwidth( vPic.x ) + fwidth( vPic.y ) ) ) discard; // further away thin bars are a part of a point only
   float y = vAt.y, smooth1 = clamp( s.g * 2.0 - 0.5, 0.0, 1.0 ), shine = clamp( c.a * 1.4286 - 0.4286, 0.0, 1.0 ), still = mod( vHome.z, 2.0 ) > 0.5 ? 0.3 : 1.0; vec3 V = normalize( vRay ), lin = c.rgb * c.rgb;
   #ifdef PLAIN
   pkN = normalize( vNormalAt );
@@ -95,7 +95,7 @@ export class Fittings {
   private readonly pieces = new Map<string, { x: number; z: number; fits: Float32Array }>();
   private readonly wall: MeshLambertMaterial; private readonly roof: MeshLambertMaterial;
   private readonly sheets: { uSheet: { value: Texture | null }; uSkin: { value: Texture | null } } = { uSheet: { value: null }, uSkin: { value: null } };
-  private sets: Many[] = []; private shapes: BufferAttribute[] = []; private size = 0; private stale = true; private gone = false;
+  private sets: Many[] = []; private size = 0; private stale = true; private gone = false;
   private reach: readonly [number, number, number, number] = REACH.HIGH;
   private readonly plate = { value: new Vector4() };
 
@@ -116,12 +116,12 @@ export class Fittings {
   }
   private build(file: ArrayBuffer) {
     const { list, place, sheet, normal, index } = readParts(file), all = new BufferAttribute(index, 1);
-    this.shapes = [new BufferAttribute(place, 4), new BufferAttribute(sheet, 2, true), new BufferAttribute(normal, 4)];
+    const shapes = [new BufferAttribute(place, 4), new BufferAttribute(sheet, 2, true), new BufferAttribute(normal, 4)];
     for (const [k, { name, at, lod }] of list.entries()) {
       const kind = KINDS.indexOf(name as never); if (kind !== k) throw new Error(`parts.bin passt nicht: ${name}`);
       if (name === 'plate') this.plate.value.set(at[0], at[1], at[2] - at[0], at[3] - at[1]);
       for (const far of [false, true]) {
-        const g = new InstancedBufferGeometry(), [, , from, count] = lod[far ? 1 : 0]; g.setIndex(all); g.setAttribute('position', this.shapes[0]); g.setAttribute('aSheet', this.shapes[1]); g.setAttribute('aLean', this.shapes[2]); g.setAttribute('normal', this.shapes[2]); g.setDrawRange(from, count);
+        const g = new InstancedBufferGeometry(), [, , from, count] = lod[far ? 1 : 0]; g.setIndex(all); g.setAttribute('position', shapes[0]); g.setAttribute('aSheet', shapes[1]); g.setAttribute('aLean', shapes[2]); g.setAttribute('normal', shapes[2]); g.setDrawRange(from, count); g.boundingSphere = new Sphere(); // nobody asks where it is, and to work it out for each would take time
         const mesh = new Mesh(g, ON_ROOF.has(name as never) ? this.roof : this.wall); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.visible = false;
         this.sets.push({ mesh, data: new Float32Array(64 * EACH), held: null, n: 0 }); this.root.add(mesh);
       }
@@ -166,7 +166,7 @@ export class Fittings {
     for (const { x: px, z: pz, fits } of this.pieces.values()) {
       const most = Math.max(w, r) + 140; if (Math.abs(px - x) > most || Math.abs(pz - z) > most) continue;
       for (let o = 0; o < fits.length; o += FIT) {
-        const kind = fits[o], high = ON_ROOF.has(KINDS[kind]), d = Math.hypot(fits[o + 1] + px - x, fits[o + 3] + pz - z); if (d > (high ? r : w) + MORE || !(high ? r : w)) continue;
+        const kind = fits[o], high = ON_ROOF.has(KINDS[kind]), d = Math.hypot(fits[o + 1] + px - x, fits[o + 3] + pz - z); if (d > (high ? r : kind === RAIL ? Math.min(w, RAILS) : w) + MORE || !(high ? r : w)) continue;
         const set = this.sets[kind * 2 + (d < (high ? nearRoof : nearWall) * (kind === FLOWERS ? 0.45 : 1) ? 0 : 1)]; if ((set.n + 1) * EACH > set.data.length) { const more = new Float32Array(set.data.length * 2); more.set(set.data); set.data = more; }
         const to = set.data, i = set.n++ * EACH;
         to[i] = fits[o + 1] + px; to[i + 1] = fits[o + 2]; to[i + 2] = fits[o + 3] + pz; to[i + 3] = fits[o + 4]; to[i + 4] = fits[o + 5]; to[i + 5] = fits[o + 6]; to[i + 6] = fits[o + 7]; to[i + 7] = fits[o + 12];

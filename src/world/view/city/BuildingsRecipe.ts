@@ -17,7 +17,7 @@ export const SURFACE: Record<Stuff, readonly [number, number, number, number]> =
 };
 
 /** What is fixed to the houses as a model, in the order of public/assets/houses/parts.bin, which tools/houses/parts.py and parts.mjs make. The rules for where they are stand in BuildingsParts. */
-export const KINDS = ['portal', 'front', 'gate', 'oak', 'glass', 'slide', 'shutter', 'bell', 'lantern', 'lamp', 'eye', 'power', 'lion', 'stack', 'dish', 'mast', 'solar', 'core', 'rack', 'vent', 'flowers', 'plate', 'post'] as const;
+export const KINDS = ['portal', 'front', 'gate', 'oak', 'glass', 'slide', 'shutter', 'bell', 'lantern', 'lamp', 'eye', 'power', 'lion', 'stack', 'dish', 'mast', 'solar', 'core', 'rack', 'vent', 'flowers', 'rail', 'plate', 'post'] as const;
 export type Kind = (typeof KINDS)[number];
 
 /** How the head of a window is cut: a round arch, a flat one, or the whole window is round. */

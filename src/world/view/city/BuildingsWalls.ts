@@ -1,7 +1,7 @@
 import { Color, Vector2, Vector4 } from 'three';
 import { entryOf, PAINTS } from './BuildingsParts';
 import { DOORS, RECIPES, STUFF, SURFACE } from './BuildingsRecipe';
-import { ALL, BLIND, CABIN, chance, ENDS, ENTRY, type Extra, FRONT, gridOf, GUTTER, HANGS, hoodOf, LOOK, MATTER, QUIET, type Uniforms, windowOf } from './BuildingsShape';
+import { ALL, balcony, BLIND, CABIN, chance, ENDS, ENTRY, type Extra, FRONT, gridOf, GUTTER, HANGS, hoodOf, LOOK, MATTER, QUIET, type Uniforms, windowOf } from './BuildingsShape';
 import { noStuff } from './BuildingsStuff';
 
 /**
@@ -311,7 +311,7 @@ export const wlExtra: Extra = {
       const x0 = c * bay + 0.12, x1 = x0 + bay - 0.24, y0 = first + 0.3, y1 = first + (floors - 1) * storey - 0.14; if (x0 < a || x1 > b || hides(true, x0 - 1.4, x1 + 1.4, y0 - 0.6, y1 + 1.2) || hides(false, x0, x1, y0 - 0.6, y1)) continue;
       bays.add(c); out.bay(p, h, x0, x1, y0, y1, 0.95, eaves);
       out.box(p, h, MATTER.trim, HANGS, x0 + 0.1, x1 - 0.1, y0 - 0.28, y0, 0, 0.7); out.box(p, h, MATTER.trim, HANGS, x0 + 0.45, x1 - 0.45, y0 - 0.55, y0 - 0.28, 0, 0.36);
-      out.box(p, h, MATTER.balcony, ALL, x0 - 0.06, x1 + 0.06, y1, y1 + 1.12, 0, 1.02);
+      balcony(out, p, h, x0 - 0.06, x1 + 0.06, y1 + 0.14, 1.05);
     }
     // what crowns the windows of the first floor, as the shader paints it there
     if (!fine || rich < 1) return;
