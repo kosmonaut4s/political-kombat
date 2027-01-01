@@ -54,7 +54,7 @@ export function boxAt(p: Port, t: number, ground: number): { x: number; y: numbe
 /** What goes on at a port. `open`: seconds since the parcel was opened or the statement was given, below 0 until then. `from`: who has told of it, null for whoever is here. */
 export interface Job { readonly what: What; thing: number; readonly gold: boolean; readonly from: number | null; age: number; open: number; heard: number; /** the middle of a picture of light, as soon as it is known */ sky?: { x: number; y: number; z: number } }
 /** The drone with the camera that somebody steers from a port. Seconds of the battery, of the take-off and of the way home; metres to which it climbs by itself, and from the port up to which it can be heard; seconds it takes to read a roof, metres from which that works, how far beside the middle of the picture it may lie in radians, and metres it has to be above it. */
-export const SCOUT = { long: 75, rises: 1.8, up: 9, reach: 124, lands: 4.5, rests: 2.5, reads: 1.7, sees: 42, beside: 0.26, over: 5 } as const;
+export const SCOUT = { long: 75, rises: 1.8, up: 9, reach: 124, lands: 4.5, rests: 2.5, reads: 1.7, sees: 42, beside: 0.26, over: 6 } as const;
 /** What a port is asked for: a present, the press, or a picture of light. `thing` is which present, which of the statements, and which picture. */
 export const GIFT = 0, PRESS = 1, LIGHT = 2, /** a drone that somebody steers: it is no job of the port, which stays free for others */ FILM = 3;
 export type What = typeof GIFT | typeof PRESS | typeof LIGHT; export { PORTS };
