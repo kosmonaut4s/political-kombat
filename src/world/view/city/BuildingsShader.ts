@@ -203,7 +203,9 @@ const FRAG = /* glsl */`
       // lit like the wall it is on: a ledge without that would be a black line
       pkGlow += base * wlNight( y );
     } else if ( matter == ${MATTER.metal} ) base = vec3( 0.085, 0.08, 0.08 ) * ( side ? 1.0 - 0.55 * joint( y, 0.09, 0.03, w.y ) : 1.0 );
-    else if ( matter == ${MATTER.pipe} ) { float r = clamp( u / 0.055 - 1.0, -1.0, 1.0 ); base = mix( vec3( 0.13, 0.135, 0.145 ), vTone * 0.8, step( 0.5, vHouse.y ) ) * ( 1.0 - 0.6 * r * r + 0.25 * r ) * ( 1.0 - 0.5 * joint( y, 2.1, 0.07, w.y ) ); pkGlow += base * wlNight( y ); }
+    else if ( matter == ${MATTER.pipe} ) { float r = clamp( u / 0.055 - 1.0, -1.0, 1.0 ); base = mix( vec3( 0.13, 0.135, 0.145 ), vTone * 0.8, step( 0.5, vHouse.y ) ) * ( 1.0 - 0.6 * r * r + 0.25 * r ) * ( 1.0 - 0.5 * joint( y, 2.1, 0.07, w.y ) );
+      // from afar it takes on the colour of its wall, before it is thinner than a pixel and a half
+      base = mix( base, vTone * mix( vec3( 1.0 ), vec3( 0.62, 0.62, 0.74 ), smoothstep( 2.0, 26.0, y ) ), smoothstep( 0.03, 0.075, length( dFdx( V ) ) * length( vRay ) ) ); pkGlow += base * wlNight( y ); }
     else if ( matter == ${MATTER.awning} ) { float stripe = joint( u + 0.2, 0.8, 0.4, w.x ); base = mix( vec3( 0.42, 0.4, 0.37 ), vHouse.y > 0.6 ? vec3( 0.32, 0.03, 0.05 ) : vHouse.y > 0.3 ? vec3( 0.03, 0.12, 0.2 ) : vec3( 0.16, 0.04, 0.2 ), stripe ); pkGlow += base * ( vOut.y < 0.0 ? 0.5 : 0.1 ) * vec3( 1.0, 0.75, 0.5 ); }
     else if ( matter == ${MATTER.balcony} ) {
       float up = fract( ( y - vForm.x + 0.14 ) / vGrid.y ) * vGrid.y;

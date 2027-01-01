@@ -174,10 +174,10 @@ void wnLit( PkWall F, PkWin W, float group, float hue, inout float on, inout vec
 }
 /** Curtains and blinds in front of the room: light is what a lit room shows, dark an unlit one, from the light of the street that falls in. */
 void wnDrape( PkWall F, PkWin W, vec3 from, inout vec3 light, inout vec3 dark ) {
-  int look = F.look; vec2 e = W.e, size = W.size; float near = F.near, more = W.more;
+  int look = F.look; vec2 e = W.e, size = W.size; float fold = F.near * ( 1.0 - smoothstep( 0.012, 0.035, F.px ) ), more = W.more; // folds and slats, as far as they are wider than a pixel and a half
   if ( W.shop || W.door ) return;
   // wired glass: nobody looks into the stairs
-  if ( wnStair ) { float c = 0.5 + 0.14 * near * F.grain.g; light = vec3( c ); dark = from * c; return; }
+  if ( wnStair ) { float c = 0.5 + 0.14 * fold * F.grain.g; light = vec3( c ); dark = from * c; return; }
   // c is how much light the cloth lets through or throws back, over how much of the room it hides, night what it shows of the glow of the city where no lamp of the street reaches it
   float kind = fract( wnR.x * 13.7 + wnR.w * 5.3 ), c = 0.0, over = 0.85, night = 0.0; vec3 tint = vec3( 0.5 ); bool own = vWall.w <= 1.0 && vHouse.w < ${LOOK.modern}.5;
   if ( own && look <= ${LOOK.slab} && kind < 0.84 ) {
@@ -187,20 +187,20 @@ void wnDrape( PkWall F, PkWin W, vec3 from, inout vec3 light, inout vec3 dark ) 
       if ( more < 0.62 ) { c = step( size.y * ( low < 0.4 ? -1.0 : 1.7 - 3.0 * low ), e.y ) * 1.25; over = 1.0; night = 0.5; tint = h < 0.3 ? vec3( 0.62, 0.58, 0.5 ) : h < 0.55 ? vec3( 0.75, 0.42, 0.14 ) : h < 0.75 ? vec3( 0.3, 0.5, 0.42 ) : vec3( 0.36, 0.44, 0.6 ); }
     } else if ( kind < 0.44 ) {
       // lace over the whole window
-      if ( more < 0.7 ) { c = 1.0 + 0.2 * sin( e.x * 46.0 + more * 30.0 ) * near; over = 0.72; night = 0.25; }
+      if ( more < 0.7 ) { c = 1.0 + 0.2 * sin( e.x * 46.0 + more * 30.0 ) * fold; over = 0.72; night = 0.25; }
     } else {
       // curtains at both sides: white ones, or in a house that likes colours each flat its own
       float h = fract( more * 7.0 );
-      if ( more < 0.5 ) c = step( size.x * ( 0.35 + more ), abs( e.x ) ) * ( 0.8 + 0.2 * sin( e.x * 70.0 ) * near );
+      if ( more < 0.5 ) c = step( size.x * ( 0.35 + more ), abs( e.x ) ) * ( 0.8 + 0.2 * sin( e.x * 70.0 ) * fold );
       if ( kind < 0.64 && ! has( ${QUIET} ) ) tint = h < 0.25 ? vec3( 0.6, 0.22, 0.17 ) : h < 0.45 ? vec3( 0.64, 0.5, 0.22 ) : h < 0.6 ? vec3( 0.36, 0.45, 0.31 ) : h < 0.75 ? vec3( 0.3, 0.38, 0.58 ) : tint;
     }
   } else if ( own && ( look == ${LOOK.office} || look == ${LOOK.glass} ) && kind >= 0.4 ) {
     // an office where all blinds hang at the same height, or one with upright slats of cloth
-    if ( kind < 0.62 ) { if ( more < 0.9 ) c = step( size.y * ( fract( kind * 31.0 ) * 1.4 - 0.5 ), e.y ) * ( 0.75 + 0.25 * mix( 0.5, sin( e.y * 60.0 ), near ) ); }
-    else if ( kind < 0.8 && more < 0.6 ) { c = 0.85 + 0.3 * sin( e.x * 52.0 ) * near; tint = vec3( 0.52, 0.48, 0.4 ); }
+    if ( kind < 0.62 ) { if ( more < 0.9 ) c = step( size.y * ( fract( kind * 31.0 ) * 1.4 - 0.5 ), e.y ) * ( 0.75 + 0.25 * mix( 0.5, sin( e.y * 60.0 ), fold ) ); }
+    else if ( kind < 0.8 && more < 0.6 ) { c = 0.85 + 0.3 * sin( e.x * 52.0 ) * fold; tint = vec3( 0.52, 0.48, 0.4 ); }
   } else if ( ! own || look > ${LOOK.slab} ) {
     // as it always was: blinds from above in offices, white curtains elsewhere
-    if ( more < 0.5 ) c = look == ${LOOK.office} || look == ${LOOK.glass} ? step( size.y * ( more * 3.0 - 0.6 ), e.y ) * ( 0.75 + 0.25 * mix( 0.5, sin( e.y * 60.0 ), near ) ) : step( size.x * ( 0.35 + more ), abs( e.x ) ) * ( 0.8 + 0.2 * sin( e.x * 70.0 ) * near );
+    if ( more < 0.5 ) c = look == ${LOOK.office} || look == ${LOOK.glass} ? step( size.y * ( more * 3.0 - 0.6 ), e.y ) * ( 0.75 + 0.25 * mix( 0.5, sin( e.y * 60.0 ), fold ) ) : step( size.x * ( 0.35 + more ), abs( e.x ) ) * ( 0.8 + 0.2 * sin( e.x * 70.0 ) * fold );
   }
   over *= step( 0.01, c ); light = mix( light, tint * c, over );
   #ifndef PLAIN
