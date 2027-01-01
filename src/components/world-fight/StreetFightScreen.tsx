@@ -153,7 +153,7 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
             setPhase(st.phase); setGreat(st.f[side].energy >= ULT_COST); ctrl!.update(st, ev, sure); },
           onOver: (st) => {
             const won = st.winner === side, winner = st.winner < 0 ? st.winner : won ? 0 : 1, { stats } = ctrl!, cheated = useCheats.getState().used;
-            input.listening = false; if (won) world.view.celebrate?.(spot.x, spot.z);
+            input.listening = false; if (won) world.view.celebrate?.(spot.x, spot.z); if (winner >= 0) world.press?.report(won ? 'won' : 'lost');
             if (!cheated && won && films && !passer) useScenes.getState().mark({ beaten: [...useScenes.getState().beaten, rival.id] });
             // nobody checks what a machine says about a fight between two players, so it counts for nothing
             if (!cheated && !net) { countFight(STORY_HERO); useProgress.getState().recordFight({ won, finisher: won && stats.finisher, combo: stats.best[0] }); }

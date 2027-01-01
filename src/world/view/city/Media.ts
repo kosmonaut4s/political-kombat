@@ -2,10 +2,14 @@ import { LIFE_GLSL, uLife } from './LifeField';
 import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Group, InstancedMesh, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, SRGBColorSpace, UniformsLib, UniformsUtils, Vector2, Vector3, Vector4, WebGLRenderTarget } from 'three';
 import type { QualityId } from '@/game/rendering/quality';
 import { NEON, SIGN } from '../../city/format';
+import { AIR, type Flash } from '../../guide/headlines';
 import { CELLS as SQUARES, CHUNK, type Chunk, chunkOf, keyOf } from '../../core/chunk';
 import { CELLS, drawInk, type Ink, INK_GLSL, inkReady } from './MediaArt';
+import { print, sheet } from './MediaNews';
 import { ribbonLook, ribbonMesh, ribbons } from './MediaRibbon';
-import { DEEP_F, FLAT_F, SHOW_V, SHOWS } from './MediaShows';
+import { DEEP_F, FLAT_F, NEWS_F, SHOW_V, SHOWS } from './MediaShows';
+import { Press } from './Press';
+import type { Aim } from '../press';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 import { Hangings, type Hung, Sideways } from './SignsPlace';
 import { type End, SignShape } from './SignsShape';
@@ -136,12 +140,15 @@ export class Media implements Layer {
   private every = 1;
   private turn = 0;
   private ready = false;
+  /** the news: what is written in them, the camera that looks at the player, and how it is told where */
+  private readonly paper = sheet(); readonly press = new Press(); private aim: ((seconds: number) => Aim) | null = null;
   private gone = false;
 
   constructor(private readonly s: Shared) {
     const u = this.uniforms = {
       ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uLife, uStill, uPicture: { value: this.picture.texture }, uAll: { value: new Vector2(1, 1) }, uGain: { value: 2 },
       uInk: { value: null as Ink['texture'] | null }, uCell: { value: Array.from({ length: CELLS }, () => new Vector4()) }, uWide: { value: Array.from({ length: CELLS }, () => 1) }, uNeon: { value: NEON.map((c) => new Vector3(...c)) },
+      uFlash: { value: new Vector4(0, AIR, 0, 0) }, uHead: { value: this.paper.head }, uUrgent: { value: this.paper.flash }, uPlace: { value: this.paper.place }, uTape: { value: this.paper.tape }, uPaper: { value: this.paper.texture }, uPress: { value: this.press.target.texture },
     };
     const light = { uniforms: u, fog: true, transparent: true, depthWrite: false, blending: AdditiveBlending } as const, many = (g: BufferGeometry, m: ShaderMaterial, order = 0) => { const mesh = new InstancedMesh(g, m, MOST); mesh.instanceMatrix.setUsage(DynamicDrawUsage); mesh.frustumCulled = false; mesh.count = 0; mesh.renderOrder = order; return mesh; };
     this.screens = many(body(), new ShaderMaterial({ uniforms: u, fog: true, vertexShader: BODY_V, fragmentShader: BODY_F }));
@@ -150,7 +157,7 @@ export class Media implements Layer {
     this.ribbon = ribbonLook(u, Number(/STRIP = (\d+)/.exec(INK_GLSL)![1]));
     this.root.userData.layer = true; this.root.add(this.screens, this.wash, this.spill); s.world.add(this.root);
     const paper = new PlaneGeometry(1, 1).translate(0.5, 0.5, 0);
-    this.shows = [FLAT_F, DEEP_F].map((fragmentShader) => many(paper, new ShaderMaterial({ uniforms: u, vertexShader: SHOW_V, fragmentShader, depthTest: false, depthWrite: false })));
+    this.shows = [FLAT_F, DEEP_F, NEWS_F].map((fragmentShader) => many(paper, new ShaderMaterial({ uniforms: u, vertexShader: SHOW_V, fragmentShader, depthTest: false, depthWrite: false })));
     this.stage.add(...this.shows); this.stage.matrixWorldAutoUpdate = false;
     this.quality(s);
     const begin = () => {
@@ -164,7 +171,7 @@ export class Media implements Layer {
   }
 
   quality({ q }: Shared) {
-    const [size, every] = LAMPS[q.id]; this.every = every; this.uniforms.uGain.value = q.bloom ? 1.9 : 1.6; this.picture.texture.anisotropy = q.anisotropy;
+    const [size, every] = LAMPS[q.id]; this.every = every; this.press.quality(q.id); this.uniforms.uGain.value = q.bloom ? 1.9 : 1.6; this.picture.texture.anisotropy = q.anisotropy;
     // phones do without the large transparent sheets on the ground
     this.spill.userData.on = q.id !== 'LOW'; this.spill.visible = q.id !== 'LOW' && this.walls.length > 0;
     if (size !== this.size) { this.size = size; this.picture.setSize(ACROSS * size, DOWN * size); this.uniforms.uAll.value.set(ACROSS * size, DOWN * size); this.gather(); }
@@ -213,20 +220,32 @@ export class Media implements Layer {
   }
   private corner(w: Wall): [number, number] { return [(w.room % ACROSS) * this.size + EDGE, Math.floor(w.room / ACROSS) * this.size + EDGE]; }
 
-  update({ lens }: Frame) {
-    const { walls, screens, wash, shows, view, size } = this, to = screens.instanceMatrix.array, { x: ex, y: ey, z: ez } = lens.position; let n = 0;
+  /** All walls break off what they show and report this for AIR seconds. `aim`: how the camera looks at the player then. */
+  report(news: Flash, aim: (seconds: number) => Aim) { print(this.paper, news); this.uniforms.uFlash.value.set(0, AIR, 1, 0); this.press.point(null); this.aim = aim; }
+  /** The walls that are there. */
+  get fronts(): readonly Hung[] { return this.walls; }
+  private tell(dt: number, seen: boolean) {
+    const f = this.uniforms.uFlash.value; if (!f.z) return;
+    f.x += dt; if (f.x >= f.y) { f.z = 0; this.aim = null; this.press.point(null); return; }
+    // the camera is only there for somebody who can see a wall; the picture it has made before stays
+    f.w = this.press.there ? 1 : 0; if (seen && this.aim) this.press.point(this.aim(f.x)); else if (this.press.on) this.press.rest();
+  }
+
+  update({ lens, dt }: Frame) {
+    const { walls, screens, wash, shows, view, size } = this, to = screens.instanceMatrix.array, { x: ex, y: ey, z: ez } = lens.position, news = this.uniforms.uFlash.value.z > 0; let n = 0, seen = false;
     view.look(lens, this.s.rear?.on); this.turn++; for (const m of shows) m.count = 0;
     for (const w of walls) {
       if (!view.sees(w.x, w.z, w.w * 0.5 + 6)) continue;
       const cx = (w.room % ACROSS) * size + EDGE, cy = Math.floor(w.room / ACROSS) * size + EDGE, dx = ex - w.x, dz = ez - w.z, ahead = dx * w.nx + dz * w.nz, o = n++ * WIDE;
       to[o] = w.x + w.nx * OUT; to[o + 1] = w.y; to[o + 2] = w.z + w.nz * OUT; to[o + 3] = w.turn; to[o + 4] = w.w; to[o + 5] = w.h; to[o + 6] = w.bend; to[o + 7] = w.luck; to[o + 8] = cx; to[o + 9] = cy; to[o + 10] = w.nx2; to[o + 11] = w.ny2; to[o + 12] = 0.33 + OUT + w.far; to[o + 13] = w.hue;
+      seen ||= ahead > 0;
       // seen from behind it only needs to be there; one far away gets a new picture less often
       if (!this.ready || ahead < 0 || (this.turn + w.room) % (this.every * (dx * dx + dz * dz > 40000 ? 3 : 1))) continue;
-      const m = shows[w.show < SHOWS.flat ? 0 : 1], a = m.instanceMatrix.array, k = m.count++ * WIDE, half = w.h / 2, far = Math.min(14, Math.max(1.9, ahead / half)), side = (dx * w.nz - dz * w.nx) / half;
+      const m = shows[news ? 2 : w.show < SHOWS.flat ? 0 : 1], a = m.instanceMatrix.array, k = m.count++ * WIDE, half = w.h / 2, far = Math.min(14, Math.max(1.9, ahead / half)), side = (dx * w.nz - dz * w.nx) / half;
       // the eye is raised almost to the middle of the wall: from the street one would only see the ceilings of the rooms behind it
       a[k] = cx; a[k + 1] = cy; a[k + 2] = w.nx2; a[k + 3] = w.ny2; a[k + 4] = w.show; a[k + 5] = w.hue; a[k + 8] = Math.min(far, Math.max(-far, side * 0.8)); a[k + 9] = Math.min(1, Math.max(-0.5, ((ey - w.y) / half) * 0.2)); a[k + 10] = far; a[k + 11] = w.luck * 90;
     }
-    screens.count = wash.count = n; screens.visible = wash.visible = n > 0; screens.instanceMatrix.needsUpdate = true;
+    this.tell(dt, seen); screens.count = wash.count = n; screens.visible = wash.visible = n > 0; screens.instanceMatrix.needsUpdate = true;
     let some = false; for (const m of shows) { m.visible = m.count > 0; m.instanceMatrix.needsUpdate = m.visible; some ||= m.visible; }
     if (!some) return;
     const { gl } = this.s.gr, old = gl.getRenderTarget(), clear = gl.autoClear;
@@ -238,6 +257,6 @@ export class Media implements Layer {
     this.gone = true;
     for (const m of [this.screens, this.wash, ...this.shows]) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); m.dispose(); }
     for (const m of this.bands.values()) m.geometry.dispose();
-    this.spill.geometry.dispose(); (this.spill.material as ShaderMaterial).dispose(); this.ribbon.dispose(); this.picture.dispose(); this.ink?.texture.dispose(); this.pieces.clear(); this.root.removeFromParent();
+    this.spill.geometry.dispose(); (this.spill.material as ShaderMaterial).dispose(); this.ribbon.dispose(); this.picture.dispose(); this.ink?.texture.dispose(); this.paper.texture.dispose(); this.press.dispose(); this.pieces.clear(); this.root.removeFromParent();
   }
 }

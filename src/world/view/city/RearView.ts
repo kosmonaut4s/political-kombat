@@ -24,15 +24,19 @@ export class RearView {
   /** A camera looks along its own -z, which is the way back. Somebody looks into it in this picture: `frame` is where their car is, `tail` metres from its middle to its end and `high` those to its rear window. */
   aim(frame: Matrix4, tail: number, high: number) { this.lens.matrixWorld.copy(frame).multiply(FROM.makeTranslation(0, high, -tail - 0.1)); this.aimed = true; }
   /** Whether what is behind the player has to be there as well; known from the picture before, as the layers come in any order. */
-  on = false;
+  on = false; /** somebody else looks back as well, see Press */ also = false;
   /** Makes the picture, once everything has its place; the city is lowered by `floor`. */
   render(gl: WebGLRenderer, scene: Scene, floor: number, hide: readonly Object3D[]) {
-    const { lens, target } = this; this.on = this.aimed; if (!this.aimed) { this.n = 0; return; } this.aimed = false; if (this.n++ % this.every) return;
+    const { lens, target } = this; this.on = this.aimed || this.also; if (!this.aimed) { this.n = 0; return; } this.aimed = false; if (this.n++ % this.every) return;
     lens.matrixWorld.decompose(lens.position, lens.quaternion, this.at); lens.position.y -= floor; lens.updateMatrixWorld();
-    const seen = hide.map((o) => o.visible), old = gl.getRenderTarget(), shadows = gl.shadowMap.autoUpdate; for (const o of hide) o.visible = false; gl.shadowMap.autoUpdate = false;
-    gl.setRenderTarget(target); gl.clear(); gl.render(scene, lens); gl.setRenderTarget(old); gl.shadowMap.autoUpdate = shadows; for (const [i, o] of hide.entries()) o.visible = seen[i];
+    glance(gl, scene, lens, target, hide);
   }
   dispose() { this.target.dispose(); this.look.dispose(); }
+}
+/** One more look at the city, with the shadows that are there already and without what is in `hide`. */
+export function glance(gl: WebGLRenderer, scene: Scene, lens: PerspectiveCamera, target: WebGLRenderTarget, hide: readonly Object3D[]): void {
+  const seen = hide.map((o) => o.visible), old = gl.getRenderTarget(), shadows = gl.shadowMap.autoUpdate; for (const o of hide) o.visible = false; gl.shadowMap.autoUpdate = false;
+  gl.setRenderTarget(target); gl.clear(); gl.render(scene, lens); gl.setRenderTarget(old); gl.shadowMap.autoUpdate = shadows; for (const [i, o] of hide.entries()) o.visible = seen[i];
 }
 /** Where the mirror hangs in a car whose driver has their hips at `side` and `high`, how far it is turned, halfway between their eyes and the way back, and how far it is from there up to the roof. Under a high roof it hangs lower: it has to be before the eyes, and there nothing of the model is in its way. */
 export function hangs(roof: number, [side, high, z]: readonly [number, number, number]): { at: [number, number, number]; turn: number; stem: number } {

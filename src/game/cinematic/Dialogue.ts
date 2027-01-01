@@ -27,7 +27,7 @@ function breathe(s: string): string[] {
 /** A paragraph as subtitles: whole sentences where they fit, short ones together. Nothing is left out and nothing is reworded. */
 export function subtitles(text: string): string[] {
   const out: string[] = [];
-  for (const s of text.match(/[^.!?]+(?:[.!?]+[“”"]?(?=\s|$)|[.!?](?=\S)|$)+/g) ?? [text]) {
+  for (const s of text.match(/(?:\bDr\.\s|[^.!?])+(?:[.!?]+[“”"]?(?=\s|$)|[.!?](?=\S)|$)+/g) ?? [text]) {
     for (const part of breathe(s.trim())) {
       const last = out[out.length - 1];
       if (last && last.length + part.length + 1 <= LONGEST && (last.length < 34 || part.length < 34)) out[out.length - 1] = `${last} ${part}`;

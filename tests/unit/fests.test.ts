@@ -10,6 +10,7 @@ import { placesIn, toStill } from '@/world/city/places';
 import { calm } from '@/world/fight/passerby';
 import { bearGuests, callAt, callsOf, join, NEAR, PLAYER, stageOf, STEP } from '@/world/guide/bear';
 import { AFTER, BEGINS, BESIDE, CATCH, EVERY, festAt, GAP, goalOf, kindOf, KINDS, LASTS, PLACES, placeOf, REACH, runAt, SHEET, sheetAt, SHEETS, SOON, Tally } from '@/world/guide/fests';
+import { HOLDS } from '@/world/guide/vote';
 import { readCity as read } from '@/world/online/cityNet';
 import { Haunts } from '@/world/view/city/Life';
 import { HOUR } from '@/world/WorldSession';
@@ -19,7 +20,7 @@ beforeAll(() => { const { chunks } = JSON.parse(readFileSync(`${DIR}manifest.jso
 
 describe('the golden piggy bank', () => {
   it('is known to the server with the same times, squares and rewards', () => {
-    expect({ ...FEST, goal: null, files: null }).toEqual({ every: EVERY, begins: BEGINS, lasts: LASTS, after: AFTER, gap: FEST.gap, beside: BESIDE, sheet: { every: SHEET.every, stays: SHEET.falls + SHEET.lies }, goal: null, files: null }); for (let n = 0; n < 60; n++) expect(FEST.files(n), String(n)).toBe(kindOf(n) === 'files'); expect(SQUARES).toEqual(PLACES.map((p) => [p.x, p.z, p.r]));
+    expect({ ...FEST, goal: null, files: null, votes: null }).toEqual({ every: EVERY, begins: BEGINS, lasts: LASTS, after: AFTER, gap: FEST.gap, beside: BESIDE, sheet: { every: SHEET.every, stays: SHEET.falls + SHEET.lies }, goal: null, files: null, votes: null, holds: HOLDS }); for (let n = 0; n < 60; n++) expect(FEST.votes(n), String(n)).toBe(kindOf(n) === 'vote'); for (let n = 0; n < 60; n++) expect(FEST.files(n), String(n)).toBe(kindOf(n) === 'files'); expect(SQUARES).toEqual(PLACES.map((p) => [p.x, p.z, p.r]));
     // what the game sends on time must not be too soon for the server
     expect(FEST.gap).toBeLessThan(GAP); for (let n = 0; n < 12; n++) expect(FEST.goal(n)).toBe(goalOf(n)); expect(FIGHTS.fest.win).toBe(CREDITS.fest);
     for (let i = 0; i < 4000; i++) { const t = T + i * 1.7, f = festAt(t), s = festOn(t * 1000); if (s) { expect(f.n).toBe(s.n); expect(f.place.x).toBe(s.x); } else expect(f.phase === null || f.phase === 'soon', String(t)).toBe(true); }
@@ -55,9 +56,9 @@ describe('the golden piggy bank', () => {
     }
     expect(tally.hunt.won, `${tally.hunt.sum} of ${tally.hunt.goal}`).not.toBeNull(); expect(tally.hunt.won!).toBeLessThan(110);
   });
-  it('takes turns with the rain of files and the bear, and each of them comes to every square', () => {
-    const n = Math.floor(T / EVERY), all = Array.from({ length: 27 }, (_, i) => [kindOf(n + i), placeOf(n + i).id] as const); all.forEach(([k], i) => { if (i) expect(k).not.toBe(all[i - 1][0]); });
-    expect(new Set(all.map((e) => e.join(' '))).size).toBe(27); expect(KINDS.map((k) => all.filter(([is]) => is === k).length)).toEqual([9, 9, 9]);
+  it('takes turns with the rain of files, the bear and the vote, and each of them comes to every square', () => {
+    const n = Math.floor(T / EVERY), all = Array.from({ length: 45 }, (_, i) => [kindOf(n + i), placeOf(n + i).id] as const); all.forEach(([k], i) => { if (i) expect(k).not.toBe(all[i - 1][0]); });
+    expect(new Set(all.map((e) => e.join(' '))).size).toBe(45); expect(KINDS.map((k) => all.filter(([is]) => is === k).length)).toEqual([9, 9, 9, 9, 9]);
   });
   it.each(PLACES.map((p) => [p.id, p] as const))('%s: the bear has level ground and an open sky, and people can stand around it', (_, place) => {
     const { x, z, yaw } = stageOf(place), y = haunts.height(x, z)!, at = (u: number, v: number) => [x + u * Math.cos(yaw) + v * Math.sin(yaw), z - u * Math.sin(yaw) + v * Math.cos(yaw)] as const;

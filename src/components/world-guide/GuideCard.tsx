@@ -8,6 +8,7 @@ import { useGuide } from '@/store/guide';
 import { pay } from '@/store/economy';
 import { CREDITS, useWallet } from '@/store/wallet';
 import { FILES, HELP, PRICE } from '@/world/guide/guide';
+import { EVEN, WHO } from '@/world/guide/deal';
 import { DRIFT, FAR, heat, type Job, type JobKind, JOBS, NEAR, RIDDLES } from '@/world/guide/jobs';
 import { PARCELS } from '@/world/guide/workerTexts';
 import { useNow } from './EnergyChip';
@@ -76,13 +77,14 @@ function hint(t: ReturnType<typeof useT>, job: Job, d: number): string {
   const { kind, wish, left, all } = job, far = `${Math.round(d)} m`, done = all > 1 ? `${all - left.length}/${all} · ` : '';
   if (job.waits) return t('Nimm ein Fahrzeug, dann läuft die Uhr.');
   // for a moment it is still there after its last stop
-  if (!left.length && kind !== 'drift') return done;
+  if (!left.length && kind !== 'drift' && kind !== 'deal') return done;
   switch (kind) {
     case 'lost': return t(heat(d));
     case 'drift': return t('Drift: {n} von {all} m', { n: Math.floor(job.drifted), all: DRIFT });
     case 'taxi': return left.length === 2 ? `${t('Zum Fahrgast')} · ${far}` : `${job.cross ? t('Der Fahrgast ist sauer!') : wish!.id === 'drift' && job.drifted > 8 ? t('Zum Ziel') : t(wish!.ask)} · ${far}`;
     case 'photo': return `${done}${d < 45 ? t('Schau den Ort an') : far}`;
     case 'drone': return `${t(d < NEAR ? 'Zu nah!' : d > FAR ? 'Zu weit weg!' : 'Abstand passt')} · ${far}`;
+    case 'deal': return WHO.map(({ short }, i) => `${t(short)} ${job.deal!.moods[i]}`).join(' · ') + ` · ${t('Ziel: alle auf {n}', { n: EVEN })}`;
     case 'clues': return `${done}${t(RIDDLES[left[0].id!])}`;
     default: return done + far;
   }
