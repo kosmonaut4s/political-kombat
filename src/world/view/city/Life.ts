@@ -192,7 +192,7 @@ export class Life implements Layer {
     }
     this.workers.update(dt, time, (u, v) => haunts.height(u, v), x, z, this.company); this.show?.update(time, dt, this.eye, (u, v) => haunts.height(u, v), sprites, this.fight && { ...this.fight, r: CLEAR }); this.clock = time;
     const ring = this.press.ring; this.press.update(dt, ring && haunts.height(ring.x, ring.z), (...way) => haunts.sweep(...way));
-    this.drones.update(dt, (u, v) => haunts.height(u, v), (...way) => haunts.sweep(...way)); this.flies?.update(time, this.eye, lens.getWorldDirection(this.ahead), (u, v) => haunts.height(u, v), sprites); this.flies?.shown();
+    this.drones.update(dt, (u, v) => haunts.height(u, v), (...way) => haunts.sweep(...way)); this.flies?.update(time, this.eye, lens.getWorldDirection(this.ahead), (u, v) => haunts.height(u, v), sprites, this.found); this.flies?.shown();
     if (this.show) { for (const b of seen) if (b.there && b !== robots.cab && robots.lead?.who !== b && robots.busy(b) && Math.hypot(b.x - this.eye.x, b.z - this.eye.z) < 30) this.show.parcel(b, time, b.id === this.looks.id ? time - this.looks.at : 99); this.show.shown(); }
     this.mirror(dt, x, z, pigeons); sprites.show();
   }

@@ -32,6 +32,24 @@ export const LIGHT_PICTURES: readonly { name: string; text: string }[] = [
   { name: 'RÜCKTRITT JEDERZEIT', text: 'Er würde ja gehen, aber der Sessel lässt ihn nicht. Den Klebstoff hat er selbst bestellt.' },
   { name: 'DER OFFENE DIALOG', text: 'Beide reden, niemand hört zu. Die Sendung dauert vier Stunden und wird wiederholt.' },
 ];
+/** What was written on the roofs, line by line, and what the drone says to it. One for each port. Whoever reads it has found it. */
+export const ROOF_NOTES: Readonly<Record<string, { lines: readonly [string, string]; text: string }>> = {
+  tor: { lines: ['WIR SIND', 'AUCH RATLOS'], text: 'Vom Kabinett aufs Dach gemalt, damit es wenigstens irgendwo ehrlich dasteht.' },
+  reichstag: { lines: ['ES GIBT', 'KEINEN PLAN B'], text: 'Der Satz sollte beruhigen. Deshalb steht er nur auf dem Dach.' },
+  kanzler: { lines: ['PLAN A', 'AUCH NICHT'], text: 'Nachtrag zum Dach am Reichstag. Bearbeitungszeit: vier Jahre.' },
+  hbf: { lines: ['VERSPÄTUNG', 'WAR PÜNKTLICH'], text: 'Das einzige Ziel, das in diesem Jahr auf die Minute erreicht wurde.' },
+  potsdamer: { lines: ['FLÄCHE FÜR', 'AUSREDEN'], text: 'Bitte nur volle Paletten abladen. Leere Ausreden nimmt der Ausschuss.' },
+  checkpoint: { lines: ['BITTE NICHT', 'HOCHSCHAUEN'], text: 'Hat funktioniert. Das Dach kostet seit sechs Jahren Miete, und niemand hat gefragt.' },
+  rathaus: { lines: ['DIESES DACH', 'IST BEANTRAGT'], text: 'Gebaut ist es schon. Die Genehmigung kommt, sobald es wieder abgerissen wird.' },
+  alex: { lines: ['FREIES NETZ', 'AB 2049'], text: 'Kostenlos, flächendeckend und fast sicher. Bis dahin hilft lautes Rufen.' },
+  buehne: { lines: ['BEIFALL', 'HIER LAGERN'], text: 'Die Rede kommt erst nächste Woche. Der Beifall wurde vorsorglich geliefert.' },
+  halle: { lines: ['AKTEN TROCKNEN', 'NICHT LESEN'], text: 'Nach dem Wasserschaden im Archiv. Die Tinte ist weg, das Aktenzeichen blieb.' },
+  oranien: { lines: ['SOLAR FOLGT', 'BEI SONNE'], text: 'Die Förderung ist bewilligt. Nur das Wetter hat seinen Antrag nicht unterschrieben.' },
+  nolle: { lines: ['ENDLAGER FÜR', 'WAHLPLAKATE'], text: 'Sicher verwahrt für zehntausend Jahre oder bis zur nächsten Wahl.' },
+};
+export const noteOf = (port: string): string => `notiz-${port}`;
+export const NOTES: readonly { id: string }[] = Object.keys(ROOF_NOTES).map((id) => ({ id: noteOf(id) }));
+export const SCOUT_TEXTS = { rises: 'Die Kameradrohne startet …', find: 'Flieg zur Lichtsäule und halte das Dach in die Bildmitte', free: 'Dieses Dach kennst Du. Der Rundflug geht aufs Ministerium.', weak: 'Funkloch voraus. Das halbe Land kennt dieses Gefühl.' } as const;
 export const LIGHT_TEXTS = { pick: 'Was soll über dem Platz leuchten? Genehmigt ist alles, gelesen hat es keiner.', comes: 'Der Schwarm steigt auf. Kopf hoch, das ist ausnahmsweise wörtlich gemeint.' } as const;
 /** What one can say to the press, and what it makes of that. */
 export const STATEMENTS: readonly (readonly [says: string, headline: string])[] = [
@@ -56,4 +74,4 @@ export const giftOf = (id: GiftId): string => `geschenk-${id}`;
 export const GIVEN: readonly { id: string }[] = GIFT_IDS.map((id) => ({ id: giftOf(id) }));
 /** One that somebody does not have yet, in an order of their own; any of them once they have all. `n` counts on. */
 export function nextGift(found: readonly string[], n: number): number { const left = GIFT_IDS.map((_, i) => i).filter((i) => !found.includes(giftOf(GIFT_IDS[i]))), all = left.length ? left : GIFT_IDS.map((_, i) => i); return all[(n * 7) % all.length]; }
-export const DRONE_TEXTS: readonly string[] = [...Object.values(GIFTS).flatMap((g) => [g.name, g.text]), ...new Set(SCREENS.flat()), ...Object.values(PARCEL_TEXTS).flat(), ...STATEMENTS.map(([s]) => s), ...HEADLINES, ...Object.values(PRESS_TEXTS), ...LIGHT_PICTURES.flatMap((l) => [l.name, l.text]), ...Object.values(LIGHT_TEXTS)];
+export const DRONE_TEXTS: readonly string[] = [...Object.values(GIFTS).flatMap((g) => [g.name, g.text]), ...new Set(SCREENS.flat()), ...Object.values(PARCEL_TEXTS).flat(), ...STATEMENTS.map(([s]) => s), ...HEADLINES, ...Object.values(PRESS_TEXTS), ...LIGHT_PICTURES.flatMap((l) => [l.name, l.text]), ...Object.values(LIGHT_TEXTS), ...Object.values(ROOF_NOTES).flatMap((n) => [...n.lines, n.text]), ...Object.values(SCOUT_TEXTS)];

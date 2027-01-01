@@ -26,6 +26,7 @@ import { EnergyChip } from '@/components/world-guide/EnergyChip';
 import { FestChip } from '@/components/world-guide/FestChip';
 import { NaviChip, useNavi } from '@/components/world-guide/NaviChip';
 import { type PortAct, PortCard } from '@/components/world-guide/PortCard';
+import { ScoutHud } from '@/components/world-guide/ScoutHud';
 import { WorkerCard } from '@/components/world-guide/WorkerCard';
 import { FileCard, GuideCard, JobChip, type Way, WayChip } from '@/components/world-guide/GuideCard';
 import { TaleCard, TaleChip, type Told, useTale } from '@/components/world-guide/Tale';
@@ -118,6 +119,8 @@ import { DOORS } from '@/world/under/doors';
 import { station } from '@/world/under/net';
 import type { Phase } from '@/world/guide/Taxi';
 import { PORTS } from '@/world/guide/dronePorts';
+import { NOTES, noteOf } from '@/world/guide/droneTexts';
+import { Scout } from '@/world/guide/Scout';
 import { sight } from '@/world/guide/drones';
 import type { Trade, Worker } from '@/world/guide/workers';
 import { SIZE, watchRobot } from '@/world/guide/workerLens';
@@ -350,6 +353,7 @@ export function WorldScreen() {
         const s: WorldSession = await WorldSession.open(gr, {
           hero, ...place, last, area: area.current!, controls: { keys: useSettings.getState().controls.keys[0], pad: useSettings.getState().controls.pad },
           near: () => {
+            if (s.scout?.steers) return { title: tr('Drohne zurückrufen'), use: () => s.scout?.recall() };
             const cab = s.view.life?.taxi;
             if (cab?.film || cab?.phase === 'down') return null;
             if (s.coming) return null; // it is still coming down
@@ -585,9 +589,16 @@ export function WorldScreen() {
     if (!ready || !talk || !('worker' in talk)) return; const { x, z, yaw } = talk.worker; audio.play(({ sweep: 'whoosh', lamp: 'heal', vote: 'tick', office: 'land', demo: 'cheer' } as const)[trade]);
     if (crowd) { ready.view.stage?.({ x, z, yaw, r: 4, cheer: true, robots: true }); if (trade === 'demo' && !ready.seated && !ready.aboard) ready.emote('cheer', 4); }
   };
+  /** the drone with the camera: whoever has called it steers it, until its battery is empty or it is called back */
+  const [scout, setScout] = useState<Scout | null>(null);
+  const steer = (port: number) => {
+    const life = ready?.view.life, ground = life?.drones.height(port); if (!ready || !life || ground === null || ground === undefined) return; const id = noteOf(PORTS[port].id), it = new Scout(port, ground, useGuide.getState().found.includes(id));
+    endTalk(); setNote(null); setRead(null); life.drones.scout = ready.scout = it; setScout(it); audio.play('whoosh'); it.onEnd = () => { setScout(null); audio.play('whoosh'); };
+    it.onRead = () => { const { found: had, mark } = useGuide.getState(); if (!had.includes(id)) mark({ found: [...had, id] }); audio.play('combo'); };
+  };
   /** a drone is on its way, has put down its parcel, or the parcel was opened, or somebody is on the air: that can be heard, and people come and cheer */
   const flown = (what: PortAct) => {
-    if (!ready || !talk || !('port' in talk)) return; const { x, z, yaw } = PORTS[talk.port]; audio.play(({ order: 'whoosh', down: 'land', open: 'heal', asks: 'tick', air: 'gong', light: 'heal' } as const)[what]);
+    if (!ready || !talk || !('port' in talk)) return; if (what === 'film') { steer(talk.port); return; } const { x, z, yaw } = PORTS[talk.port]; audio.play(({ order: 'whoosh', down: 'land', open: 'heal', asks: 'tick', air: 'gong', light: 'heal' } as const)[what]);
     if (what === 'open' || what === 'air' || what === 'light') { audio.play('cheer'); ready.view.stage?.({ x, z, yaw, r: 4.5, cheer: true, robots: true }); } else if (what === 'order') ready.view.stage?.(null);
   };
   /** the robot sets out as soon as it knows the way, and only then it is paid */
@@ -802,7 +813,8 @@ export function WorldScreen() {
       {/* what lies under the large map cannot be reached with the keyboard */}
       {/* while the map of the loading screen is still over it, it is painted below that already: its first picture keeps the graphics chip busy for up to a fifth of a second */}
       {ready && <div className={landed || test || arrives ? 'contents' : 'absolute inset-0 isolate'} inert={(!landed && !test) || open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} style={{ visibility: duel || film || cut || mapped || facing ? 'hidden' : undefined }}>
-        <div className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3 low:flex-row low:flex-wrap low:gap-2 low:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] low:[&>header]:w-full">{/* never under the mini map, which is as wide as in map.css; on a low screen what hangs below stands side by side, or it would lie under the stick, and the wide sign of an event comes last, or a short one would stand before the head of the hero */}<header className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
+        {scout && <ScoutHud scout={scout} count={NOTES.filter((n) => found.includes(n.id)).length} touch={touch} still={still} />}
+        <div style={{ visibility: scout ? 'hidden' : undefined }} className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3 low:flex-row low:flex-wrap low:gap-2 low:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] low:[&>header]:w-full">{/* never under the mini map, which is as wide as in map.css; on a low screen what hangs below stands side by side, or it would lie under the stick, and the wide sign of an event comes last, or a short one would stand before the head of the hero */}<header className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={openMenu}><Icon name="back" /></button>
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
           <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2">{test ? t('Testfläche') : <Short full={t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })} short={`${beaten}/${RIVALS.length}`} />}</span>
@@ -825,9 +837,9 @@ export function WorldScreen() {
         </div>}
         {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} job={errand?.job ?? null} goal={(x, z) => leads(x, z) ?? navi?.goal ?? tale.tale?.goal ?? null} navi={navi} onOpen={openMap} onAbove={() => ready.give('map')} />}
         {touch ? (
-          <WorldTouch above={above && !open} world={ready} flies={flies || isSky(drives)} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
+          <WorldTouch above={above && !open} world={ready} flies={flies || !!scout || isSky(drives)} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
         ) : (
-          <KeyList drives={!!drives} keys={(KEYS[device] as readonly (readonly [string, string])[]).flatMap<readonly [string, string]>((k) => ((flies || isSky(drives)) && k[1] === 'Springen' ? FLY[device] : drives && k[1] === 'Springen' ? [[k[0], 'Handbremse, Drift']] : drives && k[1] === 'Rennen' ? [[k[0], 'Turbo']] : drives && k[1] === 'Gehen' ? [[k[0], 'Gas, Bremse, Lenken']] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
+          <KeyList drives={!!drives} keys={(KEYS[device] as readonly (readonly [string, string])[]).flatMap<readonly [string, string]>((k) => ((flies || !!scout || isSky(drives)) && k[1] === 'Springen' ? FLY[device] : drives && k[1] === 'Springen' ? [[k[0], 'Handbremse, Drift']] : drives && k[1] === 'Rennen' ? [[k[0], 'Turbo']] : drives && k[1] === 'Gehen' ? [[k[0], 'Gas, Bremse, Lenken']] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}

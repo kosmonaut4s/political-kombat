@@ -1,6 +1,8 @@
 import type { Solid } from '../core/chunk';
 import type { Row } from '../online/creatures';
 import { PORTS } from './dronePorts';
+import { ROOF_PLACES } from './roofPlaces';
+import type { Scout } from './Scout';
 
 /**
  * The drones with a job, without any picture. Everything they do follows from where the port is and how many seconds ago somebody asked for it: so the other players only
@@ -51,9 +53,11 @@ export function boxAt(p: Port, t: number, ground: number): { x: number; y: numbe
 
 /** What goes on at a port. `open`: seconds since the parcel was opened or the statement was given, below 0 until then. `from`: who has told of it, null for whoever is here. */
 export interface Job { readonly what: What; thing: number; readonly gold: boolean; readonly from: number | null; age: number; open: number; heard: number; /** the middle of a picture of light, as soon as it is known */ sky?: { x: number; y: number; z: number } }
+/** The drone with the camera that somebody steers from a port. Seconds of the battery, of the take-off and of the way home; metres to which it climbs by itself, and from the port up to which it can be heard; seconds it takes to read a roof, metres from which that works, how far beside the middle of the picture it may lie in radians, and metres it has to be above it. */
+export const SCOUT = { long: 75, rises: 1.8, up: 9, reach: 124, lands: 4.5, rests: 2.5, reads: 1.7, sees: 42, beside: 0.26, over: 5 } as const;
 /** What a port is asked for: a present, the press, or a picture of light. `thing` is which present, which of the statements, and which picture. */
-export const GIFT = 0, PRESS = 1, LIGHT = 2;
-export type What = typeof GIFT | typeof PRESS | typeof LIGHT;
+export const GIFT = 0, PRESS = 1, LIGHT = 2, /** a drone that somebody steers: it is no job of the port, which stays free for others */ FILM = 3;
+export type What = typeof GIFT | typeof PRESS | typeof LIGHT; export { PORTS };
 /** A picture of light: seconds until the swarm rises, how long it flies there, how long the picture stays, and how long they fly home. */
 export const LIGHTS = { starts: 1.4, flies: 5.4, stays: 25, home: 4.4 } as const, LIGHTS_OVER = LIGHTS.starts + LIGHTS.flies + LIGHTS.stays + LIGHTS.home;
 /** Metres: how high over the square the middle of the picture is, and how far behind the pad at most, as seen from the desk. */
@@ -68,8 +72,8 @@ export function danceAt(beats: readonly (readonly [frame: number, move: number, 
     const was = 1 + beats[(i + beats.length - 1) % beats.length][0], late = s - u + beats[i][1] > stays, round = s % (turn + 1.8), w = turn && s - round + turn <= stays ? Math.min(1, round / turn) : 0;
     return { from: was, to: late ? was : 1 + beats[i][0], since: late ? 1 : u, move: late ? 1 : beats[i][1], flight: 0, turn: soft(w) * Math.PI * 2 };
   };
-  if (age < starts) return { from: 0, to: 0, since: 1, move: 1, flight: 0, turn: 0 }; if (t < 0) return { from: 0, to: 1 + beats[0][0], since: age - starts, move: flies, flight: 1, turn: 0 };
-  if (t < stays) return still ? { from: 1, to: 1 + beats[0][0], since: 1, move: 1, flight: 0, turn: 0 } : held(t); return { from: still ? 1 + beats[0][0] : held(stays).to, to: 0, since: t - stays, move: home, flight: 2, turn: 0 };
+  if (age < starts) return { from: 0, to: 0, since: 1, move: 1, flight: 0, turn: 0 }; if (t < 0) return { from: 0, to: still ? 1 + beats.reduce((a, b) => (b[2] > a[2] ? b : a))[0] : 1 + beats[0][0], since: age - starts, move: flies, flight: 1, turn: 0 };
+  const rest = 1 + beats.reduce((a, b) => (b[2] > a[2] ? b : a))[0]; if (t < stays) return still ? { from: rest, to: rest, since: 1, move: 1, flight: 0, turn: 0 } : held(t); return { from: still ? rest : held(stays).to, to: 0, since: t - stays, move: home, flight: 2, turn: 0 };
 }
 const over = ({ what, age, open }: Job): boolean => (what === LIGHT ? age > LIGHTS_OVER : what === PRESS ? open > TALKS.air + TALKS.gone || (open < 0 && age > TALKS.patience + TALKS.gone) : open > OPENS.over || (open < 0 && age > TRIP.back));
 /** Metres over the ground that one has to see there: all of the way down while the drone is over the pad, then only the parcel and what comes out of it. */
@@ -85,6 +89,10 @@ export class Drones {
   readonly ports: readonly Port[] = PORTS;
   readonly jobs = new Map<number, Job>();
   private readonly spots = PORTS.map((p) => ({ pad: ring(p.x, p.z, PAD.r), desk: ring(deskOf(p).x, deskOf(p).z, 0.42) }));
+  /** the drone that somebody steers from here, and those of others: where they are, where they were last heard, and how much of its light is on a roof */
+  scout: Scout | null = null; readonly guests = new Map<number, { port: number; now: Flight; to: Flight; light: number; heard: number }>();
+  /** heights of the roofs on which something is written, as soon as they are known */
+  readonly roofs = new Map<number, number>();
   /** heights of the ground, as soon as they are known */
   private readonly ground = new Map<number, number>();
   height(port: number): number | null { return this.ground.get(port) ?? null; }
@@ -107,6 +115,10 @@ export class Drones {
     PORTS.forEach((p, i) => { const y = height(p.x, p.z); if (y === null) this.ground.delete(i); else this.ground.set(i, y); });
     // over the square and not into a house: as far behind the pad as there is room
     for (const [i, j] of this.jobs) { const p = PORTS[i], y = this.ground.get(i); if (j.what === LIGHT && !j.sky && y !== undefined) { const s = -Math.sin(p.yaw), c = -Math.cos(p.yaw), far = sweep ? sweep(p.x, y + 24, p.z, s, 0, c, SKY.far + 6, 4) - 6 : SKY.far; j.sky = { x: p.x + s * Math.max(0, far), y: y + SKY.high, z: p.z + c * Math.max(0, far) }; } }
+    // how high a roof is can be felt from above, as soon as it is there
+    if (sweep) for (const r of ROOF_PLACES) { const i = PORTS.findIndex((p) => p.id === r.id), y = this.ground.get(i); if (y === undefined || height(r.x, r.z) === null) { this.roofs.delete(i); continue; } if (this.roofs.has(i)) continue; const from = y + 70; this.roofs.set(i, from - sweep(r.x, from, r.z, 0, -1, 0, 74, 0.2) - 0.2); break; }
+    if (this.scout) { const { port } = this.scout, y = this.roofs.get(port), r = ROOF_PLACES.find((e) => e.id === PORTS[port].id); this.scout.roof = r && y !== undefined ? { x: r.x, y, z: r.z } : null; if (this.scout.phase === 'over') this.scout = null; }
+    for (const [from, g] of this.guests) { if ((g.heard += dt) > LOST) { this.guests.delete(from); continue; } const k = 1 - Math.exp(-dt * 7); for (const n of ['x', 'y', 'z', 'pitch', 'bank'] as const) g.now[n] += (g.to[n] - g.now[n]) * k; g.now.yaw += near(g.to.yaw - g.now.yaw) * k; }
     for (const [i, j] of this.jobs) { j.age += dt; if (j.open >= 0) j.open += dt; j.heard += dt; if (over(j) || (j.from !== null && j.heard > LOST)) this.jobs.delete(i); }
   }
   /** What somebody at x, z could run into. */
@@ -114,12 +126,15 @@ export class Drones {
     return PORTS.flatMap((p, i) => { const y = this.ground.get(i); if (y === undefined || Math.hypot(p.x - x, p.z - z) > 7) return []; const { pad, desk } = this.spots[i], j = this.jobs.get(i), out: Solid[] = [{ ring: pad, base: y - 1, top: y + PAD.high }, { ring: desk, base: y - 1, top: y + 1.5 }]; if (j?.what === GIFT && j.age > TRIP.down) out.push({ ring: ring(p.x, p.z, 0.3), base: y, top: y + PAD.high + PARCEL }); return out; });
   }
   tell(): Row[] {
-    const out: Row[] = []; for (const [i, j] of this.jobs) if (j.from === null) { const row = { kind: DRONE, id: i + j.thing * THING + (j.gold ? GOLD : 0) + j.what * WHAT, turn: 0, busy: false, up: false, x: PORTS[i].x, y: j.age, z: PORTS[i].z, yaw: 0, a: 0, b: 0, c: 0 }; out.push(row); if (j.open >= 0) out.push({ ...row, id: row.id + OPEN, y: j.open }); } return out;
+    const out: Row[] = []; for (const [i, j] of this.jobs) if (j.from === null) { const row = { kind: DRONE, id: i + j.thing * THING + (j.gold ? GOLD : 0) + j.what * WHAT, turn: 0, busy: false, up: false, x: PORTS[i].x, y: j.age, z: PORTS[i].z, yaw: 0, a: 0, b: 0, c: 0 }; out.push(row); if (j.open >= 0) out.push({ ...row, id: row.id + OPEN, y: j.open }); }
+    if (this.scout) { const { x, y, z, yaw, pitch, bank } = this.scout.flight(); out.push({ kind: DRONE, id: this.scout.port + FILM * WHAT, turn: 0, busy: false, up: false, x, y, z, yaw, a: pitch, b: bank, c: Number(this.scout.aims) }); } return out;
   }
   /** Of what others tell only the port, the present and the seconds count, and nobody can take away what somebody here has ordered. */
   hear(from: number, rows: readonly Row[]) {
     for (const r of rows) {
-      if (r.kind !== DRONE) continue; const i = r.id % THING, thing = Math.floor((r.id % OPEN) / THING), what = r.id >> 11, opens = (r.id & OPEN) > 0, old = this.jobs.get(i); if (!PORTS[i] || (what !== GIFT && what !== PRESS && what !== LIGHT) || r.y < 0 || r.y > TRIP.back || (old && old.from !== from)) continue;
+      if (r.kind !== DRONE) continue;
+      if (r.id >> 11 === FILM) { const port = r.id % THING, p = PORTS[port]; if (!p || Math.hypot(r.x - p.x, r.z - p.z) > SCOUT.reach + AWAY.far) continue; const g = this.guests.get(from), to: Flight = { x: r.x, y: r.y, z: r.z, yaw: r.yaw, pitch: r.a, bank: r.b }; if (g && g.port === port) Object.assign(g, { to, light: r.c, heard: 0 }); else this.guests.set(from, { port, now: { ...to }, to, light: r.c, heard: 0 }); continue; }
+      const i = r.id % THING, thing = Math.floor((r.id % OPEN) / THING), what = r.id >> 11, opens = (r.id & OPEN) > 0, old = this.jobs.get(i); if (!PORTS[i] || (what !== GIFT && what !== PRESS && what !== LIGHT) || r.y < 0 || r.y > TRIP.back || (old && old.from !== from)) continue;
       const j: Job = old?.what === what ? old : { what, thing, gold: (r.id & GOLD) > 0, from, age: opens ? TRIP.gone : r.y, open: -1, heard: 0 }; j.heard = 0; j.thing = thing;
       if (opens) { if (Math.abs(j.open - r.y) > OFF) j.open = r.y; } else { if (Math.abs(j.age - r.y) > OFF) j.age = r.y; if (r.y < TALKS.there) j.open = -1; } if (j !== old) this.jobs.set(i, j);
     }

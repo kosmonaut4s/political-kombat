@@ -3,7 +3,7 @@ import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { readSheet } from '@/game/engine/assets';
 import { tr } from '@/i18n';
 import { assetUrl } from '@/services/assetUrl';
-import { GIFT_IDS, GIFTS, type GiftId, HEADLINES, LIGHT_PICTURES, SCREENS } from '../../guide/droneTexts';
+import { GIFT_IDS, GIFTS, type GiftId, HEADLINES, LIGHT_PICTURES, ROOF_NOTES, SCREENS } from '../../guide/droneTexts';
 import { fog, warm } from './LifeShape';
 import { DUSK_GLSL } from './PropsTrees';
 import { AROUND_GLSL, GLOW_GLSL, type Shared, uStill } from './shared';
@@ -34,15 +34,15 @@ const FINE = { LOW: 7, MEDIUM: 14, HIGH: 26, ULTRA: 40 } as const;
 
 // --- what is written
 type Cell = readonly [x: number, y: number, w: number, h: number];
-const ROW = 64, GIFTS_AT = SCREENS.length * ROW, HEADS_AT = GIFTS_AT + GIFT_IDS.length * ROW, LIGHTS_AT = HEADS_AT + HEADLINES.length * ROW, SHEET = { w: 1024, h: LIGHTS_AT + LIGHT_PICTURES.length * ROW };
+const ROW = 64, GIFTS_AT = SCREENS.length * ROW, HEADS_AT = GIFTS_AT + GIFT_IDS.length * ROW, LIGHTS_AT = HEADS_AT + HEADLINES.length * ROW, ROOFS_AT = LIGHTS_AT + LIGHT_PICTURES.length * ROW, NOTED = Object.keys(ROOF_NOTES), SHEET = { w: 1024, h: ROOFS_AT + NOTED.length * ROW };
 const pageCell = (page: number, line: number): Cell => [line * 512, page * ROW, 512, ROW], giftCell = (i: number): Cell => [0, GIFTS_AT + i * ROW, 1024, ROW], headCell = (i: number): Cell => [0, HEADS_AT + i * ROW, 1024, ROW], lightCell = (i: number): Cell => [0, LIGHTS_AT + i * ROW, 1024, ROW];
 /** Where a cell lies in the picture: its lower left corner and its size. */
 const inSheet = ([x, y, w, h]: Cell): [number, number, number, number] => [x / SHEET.w, 1 - (y + h) / SHEET.h, w / SHEET.w, h / SHEET.h];
-export const pageText = (page: number, line: number) => inSheet(pageCell(page, line)), giftText = (i: number) => inSheet(giftCell(i)), headText = (i: number) => inSheet(headCell(i)), lightText = (i: number) => inSheet(lightCell(i));
+export const pageText = (page: number, line: number) => inSheet(pageCell(page, line)), giftText = (i: number) => inSheet(giftCell(i)), headText = (i: number) => inSheet(headCell(i)), lightText = (i: number) => inSheet(lightCell(i)), roofText = (port: string, line: number) => inSheet(pageCell(ROOFS_AT / ROW + NOTED.indexOf(port), line));
 function write(c: CanvasRenderingContext2D) {
   c.fillStyle = '#000'; c.fillRect(0, 0, SHEET.w, SHEET.h); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
   const text = (words: string, [x, y, w, h]: Cell) => { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.font = '700 62px "Barlow Condensed", "Arial Narrow", sans-serif'; c.translate(x + w / 2, y + h / 2 + 2); c.scale(Math.min(1, (w * 0.96) / c.measureText(words).width), 1); c.fillText(words, 0, 0); c.restore(); };
-  SCREENS.forEach((s, i) => s.forEach((words, line) => text(tr(words), pageCell(i, line)))); GIFT_IDS.forEach((id, i) => text(tr(GIFTS[id].name), giftCell(i))); HEADLINES.forEach((h, i) => text(tr(h), headCell(i))); LIGHT_PICTURES.forEach((l, i) => text(tr(l.name), lightCell(i)));
+  SCREENS.forEach((s, i) => s.forEach((words, line) => text(tr(words), pageCell(i, line)))); GIFT_IDS.forEach((id, i) => text(tr(GIFTS[id].name), giftCell(i))); HEADLINES.forEach((h, i) => text(tr(h), headCell(i))); LIGHT_PICTURES.forEach((l, i) => text(tr(l.name), lightCell(i))); NOTED.forEach((id, i) => ROOF_NOTES[id].lines.forEach((words, line) => text(tr(words), pageCell(ROOFS_AT / ROW + i, line))));
 }
 /** Drawn once more when the letters are there. */
 export function gearWords(d: Disposer): CanvasTexture {
