@@ -18,8 +18,8 @@ const KIND = { paint: 0, carbon: 1, glass: 2, black: 3, hide: 4, accent: 5, meta
 const MATS = { 0: ['works', 4, 4], 1: ['glass'], 2: ['black'], 3: ['hide', 200, 400], 4: ['mat', 2, 3], 5: ['metal'], 6: ['accent', 200, 400], 7: ['ribs', 100, 100], 8: ['dash', 1, 1], 10: ['carbon', 30, 30], 11: ['paint', 30, 30], 12: ['signal'], 13: ['brake'], 14: ['lamp'], 15: ['mirror'], 16: ['caliper'], 17: ['disc', 20, 10], 18: ['tyre', 16, 16], 19: ['tread', 1, 4], 20: ['rim'], 21: ['rimDark'], 28: ['hide', 200, 400] };
 /** Logos, and what nobody ever sees. */
 const DROP = /License|Emblem|WheelFront|WheelRearR|Pedal|Engine|InteriorSteeringHandle/;
-/** Share of the triangles that stay, near and for everybody else. */
-const KEEP = [[/Wipers$/, 0.02, 0.008], [/Rim$/, 0.17, 0.05], [/BrakePad/, 0.1, 0.03], [/^Tire$/, 0.7, 0.45], [/BodyPillars/, 0.75, 0.36], [/BodyHood$|BodyRearPanelsColor1/, 0.62, 0.22], [/BodyPanelsColor2/, 0.42, 0.12], [/BodyDoor.Color/, 0.8, 0.22], [/Mirror|Handle/, 0.35, 0.12], [/Windshield$|Window|RoofPanel|Topgrill/, 0.42, 0.13], [/Seats/, 0.42, 0.1], [/Interior/, 0.42, 0.1], [/./, 0.6, 0.25]];
+/** How many millimetres a surface may move, near and for everybody else, and the share of its triangles that stays anyway: what mirrors needs more than its shape says. */
+const KEEP = [[/Wipers$/, [3, 8]], [/Under|Axles|InteriorFloor$|HoodInterior02/, [4, 14]], [/Rim$|^Tire$|Disc/, [0.9, 5]], [/BrakePad/, [1.5, 9]], [/BodyPillars/, [1, 2.5], [0.75, 0.36]], [/BodyHood$|BodyRearPanelsColor1/, [0.8, 2.5], [0.62, 0.2]], [/BodyPanelsColor2|BodyDoor.Color/, [0.8, 2.5], [0.42, 0.12]], [/HoodInterior|Gasket/, [1.5, 7]], [/Interior/, [1.6, 11]], [/Window$|Windows|window$|Windshield$|RoofPanel|Topgrill|Mirror$/, [0.8, 3], [0.42, 0.13]], [/./, [0.9, 3]]];
 /** The plates: which parts they are made of, and where these are cut, in metres (x to the left, y up, z ahead). */
 const side = (x) => (x > 0 ? 'L' : 'R'), PLATES = [
   [/BodyDoorL|InteriorDoorL/, {}, () => 'doorL'], [/BodyDoorR|InteriorDoorR/, {}, () => 'doorR'],
@@ -76,10 +76,26 @@ const shade = shadeOf(j.textures[j.materials[0].occlusionTexture.index].source),
 })(j.scenes[j.scene ?? 0].nodes[0], ONE, '');
 
 // --- cutting down and cutting up
-const thin = (p, share) => {
+/** How far the corners and the middles of a part are from its thinner surface, in millimetres: what 99 of 100 keep within, and the worst. */
+function off(p, tris, enough = 0) {
+  const P = p.place, cell = 0.04, grid = new Map(), key = (x, y, z) => x + y * 1000 + z * 1e6, at = (v) => Math.floor(v / cell) + 500, corner = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], sub = (a, c) => [a[0] - c[0], a[1] - c[1], a[2] - c[2]], dot = (a, c) => a[0] * c[0] + a[1] * c[1] + a[2] * c[2], faces = [];
+  for (let i = 0; i < tris.length; i += 3) { const f = [corner(tris[i]), corner(tris[i + 1]), corner(tris[i + 2])], n = faces.push(f) - 1, [lo, hi] = [Math.min, Math.max].map((m) => [0, 1, 2].map((c) => at(m(f[0][c], f[1][c], f[2][c])))); for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) { const k = key(x, y, z); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(n); } }
+  const line = (q, a, c) => { const w = sub(c, a), k = Math.max(0, Math.min(1, dot(sub(q, a), w) / (dot(w, w) || 1))); return Math.hypot(...sub(q, a.map((v, i) => v + w[i] * k))); };
+  const far = (q, [a, c, d]) => { const u = sub(c, a), v = sub(d, a), w = sub(q, a), uu = dot(u, u), uv = dot(u, v), vv = dot(v, v), wu = dot(w, u), wv = dot(w, v), e = uu * vv - uv * uv, s1 = (wu * vv - wv * uv) / e, t1 = (wv * uu - wu * uv) / e; if (e > 1e-18 && s1 >= 0 && t1 >= 0 && s1 + t1 <= 1) return Math.hypot(...w.map((x, i) => x - u[i] * s1 - v[i] * t1)); return Math.min(line(q, a, c), line(q, c, d), line(q, d, a)); };
+  const all = [], ask = (q) => { let best = 1; const [x, y, z] = q.map(at), cells = (i, k, m) => { for (const n of grid.get(key(x + i, y + k, z + m)) ?? []) best = Math.min(best, far(q, faces[n])); }; cells(0, 0, 0); if (best * 1000 > enough) for (let i = -1; i < 2; i++) for (let k = -1; k < 2; k++) for (let m = -1; m < 2; m++) if (i || k || m) cells(i, k, m); all.push(best * 1000); };
+  for (let i = 0; i < p.tris.length; i += 3) { const f = [corner(p.tris[i]), corner(p.tris[i + 1]), corner(p.tris[i + 2])]; f.forEach(ask); ask([0, 1, 2].map((c) => (f[0][c] + f[1][c] + f[2][c]) / 3)); }
+  all.sort((a, c) => a - c); return [all[Math.floor(all.length * 0.99)], all.at(-1)];
+}
+const cut = (p, share) => {
   const most = Math.max(4, Math.round((p.tris.length / 3) * share)) * 3; if (p.tris.length <= most) return p.tris;
   const n = p.place.length / 3, look = new Float32Array(n * 5); for (let i = 0; i < n; i++) look.set([p.light[i * 3], p.light[i * 3 + 1], p.light[i * 3 + 2], p.uv[i * 2] / 64, p.uv[i * 2 + 1] / 64], i * 5);
   return tool.simplifyWithAttributes(p.tris, p.place, 3, look, 5, [0.35, 0.35, 0.35, 0.02, 0.02], null, most, 1, ['Prune', 'Permissive'])[0];
+};
+/** As few triangles as keep the surface within its limit. */
+const thin = (p, which) => {
+  const [, mm, share = 0] = KEEP.find(([is]) => is.test(p.name)).map((v) => (Array.isArray(v) ? v[which] : v)); let low = share, high = 1, best = p.tris;
+  for (let i = 0; i < 9; i++) { const mid = i ? (low + high) / 2 : Math.max(share, 0.02), t = cut(p, mid), [most, worst] = off(p, t, mm); if (most <= mm && worst <= mm * 2.5) { best = t; if (!i) break; high = mid; } else low = mid; }
+  if (LOOK) console.log(p.name.padEnd(26), ['near', 'mid '][which], String(p.tris.length / 3).padStart(6), '->', String(best.length / 3).padStart(6), off(p, best).map((v) => v.toFixed(1)).join(' / '), 'mm'); return best;
 };
 const between = (a, c, k) => a.map((v, i) => v + (c[i] - v) * k);
 const half = (face, axis, at, way) => face.flatMap((c, i) => { const a = face[(i + face.length - 1) % face.length], da = (a[axis] - at) * way, dc = (c[axis] - at) * way; return [...(da * dc < 0 ? [between(a, c, da / (da - dc))] : []), ...(dc >= 0 ? [c] : [])]; });
@@ -89,7 +105,7 @@ function level(which, except) {
   const out = [];
   for (const p of parts) {
     if (except?.test(p.name)) continue;
-    const tris = thin(p, KEEP.find(([is]) => is.test(p.name))[1 + which]), [, cuts, plate] = plateOf(p.name), corner = (i) => [...p.place.subarray(i * 3, i * 3 + 3), ...p.light.subarray(i * 3, i * 3 + 3), p.uv[i * 2], p.uv[i * 2 + 1], p.sky[i]], sets = new Map();
+    const tris = thin(p, which), [, cuts, plate] = plateOf(p.name), corner = (i) => [...p.place.subarray(i * 3, i * 3 + 3), ...p.light.subarray(i * 3, i * 3 + 3), p.uv[i * 2], p.uv[i * 2 + 1], p.sky[i]], sets = new Map();
     for (let i = 0; i < tris.length; i += 3) {
       let faces = [[corner(tris[i]), corner(tris[i + 1]), corner(tris[i + 2])]];
       for (const [axis, list] of [[0, cuts.x ?? []], [2, cuts.z ?? []]]) for (const at of list) faces = faces.flatMap((f) => (f.some((c) => c[axis] < at - 1e-5) && f.some((c) => c[axis] > at + 1e-5) ? [half(f, axis, at, -1), half(f, axis, at, 1)] : [f]));
