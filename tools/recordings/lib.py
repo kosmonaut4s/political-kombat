@@ -10,6 +10,8 @@ SOURCES = json.load(open(os.path.join(os.path.dirname(__file__), 'sources.json')
 ARCHIVE = 'https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/{}/{}.wav'
 # The files of the game before there were recordings: every sound of the synthesiser, and the loudness each of them had in the mix.
 SYNTH = '61da4f9'
+# The same for what came later; only the sounds that are not in the one above are taken from here.
+LATER = '244d288'
 R = 44100
 
 
@@ -32,14 +34,14 @@ def rec(id):
 
 @functools.lru_cache(maxsize=None)
 def table():
-    return json.loads(subprocess.run(['git', '-C', ROOT, 'show', f'{SYNTH}:src/game/audio/stock.json'], capture_output=True, check=True).stdout)['packs']
+    late, old = (json.loads(subprocess.run(['git', '-C', ROOT, 'show', f'{c}:src/game/audio/stock.json'], capture_output=True, check=True).stdout)['packs'] for c in (LATER, SYNTH))
+    return {**{k: {**v, 'from': LATER} for k, v in late.items() if not v.get('real')}, **{k: {**v, 'from': SYNTH} for k, v in old.items()}}
 
 
 @functools.lru_cache(maxsize=8)
 def pack(name):
     """A file of the game as it was before, decoded, and by how many samples the decoder has moved it."""
-    p, mp3 = table()[name], subprocess.run(['git', '-C', ROOT, 'show', f'{SYNTH}:public/assets/audio/{name}.mp3'], capture_output=True, check=True).stdout
-    return decode(mp3, p)
+    p = table()[name]; return decode(subprocess.run(['git', '-C', ROOT, 'show', f'{p["from"]}:public/assets/audio/{name}.mp3'], capture_output=True, check=True).stdout, p)
 
 
 def decode(mp3, p):

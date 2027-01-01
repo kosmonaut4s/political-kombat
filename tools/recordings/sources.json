@@ -344,6 +344,11 @@
 "by": "monotraum",
 "part": "eval"
 },
+"258140": {
+"title": "20141119_stairs_H2nextXY.wav",
+"by": "SOUNDSCAPE_HUMFAK",
+"part": "dev"
+},
 "260121": {
 "title": "Indoor adult murmur, small group.wav",
 "by": "SpliceSound",
@@ -407,6 +412,21 @@
 "271010": {
 "title": "Camera Shutter Click",
 "by": "Kodack",
+"part": "dev"
+},
+"273109": {
+"title": "paving_15c_darkshoes_run.wav",
+"by": "sturmankin",
+"part": "dev"
+},
+"273110": {
+"title": "paving_14c_lightshoes_run.wav",
+"by": "sturmankin",
+"part": "dev"
+},
+"273117": {
+"title": "paving_18c_trekkingboots_run.wav",
+"by": "sturmankin",
 "part": "dev"
 },
 "274349": {
@@ -668,6 +688,11 @@
 "title": "KeyboardClicks02.wav",
 "by": "nickyg11p",
 "part": "dev"
+},
+"392303": {
+"title": "Pasos sobre metal.wav",
+"by": "Viliguis",
+"part": "eval"
 },
 "394070": {
 "title": "thunder2.aif",
@@ -932,6 +957,16 @@
 "420554": {
 "title": "River_01.wav",
 "by": "MarcMatthewsMusic",
+"part": "dev"
+},
+"421134": {
+"title": "Footstep_Metal_1.wav",
+"by": "GiocoSound",
+"part": "dev"
+},
+"421147": {
+"title": "Footstep_Metal_Crouch_1.wav",
+"by": "GiocoSound",
 "part": "dev"
 },
 "422079": {

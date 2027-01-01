@@ -9,7 +9,7 @@ import { type Cab, isCar, isHull, isSky, type KerbRide, type Ride, type SkyRide 
 import { drift, type Mood, moodAt } from './quarters';
 import { heard, LoopMusic } from './roofMusic';
 import { type Body, near, Surroundings } from './Surroundings';
-import { onCobbles } from './underfoot';
+import { underfoot } from './underfoot';
 
 /** Voices at once, all together: usually, and on a weak device. So many of them are kept for what comes and goes. */
 const MOST = 14, LEAN = 9, SPARE = 5;
@@ -163,8 +163,9 @@ export class CitySound {
 
   /** A foot of the player comes down at a height of `y`. false where the ground has no sound of its own, or that is still on its way. */
   tread(x: number, y: number, z: number, gain: number, pan: number, rate: number): boolean {
-    const desk = this.open(), { ground } = this.o; if (!desk || Math.abs(y - (ground.height(x, z) ?? Infinity)) > 0.4 || !onCobbles(ground, x, z)) return false;
-    return this.shot(desk, 'cobble', { gain, pan, rate, first: true });
+    const desk = this.open(), { ground } = this.o, on = desk && Math.abs(y - (ground.height(x, z) ?? Infinity)) < 0.4 ? underfoot(ground, x, z, !this.lean) : null;
+    if (desk && !this.cuts.has('plate')) { this.cut(desk, 'plate'); this.cut(desk, 'cobble'); } // with the first step, so that they are there when they are needed
+    return !!on && !(on === 'plate' && this.around.calm > 0.5) && this.shot(desk!, on, { gain, pan, rate, first: true });
   }
 
   /** The bell of the tram that the player drives. */

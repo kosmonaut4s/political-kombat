@@ -2,6 +2,9 @@
 
 ## 0.20.0 – in Arbeit
 
+* **Schritte auf Kopfstein und Metall:** Wo in kleinen Straßen altes Pflaster liegt, klingen die eigenen Schritte danach, Absatz und Sohle auf zwei Steinen. Die Metallplatten auf Plätzen und am Bordstein klingen hohl nach. Der Klang rechnet mit denselben Werten wie die Zeichnung des Bodens (`src/world/sound/underfoot.ts`). Dafür werden die Platten jetzt mit ganzen Zahlen gewürfelt (`StreetsDice.ts`): Sie liegen auf jeder Grafikkarte auf denselben Feldern, gleich viele wie vorher, aber auf anderen
+* **Der Lichtlauf ist zu hören:** Auf der Linie am Bordstein steigt ein elektrisches Summen mit dem gesammelten Licht an und klingt danach wieder ab
+* Die Hörprobe steht auf der Baustelle jetzt unter der Tafel statt darüber
 * **Alles klingt echt, mit einem Hauch Cyber:** Schläge, Tritte, Blöcke, Stürze, Knöpfe, Schritte auf trockenem und nassem Stein, Regen, Wind, Menschen, Wasser, Türen, Autos, Motorrad, Boote, Straßenbahn, S-Bahn, U-Bahn und Feuerwerk haben jetzt echte Aufnahmen als Kern. Darüber liegt leise die elektrische Schicht von vorher, und alle stehen in denselben Räumen, damit es wie aus einem Guss klingt. 245 Klänge in 54 Dateien aus 201 freien Aufnahmen (CC0). Das Feuerwerk ist zum Teil in Berlin-Neukölln aufgenommen
 * **Ruhiger und weniger eintönig:** Regen, Wind, Verkehr und die Arenen wiederholen sich erst nach doppelt bis viermal so langer Zeit. Die Lautstärke bleibt wie vorher, kein Klang übersteuert, an Gedenkorten bleibt es still
 * Musik, Techniken der Figuren, Rufe, Ansagen im Bahnhof und Leuchtreklame bleiben berechnet. Fehlt eine Datei, rechnet das Spiel den Klang wie bisher selbst

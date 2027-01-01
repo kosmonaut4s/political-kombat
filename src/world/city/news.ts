@@ -7,6 +7,18 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Kopfstein, Metall und Lichtlauf zum Hören',
+    points: [
+      'Deine Schritte klingen nach dem, worauf Du läufst: altes Kopfsteinpflaster in kleinen Straßen, hohle Metallplatten auf Plätzen und am Bordstein.',
+      'Rennst Du auf der Lichtlinie am Bordstein, lädst Du Dich hörbar auf: Das Summen wird lauter und höher, je mehr Licht Du sammelst.',
+    ],
+    places: [
+      { id: 'klang-kopfstein', x: 339, z: 205, heading: 3.14, title: 'Schritte auf Kopfstein', text: 'Lauf geradeaus über das alte Pflaster und danach über den Gehweg. Hörst Du den Unterschied?' },
+      { id: 'klang-metall', x: 318, z: 267, heading: 1.57, title: 'Schritte auf Metall', text: 'Lauf geradeaus: Nach ein paar Schritten kommt eine große Metallplatte mit Licht darunter. Klingt sie hohl?' },
+      { id: 'klang-lichtlauf', x: 300, z: 276.5, heading: 1.67, title: 'Lichtlauf hören', text: 'Renn geradeaus auf der leuchtenden Linie, am PC mit Umschalt. Das Summen sollte ansteigen und abklingen, sobald Du stehen bleibst.' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Berlin zum Hinhören',
     points: [
       'Berlin klingt echt: Schläge, Schritte auf trockenem und nassem Stein, Regen, Wind, Menschen, Autos, Boote, Bahnen und Feuerwerk haben jetzt echte Aufnahmen als Kern. Darüber liegt leise eine elektrische Schicht, und alles steht in denselben Räumen.',
