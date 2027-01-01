@@ -8,7 +8,7 @@ import { GROWS, LightWalk } from '@/world/view/LightWalk';
 import type { WorldSession } from '@/world/WorldSession';
 
 vi.mock('@/game/audio/AudioManager', () => ({ audio: { play: vi.fn() } }));
-const [D] = DISTRICTS, N = TILES[D.id].length, all = (on: boolean) => Array.from({ length: N }, () => on), dark = () => { const f = new LifeField(); f.set(D.id, PREVIEW[0], true, {}); return f; }, run = (f: LifeField, seconds: number) => { for (let t = 0; t < seconds; t += 0.05) f.update(0.05); };
+const [D] = DISTRICTS, N = TILES[D.id].length, all = (on: boolean) => Array.from({ length: N }, () => on), dark = () => { const f = new LifeField(); for (const d of DISTRICTS) f.set(d.id, PREVIEW[0], true, {}); return f; }, run = (f: LifeField, seconds: number) => { for (let t = 0; t < seconds; t += 0.05) f.update(0.05); };
 
 describe('where somebody has been', () => {
   it('fits into a save that has room for 12,000 letters, for this district and for ten of that size', () => { const { length } = packWalk(all(true)); expect(N).toBeGreaterThan(900); expect(length).toBeLessThan(260); expect(length * 10).toBeLessThan(2600); });
@@ -54,6 +54,13 @@ describe('the wave', () => {
     const j = city({ x: D.heart.x - 150, z: D.heart.z }); j.go(4, 0); j.mover.x += 280; j.go(4, 0); expect(j.field.walked(D.heart.x, D.heart.z)).toBe(false);
   });
   it('brings a show back once for whoever comes there', () => { const p = D.shows[0], c = city({ x: p.x - 60, z: p.z }); c.go(60, 0); expect(said.show.mock.calls.filter(([s]) => s.id === p.id)).toEqual([[p, true]]); expect(c.did).toContain(p.id); });
+  it.each(DISTRICTS.flatMap((d) => d.shows).map((p) => [p.id, p] as const))('greets whoever comes to %s once, and only when its light is on', (_, p) => {
+    for (const v of [3, 6, 20]) for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + 0.3, c = city({ x: p.x - Math.cos(a) * 60, z: p.z - Math.sin(a) * 60 }), from = said.show.mock.calls.length, lit: boolean[] = [];
+      for (let m = 0; m < 58; m++) { c.go(1, a, v); const n = said.show.mock.calls.slice(from).filter(([s]) => s.id === p.id).length; while (lit.length < n) lit.push(c.field.walked(p.x, p.z)); }
+      expect({ v, i, lit, first: said.show.mock.calls.slice(from).filter(([s]) => s.id === p.id).map(([, first]) => first as boolean) }).toEqual({ v, i, lit: [true], first: [true] });
+    }
+  });
   it('celebrates the whole district once, and saves it', () => {
     const c = city({ x: D.heart.x - 220, z: D.heart.z - 220 }); for (let z = -220; z <= 220; z += 34) { c.mover.z = D.heart.z + z; c.go(440, (((z + 220) / 34) % 2) * Math.PI, 30); } expect(said.whole).toHaveBeenCalledTimes(1); expect(c.field.explored(D.id)).toBe(1); c.w.dispose(); expect(explored(readWalk(D.id, (said.keep.mock.lastCall![0] as Record<string, string>)[D.id]))).toBe(1);
   });
