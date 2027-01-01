@@ -7,7 +7,9 @@ export type CityId =
   | 'wind' | 'draught' | 'rain' | 'leaves' | 'roof' | 'traffic' | 'crowd' | 'water' | 'crickets' | 'neon' | 'vent' | 'stall' | 'rotor'
   | 'moto' | 'bike' | 'scooter' | 'tyres' | 'taxi' | 'rails' | 'boat' | 'patrol' | 'start' | 'brake'
   | 'car' | 'bus' | 'flyer' | 'sbahn' | 'siren' | 'tram' | 'station' | 'clock' | 'pigeons' | 'beep' | 'sayM' | 'sayF' | 'laughM' | 'laughF' | 'boom' | 'crackle'
-  | 'holo' | 'factory' | 'throng' | 'grid' | 'advert' | 'clank' | 'hall' | 'metro' | 'steps' | 'whine' | 'doors' | 'warn' | 'horn' | 'squeal';
+  | 'holo' | 'factory' | 'throng' | 'grid' | 'advert' | 'clank' | 'hall' | 'metro' | 'steps' | 'whine' | 'doors' | 'warn' | 'horn' | 'squeal'
+  | 'cobble' | 'plate' | 'glide'
+  | 'drone' | 'swarm' | 'brush' | 'servo' | 'snap';
 
 interface Recipe {
   /** of a loop without the overlap for its seam */
@@ -468,6 +470,66 @@ export const CITY: Record<CityId, Recipe> = {
     seconds: 3.4, variants: 2, level: 0.2, rate: 22050, room: 'hall', build(b, _, variant) {
       const f = variant ? 0.88 : 1; for (const [hz, gain] of [[2210, 0.2], [2950, 0.1], [4120, 0.05]] as const) b.tone({ f: [[0, hz * f * 1.03], [2, hz * f], [2.9, hz * f * 0.93]], dur: 2.9, gain, shape: 'swell', attack: 1.5, vib: [11, 14], wet: 0.4 });
       b.noise({ colour: 'pink', dur: 3, gain: 0.3, shape: 'swell', attack: 1.4, bp: [[0, 900], [3, 380]], q: 0.8, wet: 0.3 });
+    },
+  },
+  // ------------------------------------------------ below the own feet
+  // a shoe on old round stones, wet from the rain: the heel finds one of them, the tread slips off the next
+  cobble: {
+    seconds: 0.3, variants: 6, level: 0.2, rate: 32000, build(b) {
+      const r = b.rng, k = r.range(0.88, 1.14), late = r.range(0.055, 0.09);
+      b.tone({ type: 'triangle', f: sweep(240 * k, 110 * k, 0.02), dur: 0.06, gain: 0.9, attack: 0.0008 }); b.noise({ dur: 0.02, gain: 0.8, bp: sweep(1500 * k, 800 * k, 0.014), q: 1.6, attack: 0.0004 });
+      b.tone({ type: 'triangle', at: late, f: sweep(330 * k, 190 * k, 0.014), dur: 0.035, gain: 0.45, attack: 0.001 }); b.noise({ colour: 'pink', at: late, dur: 0.05, gain: 0.5, bp: 900 * k, q: 1.2, attack: 0.002 });
+      taps(b, 0.26, { count: 8, gain: 0.25, low: 1400, high: 5200, long: 0.012, q: 2, from: 0.03, late: 1.6 });
+    },
+  },
+  // on a plate of metal with nothing below it: it gives a little and rings
+  plate: {
+    seconds: 0.5, variants: 6, level: 0.2, rate: 32000, build(b) {
+      const k = b.rng.range(0.94, 1.07); b.tone({ type: 'triangle', f: sweep(190 * k, 120 * k, 0.03), dur: 0.11, gain: 0.9, attack: 0.001 }); b.noise({ dur: 0.016, gain: 0.7, bp: 1900 * k, q: 1.3, attack: 0.0004 });
+      for (const [f, dur, gain] of [[352, 0.34, 0.3], [571, 0.26, 0.2], [883, 0.18, 0.12], [1460, 0.1, 0.07]] as const) b.tone({ f: f * k * b.rng.range(0.99, 1.01), dur, gain, attack: 0.001 });
+    },
+  },
+  // the light of the kerb in whoever runs along it. The game turns it up and higher while it gathers
+  glide: {
+    seconds: 6.3, variants: 1, level: 0.03, rate: 32000, loop: true, build(b, dur) {
+      hum(b, dur, [[220, 0.2], [220.6, 0.18], [330, 0.1]], { type: 'sawtooth', lp: 1500, am: [beat(7, dur), 0.3] }); hum(b, dur, [[440, 0.1], [660.5, 0.06], [1320, 0.025]]);
+      b.noise({ colour: 'pink', dur, gain: 0.12, shape: 'hold', attack: 0.01, bp: 3600, q: 4 });
+      taps(b, dur, { count: 90, gain: 0.3, low: 2600, high: 8200, long: 0.014, q: 3 });
+    },
+  },
+  // ------------------------------------------------ what flies and works there
+  // four rotors that never quite agree, and the air they throw down. The game turns it lower for who carries something, and higher the faster it is
+  drone: {
+    seconds: 4.7, variants: 1, level: 0.03, rate: 22050, loop: true, build(b, dur) {
+      hum(b, dur, [[209, 0.17], [215, 0.18], [219, 0.16], [226, 0.15]], { type: 'sawtooth', lp: 1700 }); hum(b, dur, [[548, 0.08], [561, 0.07], [1290, 0.025]], { type: 'triangle' });
+      b.noise({ colour: 'pink', dur, gain: 0.3, shape: 'hold', attack: 0.01, bp: 2300, q: 0.6, am: [beat(11, dur), 0.25] });
+    },
+  },
+  // hundreds of small ones at once: no single rotor is heard any more, only the whole cloud
+  swarm: {
+    seconds: 6.1, variants: 1, level: 0.03, rate: 22050, loop: true, build(b, dur) {
+      const r = b.rng; hum(b, dur, Array.from({ length: 14 }, () => [r.range(340, 760), r.range(0.03, 0.07)] as const), { type: 'sawtooth', lp: 2600 }); hum(b, dur, [[880, 0.04], [1320, 0.025], [1762, 0.015]]);
+      bed(b, dur, { colour: 'pink', gain: 0.2, low: 1500, high: 2900, q: 0.8, step: 0.5 });
+    },
+  },
+  // two round brushes on wet stones, and the motor above them
+  brush: {
+    seconds: 3.9, variants: 1, level: 0.03, rate: 22050, loop: true, build(b, dur) {
+      b.noise({ colour: 'pink', dur, gain: 0.5, shape: 'hold', attack: 0.01, bp: 2700, q: 0.7, am: [beat(3.1, dur), 0.4] }); b.noise({ colour: 'pink', dur, gain: 0.25, shape: 'hold', attack: 0.01, bp: 700, q: 0.8, am: [beat(6.2, dur), 0.3] });
+      hum(b, dur, [[146, 0.14], [292, 0.07], [585, 0.03]], { type: 'triangle' });
+    },
+  },
+  // a small motor with a gear: what the robots roll on and with what they move
+  servo: {
+    seconds: 3.3, variants: 1, level: 0.03, rate: 22050, loop: true, build(b, dur) {
+      hum(b, dur, [[294, 0.2], [441, 0.1], [588, 0.08], [1323, 0.03]], { type: 'triangle' }); b.noise({ colour: 'pink', dur, gain: 0.16, shape: 'hold', attack: 0.01, bp: 1700, q: 1.4, am: [beat(19, dur), 0.4] });
+    },
+  },
+  // a plate of a car body finds its place and locks
+  snap: {
+    seconds: 0.3, variants: 4, level: 0.25, rate: 32000, build(b) {
+      const k = b.rng.range(0.9, 1.12); b.noise({ dur: 0.008, gain: 0.7, bp: 3400 * k, q: 1.4, attack: 0.0004 }); b.tone({ type: 'triangle', at: 0.014, f: sweep(420 * k, 190 * k, 0.02), dur: 0.06, gain: 0.8, attack: 0.0008 });
+      b.noise({ at: 0.014, dur: 0.02, gain: 0.6, bp: 1500 * k, q: 1.2, attack: 0.0005 }); for (const [f, dur, gain] of [[1180, 0.14, 0.1], [2460, 0.09, 0.05]] as const) b.tone({ at: 0.014, f: f * k, dur, gain, attack: 0.001 });
     },
   },
 };

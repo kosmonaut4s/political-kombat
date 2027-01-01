@@ -1,4 +1,4 @@
-import { SURF, SURF_STEP } from '../city/format';
+import { SURF, SURF_LAYERS, SURF_STEP } from '../city/format';
 import { CELLS, CHUNK, type Chunk, chunkOf, inHole, keyOf, type Solid, type Thing } from './chunk';
 
 const SIDE = CHUNK / CELLS;
@@ -65,10 +65,12 @@ export class Ground {
   }
 
   /** Metres from the kerb, positive on the road; null where the ground has no picture that says so, and below the city. */
-  kerb(x: number, z: number): number | null {
+  kerb(x: number, z: number): number | null { return this.metres(x, z, 'road'); }
+  /** The same for the edge of the green and of the water, and metres from the middle of the road on both sides of it. */
+  metres(x: number, z: number, layer: (typeof SURF_LAYERS)[number]): number | null {
     const cx = chunkOf(x), cz = chunkOf(z), s = this.deep ? null : this.pieces.get(keyOf(cx, cz))?.chunk.city?.a.surf; if (!s) return null;
-    const u = (x - cx * CHUNK) * 2, v = (z - cz * CHUNK) * 2, i = Math.min(SURF - 2, Math.floor(u)), j = Math.min(SURF - 2, Math.floor(v)), a = u - i, b = v - j, k = j * SURF + i;
-    return ((s[k] * (1 - a) + s[k + 1] * a) * (1 - b) + (s[k + SURF] * (1 - a) + s[k + SURF + 1] * a) * b - 128) / SURF_STEP;
+    const u = (x - cx * CHUNK) * 2, v = (z - cz * CHUNK) * 2, i = Math.min(SURF - 2, Math.floor(u)), j = Math.min(SURF - 2, Math.floor(v)), a = u - i, b = v - j, k = (SURF_LAYERS.indexOf(layer) * SURF + j) * SURF + i;
+    return ((s[k] * (1 - a) + s[k + 1] * a) * (1 - b) + (s[k + SURF] * (1 - a) + s[k + SURF + 1] * a) * b - (layer === 'lane' ? 0 : 128)) / SURF_STEP;
   }
 
   /** Calls `fn` for every solid whose outline is closer than `r`. The edge is only valid during the call. */

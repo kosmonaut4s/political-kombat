@@ -2,6 +2,11 @@
 
 ## 0.20.0 – in Arbeit
 
+* **Drohnen sind zu hören:** Paketdrohne, Pressedrohne, Kameradrohne und die Drohnen der Mitspieler summen dort, wo sie fliegen, mit der Entfernung leiser, beim Näherkommen höher, mit Paket tiefer. Kern ist die Aufnahme einer echten Drohne. Ein Schwarm ist immer nur ein Klang. An Gedenkorten bleibt alles davon still
+* **Arbeitsroboter und Robotertaxi klingen:** Kehrroboter bürsten, die anderen surren beim Fahren, und die Platten des Taxis rasten in dem Moment ein, in dem man es sieht, auch auf dem Rückweg
+* **Schritte auf Kopfstein und Metall:** Wo in kleinen Straßen altes Pflaster liegt, klingen die eigenen Schritte danach, Absatz und Sohle auf zwei Steinen. Die Metallplatten auf Plätzen und am Bordstein klingen hohl nach. Der Klang rechnet mit denselben Werten wie die Zeichnung des Bodens (`src/world/sound/underfoot.ts`). Dafür werden die Platten jetzt mit ganzen Zahlen gewürfelt (`StreetsDice.ts`): Sie liegen auf jeder Grafikkarte auf denselben Feldern, gleich viele wie vorher, aber auf anderen
+* **Der Lichtlauf ist zu hören:** Auf der Linie am Bordstein steigt ein elektrisches Summen mit dem gesammelten Licht an und klingt danach wieder ab
+* Die Hörprobe steht auf der Baustelle jetzt unter der Tafel statt darüber
 * **Amt, Stromkasten und Hauptschalter der Lichtgeschichte neu gebaut:** Schalter aus Eiche und Messing mit Aktenschubladen, Telefon, Klingel und Antrag auf Licht; Stromkasten aus genietetem Eisen mit Schiefertafel, Kupferschienen und zwölf Sicherungen; Hauptschalter als Schalttafel mit Zeigern und lebender Kurve. Gebaut in Blender, dazu acht freie Modelle (CC0, siehe ASSET_REGISTER.md). Nah und fern je ein Modell, auf NIEDRIG mit kleineren Bildern
 * **Sprechblasen weichen den Anzeigen aus:** Liegt eine Anzeige oder die Minikarte über der Blase, rutscht sie weich daneben, am Computer und am Handy im Querformat
 * **Litauisch und Russisch:** Zwei neue Sprachen in den Einstellungen, Litauisch in der Sprache junger Gamer, Russisch locker und per Du. Übersetzt ist alles, was das Spiel sagt oder zeigt, auch Leuchtschilder, Plakate, Hologramme und Anzeigen in der Stadt. Gedenkorte, Kirchen, Datenschutz und Fehlermeldungen sind in beiden Sprachen sachlich. Straßennamen und die Schilder der U-Bahnhöfe bleiben deutsch. Deutsch bleibt die Voreinstellung
