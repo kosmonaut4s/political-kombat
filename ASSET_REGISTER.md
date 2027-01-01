@@ -214,6 +214,19 @@ Lizenztext von world-atlas (ISC):
 > TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 > THIS SOFTWARE.
 
+## Raumhafen und Rakete
+
+| Dateien | Herkunft | Rechte | Bearbeitung |
+| --- | --- | --- | --- |
+| `assets/rocket/rocket.glb` (Rakete) | mint.gg/free-3d-models/rocket-with-side-boosters, 1879588 Byte, sha256 45b29718421f2ff3b311c9c6279ac3105348bb1da0accaeccfb7ed319436b6f6, geladen am 02.01.2027 ohne Anmeldung | CC0 1.0 laut Angabe der Seite, Nennung nicht nötig | mit `tools/rocket/parts.py` auf Maß gebracht, Bilder als WebP |
+| `assets/rocket/engine.glb` (Triebwerk) | mint.gg/free-3d-models/jet-engine-turbofan, 1548720 Byte, sha256 2064acbeed5ee18b04e1448af8c21f63f7b853129c69a44611f3aae084bb4675, geladen am 02.01.2027 ohne Anmeldung | CC0 1.0 laut Angabe der Seite, Nennung nicht nötig | mit `tools/rocket/parts.py` auf Maß gebracht, Bilder als WebP |
+| `assets/rocket/panel.glb` (Bordcomputer und Startpult) | mint.gg/free-3d-models/sci-fi-control-panel, 2008064 Byte, sha256 a3ed6512cac4d30a41f2d31dc875c03d666d3a018ff3622b995e8d3f5932b829, geladen am 02.01.2027 ohne Anmeldung | CC0 1.0 laut Angabe der Seite, Nennung nicht nötig | mit `tools/rocket/parts.py` auf Maß gebracht, Bilder als WebP |
+| `assets/rocket/helmet.glb` (Helm) | mint.gg/free-3d-models/sci-fi-astronaut-helmet, 1262592 Byte, sha256 5cbd7f2f2016fda87964306368e37a0333ec459222d251a7c814abb48e06d2b3, geladen am 02.01.2027 ohne Anmeldung | CC0 1.0 laut Angabe der Seite, Nennung nicht nötig | mit `tools/rocket/parts.py` auf Maß gebracht, Bilder als WebP |
+| `assets/rocket/oxygen.glb` (Sauerstoff) | mint.gg/free-3d-models/sci-fi-oxygen-tank, 1999184 Byte, sha256 2d585941602af6003dc8e65c4adcd66d476e41fdbdfeb682d3fef855c581a0a7, geladen am 02.01.2027 ohne Anmeldung | CC0 1.0 laut Angabe der Seite, Nennung nicht nötig | mit `tools/rocket/parts.py` auf Maß gebracht, Bilder als WebP |
+| `assets/rocket/suit.glb` (Raumanzug) | mint.gg/free-3d-models/orange-spacesuit-astronaut, 1939208 Byte, sha256 1776641e3ba4ce342be3d5b13f0d766a8ebf3c2a1ee24c29279185bddf6d6d73, geladen am 02.01.2027 ohne Anmeldung | CC0 1.0 laut Angabe der Seite, Nennung nicht nötig | mit `tools/rocket/suit.py` und `tools/rocket/rig.mjs` an das Skelett der Helden gebunden |
+| `assets/rocket/tower.glb` (Startturm) | NASA 3D Resources, „Mobile Launcher (assembled)“, 198480 Byte, sha256 411ad36727a4290123431e77ca7a4622dcd534e2e76eb1134dc19fc07dd5be65, geladen am 02.01.2027 ohne Anmeldung | laut NASA frei und ohne Urheberrecht; Name, Logo und Abzeichen der NASA sind geschützt und hier nicht zu sehen | mit `tools/rocket/tower.py` vereinfacht und verkleinert, ohne Bilder; Lack, Rost und Licht rechnet das Spiel |
+| `assets/rocket/pixel.json` (Würfelrakete) | eigenes Modell aus PixelMine (Projektinhaber) | eigener Inhalt | mit `tools/rocket/pixel.mjs` aus dem Bauplan ausgelesen |
+
 ## Baustelle (nur Entwicklung)
 
 Nicht Teil einer veröffentlichten Fassung. Geladen am 31.12.2026, siehe `tools/site/README.md`.

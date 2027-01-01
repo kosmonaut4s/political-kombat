@@ -2,6 +2,7 @@
 
 ## 0.21.0 – in Arbeit
 
+* **Raketenflug zwischen PixelMine und Berlin (Prototyp):** Am Spreebogen steht ein Raumhafen mit Startturm. Die Rakete entsteht in fünf Schritten: Triebwerk und Bordcomputer suchen, Tank für drei Aufträge, Hilfsraketen für vier Siege auf der Straße, Hitzeschild für einen Sieg in der Arena. Dazu Raumanzug, Helm und Sauerstoff aus der Stadt. Was fehlt, steht als Hologramm auf dem Turm. Start und Landung sind Filme in der Stadt, dazwischen liegt ein Flug, auf dem die Würfelrakete zur echten wird und umgekehrt (`src/world/view/FlightView.ts`). Zwischen den Spielen reist nur, wer fliegt: Gegenstände und Credits bleiben, wo sie sind. Andere Spieler sehen Raketenbau und Raumanzug noch nicht
 * **Der Brunnen am Alexanderplatz ist zu hören:** Aufnahmen von drei echten Springbrunnen, lauter, je näher man kommt, bis etwa 45 Meter vom Rand. Er klingt nur, solange Wasser läuft, also erst nach der Reparatur
 * **Schritte auf Gras:** Auf Wiesen klingen die eigenen Schritte nach nassem Gras, in sechs Fassungen. Wo ein Grünstreifen über einer Metallplatte am Bordstein liegt, klingt es jetzt nach Gras, wie man es sieht, und nicht mehr nach Metall
 * **Behoben:** Beim Fliegen blitzten schwarze Dreiecke über den Dächern auf. An 6.340 Ecken steiler Dächer teilte die Zeichnung durch null

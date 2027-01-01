@@ -53,7 +53,10 @@ const heroOf = (a: StoryAvatar) => HEROES.find((h) => h.id === a.hero);
 export const avatarName = (a: StoryAvatar) => tr(heroOf(a)?.name ?? '') || (a.name.replace(JOINER, '').trim() ? a.name.trim() : DEFAULT_AVATAR.name);
 export const appearance = (a: StoryAvatar) => a.hero ? `hero:${a.hero}` : [a.body, a.face, a.hair, a.hairColor, a.skin, a.cut, a.outfitColor].join(':');
 
-export function avatarConfig(a: StoryAvatar): CharacterConfig {
+/** The space suit from the rocket of Berlin. It is worn over whatever somebody looks like, and only in the city: whoever shows the city puts it on and takes it off again. */
+export const space = { on: false };
+export const avatarConfig = (a: StoryAvatar): CharacterConfig => { const c = ownConfig(a); return space.on ? { ...c, model: 'assets/rocket/suit.glb', look: { own: true }, outfits: [{ ...c.outfits[0], id: 'raumanzug', native: true }] } : c; };
+function ownConfig(a: StoryAvatar): CharacterConfig {
   const hero = heroOf(a);
   if (hero) return { ...heroConfig(hero), id: STORY_HERO };
   const name = avatarName(a), skin = SKIN_COLORS[a.skin], hairColor = HAIR_COLORS[a.hairColor][1], [color, jacket] = OUTFIT_COLORS[a.outfitColor];

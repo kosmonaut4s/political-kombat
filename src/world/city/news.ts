@@ -7,13 +7,17 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
-    version: '0.21.0', title: 'Brunnen und Gras zum Hören',
+    version: '0.21.0', title: 'Mit der Rakete in die Pixelwelt',
     points: [
+      'Am Spreebogen steht ein Raumhafen mit einem 42 Meter hohen Startturm. Am Startpult übernimmst Du die Baustelle und baust die Rakete in fünf Schritten. Was noch fehlt, siehst Du als Hologramm.',
+      'Zum Fliegen brauchst Du Raumanzug, Helm und Sauerstoff. Sie liegen in der Stadt, andere Teile gibt es für Aufträge, Straßenkämpfe und einen Sieg in der Arena.',
+      'Der Flug führt zur Lobby-Insel oder nach Litauen in PixelMine und zurück. In der Mitte zerfällt die Rakete in Würfel, oder die Würfel werden zur echten Rakete.',
       'Der Brunnen der Völkerfreundschaft am Alexanderplatz rauscht und plätschert. Je näher Du kommst, desto lauter wird er. Solange er kaputt ist, bleibt er still: Bring ihm zuerst das Licht zurück.',
       'Auf Wiesen klingen Deine Schritte weich und nass. Auf den Wegen daneben bleiben sie hart.',
       'Am Himmel blitzen keine schwarzen Dreiecke mehr auf, wenn Du über die Dächer fliegst.',
     ],
     places: [
+      { id: 'raumhafen', x: -428, z: -302, heading: 3.14, title: 'Raumhafen Berlin-Mitte', text: 'Übernimm am Startpult die Baustelle. Steht die Rakete als Hologramm auf dem Turm? Als Admin baust Du sie im Admin Center sofort fertig.' },
       { id: 'klang-brunnen', x: 2387, z: -259, heading: -1.57, title: 'Brunnen hören', text: 'Geh auf den Brunnen zu und wieder weg. Wird das Wasser lauter und leiser? Bleibt es still, ist er noch nicht repariert.' },
       { id: 'klang-gras', x: -34, z: 328, heading: 1.57, title: 'Schritte auf Gras', text: 'Lauf geradeaus vom Weg auf die Wiese. Hörst Du, wie die Schritte weich werden?' },
     ],

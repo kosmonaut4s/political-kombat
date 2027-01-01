@@ -51,6 +51,7 @@ import type { WorldSession } from '@/world/WorldSession';
 import { effort, useEnergy } from '@/store/energy';
 import { LEVELS } from '@/store/guide';
 import { arenaEnds } from '@/store/arenaWins';
+import { useRocket } from '@/store/rocket';
 import { enterArena } from '@/store/arenas';
 import { applyRule, DEPARTURE, signal, WARNINGS } from '@/world/fight/arenaRules';
 import { ChallengeCard, Stake } from './ChallengeCard';
@@ -106,7 +107,7 @@ function Bout({ others, world, rivals, rival, spot, passer, net, films: filmed, 
   const [stage, setStage] = useState<Stage>('loading'), [progress, setProgress] = useState(0), [error, setError] = useState(''), [session, setSession] = useState<FightSession | null>(null);
   const [overlay, setOverlay] = useState<'none' | 'menu' | 'moves'>('none'), [phase, setPhase] = useState<Phase | null>(null), [great, setGreat] = useState(false), [result, setResult] = useState<{ winner: number; best: number; cheated: boolean; credits?: number; /** why it has brought nothing */ why?: string } | null>(null);
   /** credits change hands once in a fight, however it ends */
-  const settled = useRef(false), settle = useCallback((winner: number): Promise<Moved> | undefined => { if (!passer || settled.current || useCheats.getState().used) return undefined; settled.current = true; if (passer.arena) { arenaEnds(passer.arena, winner === 0); if (!passer.arena.pays) return Promise.resolve({ n: 0, why: UNPAID }); } return winner === 0 || winner === 1 ? claim(passer.masked ? 'masked' : passer.how, winner === 0) : Promise.resolve({ n: 0, why: '' }); }, [passer]), boss: [boolean, boolean] = [false, !!passer?.masked];
+  const settled = useRef(false), settle = useCallback((winner: number): Promise<Moved> | undefined => { if (!passer || settled.current || useCheats.getState().used) return undefined; settled.current = true; if (passer.arena) { if (winner === 0) useRocket.getState().count('arena'); arenaEnds(passer.arena, winner === 0); if (!passer.arena.pays) return Promise.resolve({ n: 0, why: UNPAID }); } return winner === 0 || winner === 1 ? claim(passer.masked ? 'masked' : passer.how, winner === 0) : Promise.resolve({ n: 0, why: '' }); }, [passer]), boss: [boolean, boolean] = [false, !!passer?.masked];
   const bout = passer?.arena, call = useRef<HTMLParagraphElement>(null);
   /** the film stays until the world is back: its last picture lies behind the result */
   const [gr, setGr] = useState<GameRenderer | null>(null), [film, setFilm] = useState<CityScene | null>(null), [rolling, setRolling] = useState(false);
