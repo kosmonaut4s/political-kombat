@@ -20,7 +20,7 @@
 .scout-cell::after { content: ''; position: absolute; top: 25%; right: -5px; width: 3px; height: 50%; background: var(--hue); }
 .scout-cell i { display: block; height: 100%; background: var(--hue); transform-origin: 0 50%; }
 .scout-cell i[data-low='true'] { background: #ff4a5c; animation: scout-blink 0.7s steps(2, jump-none) infinite; }
-.scout-task { position: absolute; inset-inline: 1rem; bottom: calc(var(--safe-b) + 9.2rem); display: grid; place-items: center; text-align: center; }
+.scout-task { position: absolute; inset-inline: 1rem; bottom: calc(var(--safe-b) + 11rem); display: grid; place-items: center; text-align: center; }
 .scout[data-touch] .scout-task { top: calc(var(--safe-t) + 20vh); bottom: auto; inset-inline: 22vw; }
 .scout-task .tabular-nums { flex: none; white-space: nowrap; }
 .scout-arrow { flex: none;  width: 0; height: 0; border: 0.42em solid transparent; border-bottom: 1.05em solid var(--hue); border-top: 0; filter: drop-shadow(0 0 5px var(--hue)); }
@@ -28,6 +28,8 @@
 .scout .scout-task:has(.scout-note) { inset-inline: calc(var(--safe-l) + clamp(1.5rem, 7vmin, 4rem)) auto; bottom: calc(var(--safe-b) + clamp(1.5rem, 7vmin, 4rem)); max-width: min(23rem, 32vw); text-align: left; }
 /* with a mouse the map has the lower left, and nobody drives meanwhile: the lower right is free */
 .scout:not([data-touch]) .scout-task:has(.scout-note) { inset-inline: auto calc(var(--safe-r) + clamp(1.5rem, 7vmin, 4rem)); }
+/* in a narrow window the button moves to the right of the map, as in map.css: the line goes with it, and the note stands above it */
+@media (max-width: 1500px) { .scout:not([data-touch]) .scout-task:not(:has(.scout-note)) { padding-left: calc(var(--mini-w) + 1.5rem); } .scout:not([data-touch]) .scout-task:has(.scout-note) { bottom: calc(var(--safe-b) + 11rem); } }
 @keyframes scout-note { from { opacity: 0; transform: translateY(14px); } }
 @media (max-height: 480px) { .scout[data-touch] .scout-task { inset-inline: 30vw; } .scout[data-touch] .scout-task:has(.scout-note) { top: calc(var(--safe-t) + 3.6rem); bottom: auto; inset-inline: calc(var(--safe-l) + 1.7rem) auto; max-width: 40vw; } .scout-note { padding: 0.5rem 0.9rem; font-size: 0.86rem; } }
 @media (prefers-reduced-motion: reduce) { .scout-noise, .scout-rec::before, .scout-cell i, .scout-note { animation: none !important; } }
