@@ -17,6 +17,19 @@ export const NEWS: readonly News[] = [
     ],
   },
   {
+    version: '0.20.0', title: 'Alle Häuser neu',
+    points: [
+      'Alle Häuser in Berlin sind neu: Putz, Sandstein, Klinker, Beton, Blech und Dachziegel stammen von echten Fotos, und jede Bauart hat ihr eigenes Gesicht. Das gilt für jedes Haus in jedem Viertel, bis zum Horizont.',
+      'Die Fassaden haben Tiefe: Erker, Gesimse mit Zahnschnitt, Giebel über den Fenstern, Türrahmen, Fallrohre und Gauben im Dach. Am Plattenbau siehst Du die Fugen, am Bürohaus die Rippen aus Metall.',
+      'Jedes Haus hat eine echte Tür mit Hausnummer, Klingel und Lampe, und jeder Laden seinen Eingang. Auf den Dächern stehen Schornsteine, Solarzellen, Antennen, Treppenhäuser und Rechner, an den Balkonen blühen Geranien.',
+      'Licht sitzt jetzt im Haus statt davor: Es kommt aus Fugen und hinter Gesimsen hervor und streift über den Stuck. Große Lichtbilder tragen nur noch einzelne Häuser, dafür fallen sie auf.',
+    ],
+    places: [
+      { id: 'haus-erker', x: 2445.2, z: 859.9, heading: 2.4, title: 'Neue Häuser mit Erkern', text: 'Schau an den Häusern hoch: Erker, Gesims und Giebel stehen wirklich vor der Wand. Geh dann dicht heran, der Putz hat Körnung und Risse.' },
+      { id: 'haus-kreuzberg', x: 2306.6, z: 1921.0, heading: -2.98, title: 'Neue Häuser in Kreuzberg', text: 'Vergleiche die Häuser nebeneinander: Klinker, Putz und Beton, jedes anders gegliedert, das Licht versteckt hinter den Gesimsen.' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Berlin unter Deinen Füßen',
     points: [
       'Die Lichtlinie am Bordstein hat jetzt eine Aufgabe: Sie zeigt Dir den Weg. Hast Du ein Ziel, wird sie grün, und Lichter laufen darauf zu. Ohne Ziel führt sie Dich zur nächsten dunklen Stelle, die Du reparieren kannst.',

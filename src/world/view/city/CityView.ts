@@ -16,6 +16,7 @@ import { Air } from './Air';
 import { Arenas } from './Arenas';
 import { baking } from './bake';
 import { Buildings } from './Buildings';
+import { stuffCame } from './BuildingsStuff';
 import { Carpet } from './Carpet';
 import { aloft, CityLights } from './CityLights';
 import { Cars } from './Cars';
@@ -190,6 +191,7 @@ export class CityView implements View {
   async hurry(lens: PerspectiveCamera): Promise<void> {
     this.mark(); this.people.hasten(lens); this.sky.hasten();
     while (this.due.length) { this.build(8); await breath(); }
+    await stuffCame(); // or the houses would stand there smooth at first
     const sheets = new Set<Texture>(), take = (v: unknown) => { const t = v as Texture | null; if (t?.isTexture && t.version && !t.isRenderTargetTexture) sheets.add(t); };
     this.world.traverse((o) => { for (const m of ([] as Material[]).concat((o as Mesh).material ?? [])) { for (const v of Object.values(m)) take(v); for (const { value } of Object.values((m as ShaderMaterial).uniforms ?? {})) take(value); } });
     await this.gr.upload(sheets); await this.warm(lens, true);
