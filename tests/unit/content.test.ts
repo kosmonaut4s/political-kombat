@@ -101,7 +101,7 @@ describe('assets', () => {
     ...HAIR.filter(Boolean).map((h) => `hair_${h}`),
     ...CUTS.flatMap((_, i) => ['suit_mask', 'suit_detail'].map((name) => `${name}${i ? `_${i}` : ''}`)),
   ].map((n) => `assets/textures/${n}.webp`));
-  const storyAsset = (f: string) => f.startsWith('assets/story/') || avatarTextures.has(f), cityAsset = (f: string) => /^assets\/(world|shops)\//.test(f), carAsset = (f: string) => f.startsWith('assets/cars/'), robotAsset = (f: string) => f.startsWith('assets/robot/'), signalAsset = (f: string) => f.startsWith('assets/signal/'), clockAsset = (f: string) => f.startsWith('assets/worldclock/'), worksAsset = (f: string) => f.startsWith('assets/works/'), festAsset = (f: string) => f.startsWith('assets/fest/'), taleAsset = (f: string) => f.startsWith('assets/tale/'), domesAsset = (f: string) => f.startsWith('assets/domes/'), fountainAsset = (f: string) => f.startsWith('assets/fountain/'), groundAsset = (f: string) => f.startsWith('assets/ground/'), photoAsset = (f: string) => f.startsWith('assets/ui/berlin/'), underAsset = (f: string) => f.startsWith('assets/under/'), skyAsset = (f: string) => f.startsWith('assets/sky/'), peopleAsset = (f: string) => f.startsWith('assets/people/'), heroAsset = (f: string) => f.startsWith('assets/heroes/') || f.startsWith('assets/ui/hero_'), houseAsset = (f: string) => f.startsWith('assets/houses/');
+  const storyAsset = (f: string) => f.startsWith('assets/story/') || avatarTextures.has(f), cityAsset = (f: string) => /^assets\/(world|shops)\//.test(f), carAsset = (f: string) => f.startsWith('assets/cars/'), robotAsset = (f: string) => f.startsWith('assets/robot/'), taxiAsset = (f: string) => f.startsWith('assets/taxi/'), workersAsset = (f: string) => f.startsWith('assets/workers/'), dronesAsset = (f: string) => f.startsWith('assets/drones/'), signalAsset = (f: string) => f.startsWith('assets/signal/'), clockAsset = (f: string) => f.startsWith('assets/worldclock/'), groundAsset = (f: string) => f.startsWith('assets/ground/'), worksAsset = (f: string) => f.startsWith('assets/works/'), festAsset = (f: string) => f.startsWith('assets/fest/'), taleAsset = (f: string) => f.startsWith('assets/tale/'), domesAsset = (f: string) => f.startsWith('assets/domes/'), fountainAsset = (f: string) => f.startsWith('assets/fountain/'), photoAsset = (f: string) => f.startsWith('assets/ui/berlin/'), underAsset = (f: string) => f.startsWith('assets/under/'), skyAsset = (f: string) => f.startsWith('assets/sky/'), peopleAsset = (f: string) => f.startsWith('assets/people/'), heroAsset = (f: string) => f.startsWith('assets/heroes/') || f.startsWith('assets/ui/hero_'), houseAsset = (f: string) => f.startsWith('assets/houses/');
   it('every file is listed in the asset register', () => {
     const doc = readFileSync(new URL('../../ASSET_REGISTER.md', import.meta.url), 'utf8');
     const globs = [...doc.matchAll(/`(assets\/[^`]*\*[^`]*)`/g)].map(([, p]) => new RegExp(`^${p.replaceAll('.', '\\.').replaceAll('*', '[^/]*')}$`));
@@ -121,7 +121,7 @@ describe('assets', () => {
     // phone had to work out for itself before, right when the menu was to move
     // 0.9.2: one more for the instruments of the new tunes; a file is only fetched for the tune that needs it
     // 0.20: three more for the recordings under the sounds (see below); a place or a car is only fetched once it is to be heard
-    expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !carAsset(f) && !robotAsset(f) && !worksAsset(f) && !clockAsset(f) && !signalAsset(f) && !festAsset(f) && !taleAsset(f) && !skyAsset(f) && !underAsset(f) && !domesAsset(f) && !fountainAsset(f) && !groundAsset(f) && !houseAsset(f) && !photoAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(44);
+    expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !carAsset(f) && !robotAsset(f) && !taxiAsset(f) && !workersAsset(f) && !dronesAsset(f) && !worksAsset(f) && !clockAsset(f) && !signalAsset(f) && !groundAsset(f) && !festAsset(f) && !taleAsset(f) && !skyAsset(f) && !underAsset(f) && !domesAsset(f) && !fountainAsset(f) && !houseAsset(f) && !photoAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(44);
     // the city is only loaded by whoever goes there, piece by piece around the player
     expect(size(files.filter(cityAsset))).toBeLessThan(27);
     // the vehicles: the cars in one file and one picture, tram and boats (0.18.0, some 1.2) in another; four more of our own (0.18.0) take 0.9;
@@ -129,6 +129,12 @@ describe('assets', () => {
     expect(size(files.filter(carAsset))).toBeLessThan(4.9);
     // the delivery robot (0.19.0), one model and two pictures for all of them, fetched once somebody is in the city
     expect(files.filter(robotAsset).sort()).toEqual(['assets/robot/robot-n.webp', 'assets/robot/robot.glb', 'assets/robot/robot.webp']); expect(size(files.filter(robotAsset))).toBeLessThan(1.4);
+    // the robot taxi (0.20.0), fetched once somebody is in the city; the version for close by is left out on low graphics
+    expect(files.filter(taxiAsset).sort()).toEqual(['assets/taxi/taxi-near.bin', 'assets/taxi/taxi.bin']); expect(size(files.filter(taxiAsset))).toBeLessThan(1.1);
+    // five kinds of robots at work (0.20.0): the shape and two pictures of each, and the megaphone of one of them, fetched once somebody is in the city
+    expect(files.filter(workersAsset)).toHaveLength(17); expect(size(files.filter(workersAsset))).toBeLessThan(1.3);
+    // the drones, their ports and the presents they bring: each of them is fetched when it is seen for the first time
+    expect(files.filter(dronesAsset)).toHaveLength(57); expect(size(files.filter(dronesAsset))).toBeLessThan(2.9);
     // the building sites on Alexanderplatz (0.19.0), fetched by whoever comes near one that is still there
     expect(files.filter(worksAsset).sort()).toEqual(['assets/works/works-n.webp', 'assets/works/works.glb', 'assets/works/works.webp']); expect(size(files.filter(worksAsset))).toBeLessThan(1.9);
     // the old traffic light on Potsdamer Platz (0.20.0), fetched with the piece of the city it stands in
