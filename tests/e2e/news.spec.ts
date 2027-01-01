@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, open, SLOW, worldLive } from './helpers';
+import { login, open, SLOW, undrawn, worldLive } from './helpers';
 
 const BERLIN = { path: '#/berlin', shows: 'world' };
 interface W { __world: { jumpTo(x: number, z: number, heading: number): Promise<void>; view: { media: { uniforms: { uFlash: { value: { x: number; z: number; w: number } } } } } } }
@@ -13,7 +13,8 @@ test('Berlin: a wave of the hand is breaking news, on the walls with a live pict
   await expect(news).toContainText(/Eilmeldung/i); await expect(news).toContainText(/Schuhgrösse/i); expect((await flash()).on).toBe(1);
   // the wall is right before the eyes, so the camera of the press has made its first picture
   await expect.poll(async () => (await flash()).there, { timeout: 20_000 * SLOW }).toBe(1);
-  await expect(news).toBeHidden({ timeout: 40_000 * SLOW }); await expect.poll(async () => (await flash()).on, { timeout: 40_000 * SLOW }).toBe(0);
+  // the walls count the seconds of the world, and those take much longer where the processor draws
+  await undrawn(page); await expect(news).toBeHidden({ timeout: 40_000 * SLOW }); await expect.poll(async () => (await flash()).on, { timeout: 40_000 * SLOW }).toBe(0);
   expect(errors).toEqual([]);
 });
 

@@ -44,7 +44,7 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
   const walked = useGuide((s) => s.walked), dark = useMapView((s) => s.off.includes('life'));
   useEffect(() => { if (drawn.current) drawn.current.lit = dark ? [] : litOf(walked); }, [atlas, world, rivals, others, onWhere, walked, dark]);
   return (
-    <div className="mini">
+    <div className="mini" data-covers>
       {/* a second finger never makes a click while the first one walks */}
       <button type="button" className="mini-map" data-testid="mini-map" data-ready={!!atlas} aria-label={t('Karte öffnen')} onClick={onOpen} onPointerDown={(e: PointerEvent) => { if (!e.isPrimary) onOpen(); }}>
         <canvas ref={canvas} />{keys && <kbd className="key">P</kbd>}

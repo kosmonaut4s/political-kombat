@@ -1,16 +1,17 @@
 """
-What the figures of the story are built with: shapes, bones, and what things are made of. Only Blender; nothing was loaded.
+What the figures and the things of the story are built with: shapes, bones, and what things are made of. Only Blender; what `found` brings in was loaded, see ASSET_REGISTER.md.
 
 Places are those of the game: x to its left, y up, z ahead, in metres. Every corner knows up to two bones that move it, what glows in it (GLOW), and
 where it lies on itself in metres (`st`), for whatever is knitted, woven or stitched. A part with `twin` exists on the left only: its picture on the
 sheet serves the right side too, see bake.py.
 """
 import bpy, bmesh, math, random
+from pathlib import Path
 import numpy as np
 from mathutils import Matrix, Vector
 
 TAU = 2 * math.pi
-GLOW = dict(none=0, eyeL=1, eyeR=2, flame=3, warm=4, cyan=5, voice=6, pane=7, wire=8, red=9)
+GLOW = dict(none=0, eyeL=1, eyeR=2, flame=3, warm=4, cyan=5, voice=6, pane=7, wire=8, red=9, tint=10, slat=11, lampA=12, lampB=13)
 PARTS, BONES, LOOK, ART = [], {}, {}, {}
 V = lambda p: Vector((p[0], -p[2], p[1])); G = lambda v: (v[0], v[2], -v[1])
 
@@ -34,7 +35,7 @@ def part(bm, mat, bone, glow='none', smooth=38, twin=False, by=None, art=None, a
             c = sum((v.co for v in bm.verts), Vector()) / len(bm.verts); out = sum((f.calc_center_median() - c).normalized().dot(f.normal) * f.calc_area() for f in bm.faces) / sum(f.calc_area() for f in bm.faces)
             if out < -.004: bmesh.ops.reverse_faces(bm, faces=bm.faces)
     # rows of faces in one plane are one face
-    if glow == 'none' and not by and not keep: bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.2), use_dissolve_boundaries=False, verts=bm.verts, edges=bm.edges, delimit={'NORMAL'})
+    if glow in ('none', 'tint') and not by and not keep: bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.2), use_dissolve_boundaries=False, verts=bm.verts, edges=bm.edges, delimit={'NORMAL'})
     bm.normal_update(); L = bm.verts.layers; b0, b1, w = L.int.new('b0'), L.int.new('b1'), L.float.new('w'); g, t = bm.faces.layers.int.new('glow'), bm.faces.layers.int.new('twin'); UV = bm.loops.layers.uv; uv, own, long_ = UV.new('art'), UV.new('ab'), UV.get('st') or UV.new('st'); names = list(BONES); var, laid = bm.faces.layers.float.new('var'), bm.faces.layers.int.new('laid'); mine = random.random()
     for v in bm.verts:
         p = G(v.co); other, much = by(p) if by else (bone, 0); v[b0], v[b1], v[w] = names.index(bone), names.index(other), min(1, max(0, much))
@@ -126,6 +127,43 @@ def rivet(at, r, mat, bone, axis=(0, 0, 1), hexa=False, **k):
     else: spin([(r * 1.05, -.2 * r), (r, .25 * r), (r * .72, .6 * r), (0, .75 * r)], mat, at, bone, axis=axis, n=10, **k)
 
 
+def found(path, name, at, size, bone, tris, turn=0.0, only=None, cut=None, **k):
+    """A model from elsewhere, standing at `at`, `size` metres at its widest, turned by `turn` to its left. `only`: the objects of it that are wanted; `cut(p)`: what of it is thrown away, in metres around `at`."""
+    was = set(bpy.data.objects.keys()); bpy.ops.import_scene.gltf(filepath=str(path)); all_ = [o for o in bpy.data.objects if o.name not in was and o.type == 'MESH' and (not only or any(w in o.name for w in only))]
+    for o in all_: o.data = o.data.copy(); o.data.transform(o.matrix_world); o.parent = None; o.matrix_world = Matrix()
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in all_: o.select_set(True)
+    bpy.context.view_layer.objects.active = o = all_[0]; bpy.ops.object.join(); c = [v.co for v in o.data.vertices]; lo, hi = [Vector([f(v[i] for v in c) for i in range(3)]) for f in (min, max)]; much = size / max(hi - lo)
+    o.data.transform(Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(much, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)))); me = o.data
+    if cut: b = bmesh.new(); b.from_mesh(me); bmesh.ops.delete(b, geom=[f for f in b.faces if cut(G(f.calc_center_median()))], context='FACES'); b.to_mesh(me); b.free()
+    d = o.modifiers.new('few', 'DECIMATE'); d.ratio = min(1, tris / sum(len(p.vertices) - 2 for p in me.polygons)); d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='few'); me = o.data
+    for u in list(me.uv_layers)[1:]: me.uv_layers.remove(u)
+    me.uv_layers[0].name = 'own'; m = me.materials[0]; m.name = name; N.tree = m.node_tree; b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED'); b.name = 'Principled BSDF'; uv = node('UVMap', uv_map='own')
+    for n in m.node_tree.nodes:
+        if n.type == 'TEX_IMAGE': N.tree.links.new(uv.outputs[0], n.inputs['Vector'])
+    of = lambda key: N(b.inputs[key].links[0].from_socket) if b.inputs[key].links else b.inputs[key].default_value
+    # it has stood here for as long as everything else: dirt in its corners
+    hue = of('Base Color'); hue = mix(hue if isinstance(hue, N) else tuple(hue)[:3], (.018, .015, .012), min_(.7, hollow(.02) * 1.1)); feed(b.inputs['Base Color'], hue); LOOK[name] = surfaces(m, hue, of('Roughness'), of('Metallic'), b.inputs['Normal'].links[0].from_socket if b.inputs['Normal'].links else None)
+    bm = bmesh.new(); bm.from_mesh(me)
+    for v in bm.verts: v.co += V(at)
+    for key in set(bpy.data.objects.keys()) - was: bpy.data.objects.remove(bpy.data.objects[key])
+    return part(bm, name, bone, turn=False, keep=True, **k)
+
+
+def studs(places, r, mat, bone, axis=(0, 0, 1), n=7, **k):
+    """Rivets in rows: many, and so with few corners."""
+    for p in places: spin([(r, -.1 * r), (r * .78, .42 * r), (0, .62 * r)], mat, p, bone, axis=axis, n=n, smooth=80, **k)
+def rim(c, w, h, bar, deep, mat, bone, **k):
+    """Four bars around an opening that looks to +z."""
+    x, y, z = c
+    for s in (1, -1): box((x, y + s * (h + bar) / 2, z), (w + 2 * bar, bar, deep), mat, bone, **k); box((x + s * (w + bar) / 2, y, z), (bar, h, deep), mat, bone, **k)
+def insulator(at, high, r, bone, axis=(0, 1, 0), sheds=3, **k):
+    """Glazed porcelain with sheds that the rain runs off, in an iron foot and under a steel cap."""
+    p = [(r * .5, 0)]
+    for i in range(sheds): a = high * i / sheds; b = high / sheds; p += [(r * .52, a + b * .12), (r * .98, a + b * .30), (r, a + b * .40), (r * .62, a + b * .66), (r * .50, a + b * .98)]
+    spin(p, 'glaze', at, bone, axis=axis, n=20, smooth=60, **k); d = Vector(axis).normalized(); spin([(r * .62, -.10 * high), (r * .72, -.06 * high), (r * .60, .03 * high), (r * .4, .05 * high)], 'dark', at, bone, axis=axis, n=16, **k); spin([(r * .55, 0), (r * .55, .10 * high), (r * .34, .14 * high), (r * .2, .24 * high), (0, .25 * high)], 'steel', tuple(Vector(at) + d * high * .97), bone, axis=axis, n=16, **k)
+
+
 def print_on(name, at, size, axis=(0, 0, 1), up=(0, 1, 0)):
     """The print `name` lies flat over what looks that way; everything that looks elsewhere has none."""
     d, right, u = frame(axis, up); at = Vector(at); x0, y0, x1, y1 = ART[name]
@@ -181,16 +219,20 @@ def height(): o = node('SeparateXYZ'); N.tree.links.new(node('NewGeometry').outp
 
 PRINTS = {}
 def stuff(name, make, prints=True):
-    """`make()` gives colour, how rough, how much of a metal, and how high in metres."""
+    """`make()` gives colour, how rough, how much of a metal, and how high in metres. `prints`: 'worn' has lost some of its letters, 'whole' none."""
     m = bpy.data.materials.new(name); LOOK[name] = m; N.tree = m.node_tree; hue, rough, metal, high = make()
     if prints and PRINTS:
         uv = node('UVMap', uv_map='art'); a, h = node('TexImage', image=PRINTS['hue'], extension='EXTEND'), node('TexImage', image=PRINTS['high'], extension='EXTEND')
         for i in (a, h): N.tree.links.new(uv.outputs[0], i.inputs[0])
-        worn = ramp(noise(70, 6, .7), .64, .56); on = N(a.outputs['Alpha']) * worn; hue, rough, metal, high = mix(hue, N(a.outputs['Color']), on), mix(rough, .42, on), metal * (1.0 - on), high + N(h.outputs[0]) * .0012 - .0006
+        worn = ramp(noise(70, 6, .7), .64, .56) if prints == 'worn' else 1.0; on = N(a.outputs['Alpha']) * worn; hue, rough, metal, high = mix(hue, N(a.outputs['Color']), on), mix(rough, .42, on), metal * (1.0 - on), high + N(h.outputs[0]) * .0012 - .0006
     b = m.node_tree.nodes['Principled BSDF']; bump = node('Bump'); bump.inputs['Distance'].default_value = 1; bump.inputs['Strength'].default_value = 1; feed(bump.inputs['Height'], high); up = bump.outputs[0]
     feed(b.inputs['Base Color'], hue); feed(b.inputs['Roughness'], rough); feed(b.inputs['Metallic'], metal); m.node_tree.links.new(up, b.inputs['Normal'])
-    # for the sheets: colour alone, metal and rough together, and plain white to catch the light on
-    o = node('Emission'); o.name = 'HUE'; feed(o.inputs[0], hue); c = node('CombineColor'); feed(c.inputs[0], metal); feed(c.inputs[1], rough); o = node('Emission'); o.name = 'SURF'; m.node_tree.links.new(c.outputs[0], o.inputs[0]); o = node('BsdfDiffuse'); o.name = 'WHITE'; o.inputs[0].default_value = (.8, .8, .8, 1); m.node_tree.links.new(up, o.inputs['Normal']); return m
+    return surfaces(m, hue, rough, metal, up)
+def surfaces(m, hue, rough, metal, up):
+    """For the sheets: colour alone, metal and rough together, and plain white to catch the light on."""
+    o = node('Emission'); o.name = 'HUE'; feed(o.inputs[0], hue); c = node('CombineColor'); feed(c.inputs[0], metal); feed(c.inputs[1], rough); o = node('Emission'); o.name = 'SURF'; m.node_tree.links.new(c.outputs[0], o.inputs[0]); o = node('BsdfDiffuse'); o.name = 'WHITE'; o.inputs[0].default_value = (.8, .8, .8, 1)
+    if up: m.node_tree.links.new(up, o.inputs['Normal'])
+    return m
 
 
 def worn(hue, hue2, under, rough=.42, metal=0.0, wear=.8, rust=.6, grain=.00018, thick=.00035, scale=1.0, streak=.6):
@@ -234,12 +276,12 @@ def leather(hue, dark, shine=.42):
     return make
 
 
-def china(tint=(.80, .775, .70)):
+def china(tint=(.80, .775, .70), smoked=1.0):
     """Porcelain: a thick glaze with a net of hairline cracks, chipped to the raw body at the edges, brown where it got hot."""
     def make():
         e, d = edges(.006), hollow(.035); cloud = noise(7, 5); net = ramp(cracks(17), .010, .0) * ramp(noise(6, 4), .44, .6); net2 = ramp(cracks(38), .010, .0) * ramp(noise(9, 4), .54, .66); chip = min_(1.0, ramp(e * .5 + noise(60, 6, .7), .80, .83) + ramp(noise(21, 8, .75), .725, .735))
         c = mix(tint, tuple(v * .86 for v in tint), ramp(cloud, .35, .7)); c = mix(c, (.20, .13, .075), min_(1.0, net + net2 * .7) * .75); c = mix(c, (.36, .20, .09), ramp(noise(5, 6, .65), .60, .78) * .45); c = mix(c, mix((.55, .47, .36), (.30, .22, .15), noise(80, 5)), chip); run = ramp(noise(26, 5, .6, stretch=(1, 1, .08)), .56, .74) * .35
-        soot = ramp(height(), .86, .765) * ramp(noise(19, 6, .7), .30, .66) * .8; c = mix(mix(c, (.10, .07, .045), run), (.055, .034, .020), soot)
+        soot = ramp(height(), .86, .765) * ramp(noise(19, 6, .7), .30, .66) * .8 * smoked; c = mix(mix(c, (.10, .07, .045), run), (.055, .034, .020), soot)
         c = mix(c, (.05, .036, .024), min_(.85, d * 1.2 * ramp(noise(26, 6), .25, .6)))
         return c, mix(mix(.10, .22, cloud), .8, min_(1.0, chip + run * .4 + soot * .5 + d * .3)), 0.0, noise(18, 2) * .0006 - chip * .0011 - net * .00012
     return make
@@ -265,6 +307,27 @@ def wood():
     grain_ = noise(60, 6, .65, stretch=(1, 1, .12)); e = edges(.005); c = mix((.33, .135, .045), (.17, .060, .020), ramp(grain_, .35, .65)); c = mix(c, (.50, .29, .13), e * ramp(noise(50, 6), .4, .6) * .8); c = mix(c, (.05, .022, .010), ramp(noise(9, 5), .5, .75) * .7); return mix(c, (.02, .012, .008), min_(.8, hollow(.02) * 1.3)), .30 + e * .4, 0.0, grain_ * .0003
 
 
+def timber(way, hue, dark):
+    """Veneer under old varnish; `way` is where its grain runs: 0 across, 2 up."""
+    def make():
+        s = [1, 1, 1]; s[way] = .07; fine, wide = noise(95, 7, .7, stretch=s), noise(9, 4, .55, stretch=s); e = edges(.004); pore = ramp(noise(260, 3, .7, stretch=s), .60, .72); c = mix(hue, dark, ramp(wide + (fine - .5) * .5, .32, .68)); c = mix(c, tuple(v * .35 for v in dark), pore * .7); c = mix(c, tuple(min(1, v * 2.1) for v in hue), e * ramp(noise(50, 6), .36, .6) * .8)
+        wet = ramp(height(), .50, .13) * ramp(noise(14, 6), .3, .62); c = mix(c, tuple(v * .3 for v in dark), wet * .7); return mix(c, (.014, .010, .007), min_(.85, hollow(.025) * 1.4)), min_(.9, .24 + e * .3 + wet * .4 + pore * .12 + (fine - .5) * .1), 0.0, (fine - .5) * .0002 - pore * .00012
+    return make
+
+
+def stone(hue, chips, rough=.3, scale=46):
+    """Terrazzo: chips of stone in cement, ground and waxed, dull at the bottom where the mop ends."""
+    def make():
+        o = node('TexVoronoi', feature='F1'); feed(o.inputs['Vector'], place()); o.inputs['Scale'].default_value = scale; q = node('SeparateColor'); N.tree.links.new(o.outputs['Color'], q.inputs[0]); a, b = N(q.outputs[0]), N(q.outputs[1]); chip = ramp(N(o.outputs['Distance']), .42, .34) * ramp(a, .30, .34); c = mix(hue, mix(chips[0], chips[1], ramp(b, .4, .6)), chip)
+        c = mix(c, (.014, .012, .010), min_(.85, hollow(.04) * 1.3 + ramp(noise(8, 6, .7), .5, .8) * .3)); e = edges(.006); gone = ramp(e * .5 + noise(50, 6, .7), .80, .84); return mix(c, hue, gone), min_(.95, rough + gone * .5 + ramp(noise(11, 5), .4, .7) * .3), 0.0, noise(200, 3) * .00008 - gone * .0012
+    return make
+
+
+def slate():
+    """The board of an old switch: dark stone with pale veins, oiled by many sleeves."""
+    vein = ramp(abs_(noise(3.4, 7, .6) - .5), .022, .0) * ramp(noise(5, 4), .42, .6); cloud = noise(6, 6, .6); c = mix((.016, .018, .022), (.034, .038, .043), ramp(cloud, .3, .7)); c = mix(c, (.26, .26, .25), vein * .5); return mix(c, (.008, .007, .006), min_(.85, hollow(.03) * 1.3)), .24 + (cloud - .5) * .3 + vein * .2, 0.0, noise(70, 5) * .00015 - vein * .0002
+
+
 def pane():
     """Dirt on glass. How thick it lies goes to where metal would be: a pane has none."""
     f, h = noise(48, 7, .7), hollow(.02); run = ramp(noise(40, 5, .6, stretch=(1, 1, .05)), .52, .72); wipe = ramp(noise(7, 3), .36, .6); much = min_(.9, ramp(f, .42, .8) * .34 * wipe + run * .22 + h * .75 + .035); return mix((.42, .36, .26), (.10, .075, .045), h), .12 + much * .5, much, f * .00006
@@ -273,10 +336,11 @@ def pane():
 STUFF = dict(
     iron=worn((.018, .088, .064), (.010, .052, .042), ((.16, .15, .14), .42, 1.0), .38, wear=1.05, rust=.85, streak=.9), dark=worn((.030, .032, .036), (.018, .020, .024), ((.17, .165, .16), .38, 1.0), .46, metal=.35, wear=.7, rust=.45), enamel=worn((.76, .74, .67), (.66, .63, .55), ((.06, .045, .035), .7, .3), .2, wear=.55, rust=.8, thick=.0006, grain=.00005), lacquer=worn((.42, .022, .018), (.30, .014, .012), ((.16, .15, .14), .4, 1.0), .28, wear=.6, rust=.3),
     brass=bright((.83, .56, .20), (.26, .135, .040), (.10, .27, .20), .22, .42), copper=bright((.86, .41, .22), (.25, .085, .040), (.085, .30, .235), .24, .45), verdigris=bright((.40, .17, .085), (.115, .050, .030), (.105, .315, .25), .34, 1.0), steel=bright((.56, .57, .59), (.16, .15, .145), None, .24, .5, 1.0), bristle=soft((.10, .055, .028), .8),
+    oak=timber(2, (.235, .098, .034), (.100, .038, .013)), plank=timber(0, (.235, .098, .034), (.100, .038, .013)), terrazzo=stone((.10, .096, .09), ((.30, .28, .25), (.026, .024, .024))), slate=slate, paint=worn((.72, .72, .70), (.58, .58, .57), ((.16, .15, .14), .42, 1.0), .34, wear=.5, rust=.35, streak=.5), zinc=bright((.40, .42, .44), (.17, .17, .18), None, .36, .6, .5), shield=worn((.76, .74, .67), (.66, .63, .55), ((.06, .045, .035), .7, .3), .2, wear=.35, rust=.8, thick=.0006, grain=.00005), lino=soft((.018, .060, .046), .34, .00005, .7), paper=soft((.66, .61, .49), .85, .00004, .2), glaze=china(smoked=0.0), bakelite=soft((.055, .020, .012), .22, 0, .25),
     wool=knit((.50, .022, .020), (.13, .006, .006)), straw=straw, ribbon=soft((.33, .012, .016), .55, .0002), boot=leather((.060, .030, .016), (.026, .014, .009)), hide=leather((.27, .115, .040), (.13, .050, .018), .38), rubber=soft((.016, .016, .018), .62, .0002), china=china(), raw=soft((.60, .55, .47), .8, .0003, .3), cable=braid((.055, .050, .048), (.30, .055, .030)), cord=braid((.20, .085, .025), (.45, .24, .07)), pane=pane, tweed=braid((.075, .070, .062), (.040, .040, .046), .0052), shirt=soft((.62, .60, .54), .85, .0002, .25), visor=worn((.012, .150, .075), (.008, .095, .050), ((.55, .40, .18), .3, 1.0), .12, wear=.4, rust=.2, grain=.00004), board=soft((.010, .055, .040), .4, .00005, .2), wood=wood, black=soft((.004, .004, .005), .3, 0, .1))
 
 
 def make_stuff():
-    for k, f in STUFF.items(): stuff(k, f, prints=k in ('enamel', 'brass', 'board', 'china', 'hide', 'iron', 'dark', 'lacquer', 'steel', 'black'))
+    for k, f in STUFF.items(): stuff(k, f, prints='whole' if k in ('paper', 'shield') else 'worn' if k in ('enamel', 'brass', 'board', 'china', 'hide', 'iron', 'dark', 'lacquer', 'steel', 'black', 'paint', 'oak', 'glaze') else '')
     # what glows is painted by the game
     for k, hue in (('light', (0, 0, 0)), ('lens', (.004, .005, .007))): stuff(k, lambda hue=hue: (hue, .06, 0.0, 0.0), False)

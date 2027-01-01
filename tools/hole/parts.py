@@ -1,10 +1,10 @@
 """
-What the hole in the budget is made of: two scanned rocks and the layers below the street from Poly Haven (CC0), and a gold bar from TextureCan.
+What the hole in the budget is made of: two scanned rocks and the layers below the street from Poly Haven (CC0), and a gold bar of our own (bar.py).
 
   blender -b --factory-startup -P tools/hole/parts.py -- <folder with the downloads> <work>          takes triangles away, rocks.npz
-  python -I tools/hole/parts.py <site-packages with numpy, PIL> <folder with the downloads> <work> <assets>   hole.glb, rock.webp, rock-n.webp, rubble.webp, layers.webp, earth-n.webp, bar.webp, all with -low
+  python -I tools/hole/parts.py <site-packages with numpy, scipy, PIL, fontTools, brotli> <folder with the downloads> <work> <assets> <letters.woff2>   hole.glb, rock.webp, rock-n.webp, rubble.webp, layers.webp, earth-n.webp, bar.webp, all with -low
 
-In the folder: loch/rock_07, loch/rock_09, loch/concrete_debris, loch/concrete_layers, barren/inhalt/gold_bar_0001.glb.
+In the folder: loch/rock_07, loch/rock_09, loch/concrete_debris, loch/concrete_layers, gold/Metal007, gold/Metal048C. Letters: node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-normal.woff2.
 """
 import sys
 from pathlib import Path
@@ -23,22 +23,21 @@ if '--' in sys.argv:
             vert = np.array([l.vertex_index for l in me.loops]); turned = lambda a: np.stack([a[:, 0], a[:, 2], -a[:, 1]], 1); rows = np.c_[turned(get(me.vertices, 'co', 3))[vert], turned(get(me.corner_normals, 'vector', 3)), get(me.uv_layers.active.uv, 'vector', 2)].round(5)
             one, to = np.unique(rows, axis=0, return_inverse=True); F = to.ravel()[np.array([t.loops[:] for t in me.loop_triangles]).ravel()].reshape(-1, 3); out[f'{name}{end}_a'], out[f'{name}{end}_f'] = one, F; print('PART', name + end, full, '->', len(F), 'corners', len(one), 'from', one[:, :3].min(0), 'to', one[:, :3].max(0), 'uv', one[:, 6:].min(0), one[:, 6:].max(0))
     for name, (near, far) in ROCKS.items(): take(FROM / 'loch' / name / f'{name}.gltf', name, {'': near, '-far': far})
-    take(FROM / 'barren/inhalt/gold_bar_0001.glb', 'bar', {'': None}); np.savez(WORK / 'parts.npz', **out); sys.exit()
+    np.savez(WORK / 'parts.npz', **out); sys.exit()
 
-sys.path.append(sys.argv[1]); sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'vote'))
+sys.path.append(sys.argv[1]); sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / 'vote')]
 import numpy as np
 from PIL import Image
 from glb import write
+from bar import bar
 FROM, WORK, TO = map(Path, sys.argv[2:5]); data = np.load(WORK / 'parts.npz'); meshes = []
-for i, name in enumerate([*(n + e for n in ROCKS for e in ('', '-far')), 'bar']):
+for i, name in enumerate(n + e for n in ROCKS for e in ('', '-far')):
     a, F = data[name + '_a'].astype(float), data[name + '_f'].astype(int); P, N, U = a[:, :3], a[:, 3:6], a[:, 6:]; N = N / np.maximum(1e-9, np.linalg.norm(N, axis=1))[:, None]
     # every rock is a metre long and sits on its middle; both share one picture, one beside the other
     lo, hi = P.min(0), P.max(0); P = (P - (lo + hi) / 2) / (hi - lo).max(); U = np.c_[U[:, 0], 1 - U[:, 1]]
-    # the bar lies there, with its stamp up
-    if name == 'bar': P, N = P[:, [1, 2, 0]], N[:, [1, 2, 0]]
-    if name != 'bar': U = np.c_[(np.clip(U[:, 0], 0, 1) + (i >= 2)) / 2, U[:, 1]]
+    U = np.c_[(np.clip(U[:, 0], 0, 1) + (i >= 2)) / 2, U[:, 1]]
     meshes.append((name, dict(POSITION=P, NORMAL=N, TEXCOORD_0=U), F)); print(name, len(F), 'size', (hi - lo).round(3), 'uv', U.min(0).round(3), U.max(0).round(3))
-write(TO / 'hole.glb', meshes, unit=32000)
+has, F, stamp = bar(FROM / 'gold', Path(sys.argv[5])); meshes.append(('bar', has, F)); print('bar', len(F)); write(TO / 'hole.glb', meshes, unit=32000)
 
 def pic(path, size): return np.asarray(Image.open(path).convert('RGB').resize((size, size), Image.LANCZOS)).astype(float)
 def save(name, a, q):
@@ -50,4 +49,4 @@ save('rock', np.hstack([d for d, _, _ in rock]), 72); save('rock-n', np.hstack([
 # what lies below the street: rubble on the left, the layers under it on the right of a picture of their own, and the relief of both in one
 layers = [(pic(FROM / f'loch/{n}/Diffuse.jpg', 1024), pic(FROM / f'loch/{n}/nor_gl.jpg', 1024)) for n in ('concrete_debris', 'concrete_layers')]
 save('rubble', layers[0][0], 72); save('layers', layers[1][0], 72); save('earth-n', np.dstack([layers[0][1][:, :, 0], layers[0][1][:, :, 1], layers[1][1][:, :, 0], part(layers[1][1][:, :, 1])]), 78)
-gold = FROM / 'barren/inhalt/textures'; save('bar', np.dstack([pic(gold / 'gold_bar_0001_normal_opengl_4k.png', 1024)[:, :, :2], pic(gold / 'gold_bar_0001_roughness_4k.png', 1024)[:, :, 0]]), 86)
+save('bar', stamp, 88)

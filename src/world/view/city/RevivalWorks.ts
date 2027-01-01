@@ -8,12 +8,12 @@ import { type Bay, BAY, DEEP, GAP } from '../site/Wrap';
 import { type Shared, uStill } from './shared';
 
 /** One model of a site: where it stands from its middle on, and which way it looks. `spin`: it turns round its own axis. */
-interface Item { name: string; at: Matrix4; spin?: Matrix4 }
+export interface Item { name: string; at: Matrix4; spin?: Matrix4 }
 export interface Yard { x: number; z: number; turn: number; /** which of LAYOUTS */ kind: Layout }
 type Layout = 'light' | 'mortar' | 'store' | 'fence' | 'fenceDark' | 'front';
 
 const pose = (x: number, z: number, yaw = 0, k = 1, y = 0, tilt = 0) => new Matrix4().compose(new Vector3(x, y, z), new Quaternion().setFromEuler(new Euler(tilt, yaw, 0, 'YXZ')), new Vector3(k, k, k));
-const put = (name: string, x: number, z: number, yaw = 0, k = 1, y = 0): Item => ({ name, at: pose(x, z, yaw, k, y) });
+export const put = (name: string, x: number, z: number, yaw = 0, k = 1, y = 0, tilt = 0): Item => ({ name, at: pose(x, z, yaw, k, y, tilt) });
 const cones = (...l: [number, number][]) => l.map(([x, z], i) => put('cone', x, z, i * 1.9));
 const bags = (x: number, z: number, n: number) => Array.from({ length: n }, (_, i) => put('cement', x + (i % 2 ? 0.02 : -0.02), z, ((i * 5) % 3 - 1) * 0.07, 1, i * 0.165));
 /** Everything of a site lies within its place in life.ts, 3 by 2 metres, and what is above that is out of reach. */

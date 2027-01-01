@@ -7,6 +7,43 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Alexanderplatz: echte Blumen, Cafés und Marktstände',
+    points: [
+      'Was der Platz zurückbekommt, sind jetzt echte Modelle: Blumenbeete mit Sitzbank, Kaffeetische unter Schirmen mit Lichterketten, Marktstände mit Obst in Kisten und Bänke mit einer Wand aus Licht.',
+      'Vorher liegt dort Gerümpel: ein altes Sofa, Fernseher, Reifen, Müllsäcke und Kartons. In den Beeten steht Vertrocknetes, und die Stühle stehen auf den Tischen.',
+    ],
+    places: [
+      { id: 'platz-cafe', x: 2390.5, z: -213.5, heading: 0.66, title: 'Blumen, Kaffee, Obst', text: 'Stell Dich an die Kreidetafel vom Café Formlos. Die Beete und die Marktstände stehen ringsum. Ist es noch dunkel, bring zuerst Licht auf den Platz.' },
+    ],
+  },
+  {
+    version: '0.20.0', title: 'Kopfstein, Metall und Lichtlauf zum Hören',
+    points: [
+      'Deine Schritte klingen nach dem, worauf Du läufst: altes Kopfsteinpflaster in kleinen Straßen, hohle Metallplatten auf Plätzen und am Bordstein.',
+      'Rennst Du auf der Lichtlinie am Bordstein, lädst Du Dich hörbar auf: Das Summen wird lauter und höher, je mehr Licht Du sammelst.',
+      'Die Drohnen sind zu hören: Jede summt dort, wo sie fliegt, und wird leiser, je weiter weg sie ist. Ein Schwarm rauscht als Ganzes am Himmel.',
+      'Kehrroboter bürsten hörbar, die anderen Roboter surren beim Fahren, und die Platten des Robotertaxis rasten mit einem Klicken ein.',
+    ],
+    places: [
+      { id: 'klang-kopfstein', x: 339, z: 205, heading: 3.14, title: 'Schritte auf Kopfstein', text: 'Lauf geradeaus über das alte Pflaster und danach über den Gehweg. Hörst Du den Unterschied?' },
+      { id: 'klang-metall', x: 318, z: 267, heading: 1.57, title: 'Schritte auf Metall', text: 'Lauf geradeaus: Nach ein paar Schritten kommt eine große Metallplatte mit Licht darunter. Klingt sie hohl?' },
+      { id: 'klang-lichtlauf', x: 300, z: 276.5, heading: 1.67, title: 'Lichtlauf hören', text: 'Renn geradeaus auf der leuchtenden Linie, am PC mit Umschalt. Das Summen sollte ansteigen und abklingen, sobald Du stehen bleibst.' },
+      { id: 'klang-drohnen', x: 1952.05, z: 60.45, heading: -0.5, title: 'Drohnen hören', text: 'Geh ans Pult, drück E und bestell ein Wahlgeschenk. Kommt das Summen aus der Richtung der Drohne, und wird es lauter, je näher sie ist? Ruf danach ein Lichtbild: Rauscht der Schwarm über Dir?' },
+    ],
+  },
+  {
+    version: '0.20.0', title: 'Amt, Stromkasten und Hauptschalter',
+    points: [
+      'Die Schalter vom Amt für Licht sind neu gebaut: Eiche, Messing, Linoleum, eine Wand voller Aktenschubladen, Telefon, Klingel, Stempelkissen und der Antrag auf Licht in dreifacher Ausführung. Die Tafel über dem Schalter zeigt Dir, wer gerade offen hat.',
+      'Der Stromkasten ist aus genietetem Eisen mit Rost, Dellen und Vorhängeschloss. Innen: eine Schiefertafel mit Kupferschienen, zwölf Sicherungen vom Kanzleramt bis zum Döner und die leere Stelle, an der die Hauptsicherung saß.',
+      'Der Hauptschalter auf dem Dach ist jetzt eine echte Schalttafel: Schiefer, Messing, Zeiger, die ausschlagen, und ein Messgerät mit lebender Kurve. Wer den Griff umlegt, sieht, wie Berlin allein weiterläuft.',
+      'Sprechblasen rutschen von selbst zur Seite, wenn sonst eine Anzeige oder die Minikarte darüber läge, auch am Handy im Querformat.',
+    ],
+    places: [
+      { id: 'dinge-kasten', x: -101.6, z: 990.6, heading: 1.57, title: 'Der neue Stromkasten', text: 'Lauf um den Kasten herum und sieh Dir Nieten, Rost und Schilder an. Die Türen gehen in Kapitel zwei auf, die Schalter und den Hauptschalter findest Du in den Kapiteln vier und fünf.' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Litauisch und Russisch',
     points: [
       'Das Spiel spricht jetzt auch Litauisch und Russisch, Litauisch so, wie junge Gamer reden. Die Sprache wählst Du in den Einstellungen.',
