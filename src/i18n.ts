@@ -3168,4 +3168,7 @@ export const EN: Book = {
   'Dieser Browser stellt kein WebGL 2 bereit. Aktualisiere den Browser oder schalte die Hardwarebeschleunigung ein.': 'This browser does not provide WebGL 2. Update the browser or turn on hardware acceleration.',
   // News of 0.20
   'Auf Englisch klingt vieles jetzt natürlicher. Und in der Geschichte vom Licht sprechen auch Schalter, Zettel und Zurufe Deine Sprache.': 'Much of the English now sounds more natural. And in the story of the light, counters, notes and shouts speak your language too.',
+  // 0.20.0: Koalitionsverhandlung
+  'Ich habe doch gerade erst.': 'But I only just did.',
+  'Noch ein Zugeständnis, und ich gehe!': 'One more concession and I am leaving!',
 };
