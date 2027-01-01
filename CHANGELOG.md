@@ -2,6 +2,11 @@
 
 ## 0.20.0 – in Arbeit
 
+* **Figuren der Lichtgeschichte neu gebaut:** Laterne Nummer 1826, die Hauptsicherung und Herr Lampe vom Amt für Licht stehen jetzt fast realistisch in Berlin: Gusseisen mit Patina, dickes schmutziges Glas, Messing, Porzellan mit Haarrissen, Strick, Leder und Tweed, dazu sichtbare Technik wie Kabel, Gelenke, Druckanzeige und Funkkasten. Die Flamme und der Glühfaden beleuchten die Figur von innen
+* **Sie leben:** Schritte mit Gewicht, ohne zu rutschen, federnde Knie und Koffer, Augen mit Blende und Lidern, Brauen, Bart und Mund. Sie sehen an, wer gerade spricht, und wer auf der Karte redet, bewegt den Mund. Am Schalter stempelt ein Beamter mit Lampenkopf
+* Nah und fern je ein Modell, auf NIEDRIG mit kleineren Bildern. Das Ladebild wartet auf die Figuren, die in der Nähe stehen, und auf die Modelle der noch offenen Kapitel; die Bilder werden neben der Seite entpackt
+* Sprechblasen der Figuren füllen nicht mehr den Bildschirm, wenn jemand direkt vor der Kamera spricht.
+* Der Lichtschein am Stromkasten der Geschichte hat auf Tür und Dach keine harte Kante mehr
 * **Weltzeituhr nach echtem Vorbild:** Neu gebaut in Blender nach Fotos des Originals von Erich John: Säule mit vier kleinen Uhren, Trommel mit 24 Feldern, gebürstetes Aluminium mit eingeätzter Weltkarte und 152 ausgeschnittenen Städtenamen, Stundenring aus farbigem Email mit goldenen Ziffern, Drahtkugel mit Planeten, Windrose im Pflaster. Der Ring zeigt die echte Zeit in allen Zonen, Sommerzeit wie in Berlin
 * **Erde aus Licht:** Über der Uhr schwebt eine Weltkugel aus bis zu 16 384 Lichtpunkten mit genauen Küsten nach Natural Earth, echtem Tag, echter Nacht, Städten, Lichtbögen und einem Band mit 24 Städten und ihrer Uhrzeit. Sie neigt sich jedem Betrachter zu
 * **Große Show alle fünf Minuten**, für alle zur gleichen Zeit: Countdown, 13 Wahrzeichen, Strahlen aus allen Feldern, Windrose über den Platz. Zur vollen Stunde die Stadt, in der ein neuer Tag beginnt, in der Silvesternacht mit Jahreszahl und Feuerwerk. Mit reduzierter Bewegung eine ruhige Fassung

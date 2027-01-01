@@ -7,6 +7,17 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Die Figuren der Lichtgeschichte',
+    points: [
+      'Laterne Nummer 1826, die Hauptsicherung und Herr Lampe vom Amt für Licht sind neu gebaut und wirken fast echt: Gusseisen mit Patina, dickes, schmutziges Glas, Messing, Porzellan mit feinen Rissen, Leder und Tweed, dazu Kabel, Gelenke und eine Druckanzeige. Die Gasflamme leuchtet auf Eisen und Pflaster.',
+      'Die drei leben jetzt: Sie gehen mit Gewicht, schauen Dich an, heben die Brauen, bewegen beim Reden den Mund und sprechen mit den Händen. Die Sicherung ist sichtbar müde, und Herr Lampe verschwindet mit seinem Rollladen unter dem Tresen.',
+      'Sprechblasen füllen nicht mehr den Bildschirm, wenn jemand direkt vor Dir redet.',
+    ],
+    places: [
+      { id: 'figuren-laterne', x: -203.4, z: 837.1, heading: -2.54, title: 'Die neue Laterne', text: 'Geh nah heran und lauf um sie herum: Sie dreht den Kopf mit und schaut Dir nach. Die Sicherung und Herrn Lampe triffst Du in den Kapiteln drei und vier.' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Die Weltzeituhr',
     points: [
       'Die Weltzeituhr am Alexanderplatz ist neu gebaut, nach dem echten Vorbild: Säule, Trommel mit 24 Feldern aus gebürstetem Metall, eingeätzte Weltkarte, 152 ausgeschnittene Städtenamen, bunter Stundenring und Planeten, die sich einmal in der Minute drehen. Sie zeigt die echte Uhrzeit für die ganze Welt.',
