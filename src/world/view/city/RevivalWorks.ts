@@ -73,7 +73,7 @@ export class RevivalWorks {
     if (near && !this.asked && at.some((v) => v.w > 0)) void this.fetch(); if (!this.kit) return;
     // the first pictures show all of it once, so that nothing has to be compiled later
     const first = this.drawn < 2; if (first) this.drawn++;
-    for (const m of this.made.values()) m.visible = near || first; this.pool.visible = near && this.pool.material.uniforms.uOn.value > 0; const up = near ? at[this.yards.findIndex((y) => y.kind === 'front')].w : 0; this.front!.group.visible = first || up > 0; if (!near) return;
+    for (const m of this.made.values()) m.visible = first || (near && m.count > 0); this.pool.visible = near && this.pool.material.uniforms.uOn.value > 0; const up = near ? at[this.yards.findIndex((y) => y.kind === 'front')].w : 0; this.front!.group.visible = first || up > 0; if (!near) return;
     if (up > 0) { const { group } = this.front!; group.position.y = SCAFFOLD.y; group.scale.y = up; group.updateMatrixWorld(); this.front!.see(); }
     const t = this.t += dt * (uStill.value ? 0.25 : 1); this.lamps.uBlink.value.forEach((_, k, l) => { l[k] = 0.08 + 0.92 * Math.max(0, Math.sin((t * 1.1 + k * 0.5) * Math.PI * 2)) ** 0.6; });
     let other = first; at.forEach((v, i) => { if (v.w !== this.was[i]) { this.was[i] = v.w; other = true; } });

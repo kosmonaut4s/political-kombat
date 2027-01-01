@@ -78,8 +78,8 @@ export class RevivalPlaza {
   /** `at`: where each of them stands and how far it has grown (w), 0 is away; `x`, `z`: who looks at it. */
   update(near: boolean, at: readonly Vector4[], x: number, z: number) {
     if (near && !this.asked) void this.fetch(); if (!this.kit) return;
-    // the first pictures show all of it once, so that nothing has to be compiled later
-    const first = this.drawn < 2; if (first) this.drawn++; for (const m of this.made.values()) m.visible = near || first; if (!near) { this.beams.show(undefined); return; }
+    // the first pictures show all of it once, so that nothing has to be compiled later; after that whatever stands nowhere near is not even asked for
+    const first = this.drawn < 2; if (first) this.drawn++; for (const m of this.made.values()) m.visible = first || (near && m.count > 0); if (!near) { this.beams.show(undefined); return; }
     let other = first || Math.hypot(x - this.seen.x, z - this.seen.z) > 4; at.forEach((v, i) => { if (v.w !== this.was[i]) { this.was[i] = v.w; other = true; } }); if (!other) return; this.seen.set(first ? Infinity : x, 0, z); // and what is too far away goes in the next one
     const { detail } = this.s.q, far = detail ? 50 : 32, feet = this.given.map((g, i) => new Matrix4().compose(new Vector3(at[i].x, at[i].y, at[i].z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), g.turn), new Vector3().setScalar(at[i].w))), away = at.map((v) => Math.hypot(v.x - x, v.z - z)), n = new Map<string, number>(), m = new Matrix4();
     this.items.forEach(({ item, i }, k) => {
