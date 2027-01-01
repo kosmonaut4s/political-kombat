@@ -63,7 +63,7 @@ vec3 pkGlow, pkN;`;
 const FRAG = /* glsl */`
 {
   // how many metres of it one pixel is wide. A bar of a door that is thinner than a pixel and a half would come and go with each step: before that the door turns into its mean colour, and at last into the wall behind it. Lamps are made of thinner bars
-  bool flat1 = vHome.z > 3.5; vec3 V = normalize( vRay ); float wide = length( dFdx( V ) ) * length( vRay ) / ( flat1 ? max( 0.06, abs( dot( V, vO ) ) ) : 1.0 ), gone = smoothstep( 0.25, 0.6, wide ), blur = smoothstep( 0.02, 0.05, flat1 ? wide : wide * 3.0 );
+  bool flat1 = vHome.z > 3.5; vec3 V = normalize( vRay ); float wide = length( dFdx( V ) ) * length( vRay ) / ( flat1 ? max( 0.06, abs( dot( V, vO ) ) ) : 1.0 ), gone = smoothstep( 0.25, 0.6, wide ), blur = smoothstep( 0.008, 0.025, flat1 ? wide : wide * 3.0 );
   // a metre is about a tenth of the sheet; a face that is seen along its plane needs more
   vec2 gx = dFdx( vPic ), gy = dFdy( vPic ); float most = max( wide * 0.1, max( length( gx ), length( gy ) ) ); gx = mix( gx, vec2( most, 0.0 ), blur ); gy = mix( gy, vec2( 0.0, most ), blur ); vec4 c = textureGrad( uSheet, vPic, gx, gy ), s = textureGrad( uSkin, vPic, gx, gy );
   // panes and the gaps of railings are holes: their edge is as soft as a dot is large, and bars that are thinner than a dot cover a part of it

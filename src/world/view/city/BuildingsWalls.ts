@@ -61,6 +61,10 @@ vec3 wlStuff( int layer, vec2 at, vec2 dx, vec2 dy, vec3 base ) {
   #ifdef PLAIN
   float far = smoothstep( 0.04, 0.07, max( length( dx ), length( dy ) ) ); if ( far >= 1.0 ) { wlLean = vec2( 0.0 ); wlShine = uWlKind[ layer ].z; return base; } // across the square only its colour is left
   #endif
+  #ifndef ROOMS
+  // MEDIUM and LOW smooth the edges less: there the grain of the wall is taken from the next smaller picture beyond the other pavement, or it would tremble with each step
+  float soft = 1.0 + smoothstep( 0.003, 0.012, max( length( dx ), length( dy ) ) ); dx *= soft; dy *= soft;
+  #endif
   vec4 k = uWlKind[ layer ], t = textureGrad( uWlStuff, vec3( at / k.xy + vHouse.xy * 7.0, layer ), dx / k.xy, dy / k.xy ); wlLean = vec2( 0.0 ); wlShine = k.z;
   if ( t.a < 0.1 ) return base; // the picture has not come yet
   float tone = dot( t.rgb, vec3( 0.299, 0.587, 0.114 ) ), other = clamp( t.a * 1.4286 - 0.4286, 0.0, 1.0 ); wlLean = vec2( ( t.b - tone ) * 1.88, ( t.r - tone ) * 2.38 ) * k.w;
