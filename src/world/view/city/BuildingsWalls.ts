@@ -133,7 +133,8 @@ vec3 wlWall( PkWall F, vec3 base ) {
     wlPer = mix( vec2( 1.0 ), px / w, smoothstep( 0.02, 0.06, px ) ); wlForward( F, at, in2.x, rel, crown, hood, piers, bands ); ahead = wlSd > 0.0;
     #ifndef PLAIN
     if ( ! ahead && near > 0.0 ) {
-      vec2 go = clamp( F.slide, -6.0, 6.0 ) * rel.x * near; go *= smoothstep( vec2( 1.0 ), vec2( 2.0 ), abs( go ) / w ); at += go; // no side that is thinner than a pixel and a half in2 += go; y = at.y; wlForward( F, at, in2.x, rel, crown, hood, piers, bands );
+      // no side that is thinner than a pixel and a half
+      vec2 go = clamp( F.slide, -6.0, 6.0 ) * rel.x * near; go *= smoothstep( vec2( 1.0 ), vec2( 2.0 ), abs( go ) / w ); at += go; in2 += go; y = at.y; wlForward( F, at, in2.x, rel, crown, hood, piers, bands );
       if ( wlSd > 0.0 ) { ahead = side = true; lit = mix( 1.0, 0.58 + 0.4 * wlEdge.y * up + 0.14 * wlEdge.x, near ); wlSd = 0.5; }
     }
     if ( ahead ) { float fine = 1.0 - smoothstep( 0.008, 0.024, px ), d = wlSd / dot( wlEdge * wlEdge, wlPer ); lean = wlEdge * fine * ( 1.0 - smoothstep( 0.0, 0.03, d ) - 0.8 * smoothstep( 0.05, 0.06, d ) * ( 1.0 - smoothstep( 0.075, 0.085, d ) ) ); }
