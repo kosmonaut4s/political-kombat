@@ -840,7 +840,7 @@ export function WorldScreen() {
       {asks && !error && <HeroDialog onChoose={choose} onBack={asks === 'first' ? leave : shut} />}
       {ready && !test && <Unlocks quiet={mapped || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} />}
       {/* upright it goes below the small map, across it stays between the count and the map */}
-      {note && <p className="label pointer-events-none absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+clamp(7rem,29.2vmin,13.2rem)+4.2rem)] landscape:left-[58%] landscape:max-w-[44vw] [@media(max-height:500px)]:landscape:top-[calc(var(--safe-t)+7rem)]" role="alert">{t(note)}</p>}
+      {/* not over the card of a robot: what goes on in the city stands at the edge as well, once the talk is over */ note && !(talk && ('worker' in talk || 'who' in talk)) && <p className="label pointer-events-none absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+clamp(7rem,29.2vmin,13.2rem)+4.2rem)] landscape:left-[58%] landscape:max-w-[44vw] [@media(max-height:500px)]:landscape:top-[calc(var(--safe-t)+7rem)]" role="alert">{t(note)}</p>}
     </div>
   );
 }
