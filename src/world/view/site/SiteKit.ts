@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, type Group, InstancedMesh, type Material, type Matrix4, type Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture, Vector4 } from 'three';
+import { BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, type Group, type IUniform, InstancedMesh, type Material, type Matrix4, type Mesh, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture, Vector4 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { readSheet } from '@/game/engine/assets';
 import { AROUND_GLSL, GLOW_GLSL, type Shared } from '../city/shared';
@@ -48,13 +48,20 @@ const SPOT = /* glsl */`#include <project_vertex>
   #endif
   vSpot = ( modelMatrix * spot ).xyz;`;
 
-/** What everything on the site is made of: its sheet, what the lamps and the city put on it, and what glows by itself. */
-export function siteLook(s: Shared, [map, fine]: readonly [Texture, Texture], lamps: Lamps): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ map, normalMap: fine, roughness: 1, metalness: 1, side: DoubleSide }); m.customProgramCacheKey = () => 'site';
+/** What its corners do at night: k is one of GLOW. */
+const NIGHT = /* glsl */`if ( k == ${GLOW.amber} ) { float l = length( vOwn.xy - vec2( 0.0, 0.27 ) ); light = vec3( 3.4, 1.25, 0.08 ) * uBlink[ int( vOdd + 0.5 ) ] * ( 0.5 + 0.5 * ( 1.0 - smoothstep( 0.0, 0.1, l ) ) + 0.18 * sin( l * 420.0 ) ); }
+        else if ( k == ${GLOW.white} ) light = vec3( 2.9, 2.75, 2.35 );
+        else if ( k == ${GLOW.cyan} ) light = vec3( 0.2, 1.7, 2.2 );
+        else if ( k == ${GLOW.red} ) light = vec3( 3.4, 0.14, 0.08 ) * uBlink[ 0 ];
+        else if ( k == ${GLOW.glass} ) light = vec3( 0.03, 0.09, 0.12 );
+        else if ( k == ${GLOW.strip} ) light = vec3( 1.9, 0.75, 0.08 ) * ( 0.55 + 0.45 * smoothstep( 0.6, 1.0, fract( vOwn.z * 0.357 - uTime * 0.5 ) ) );`;
+/** What everything on the site is made of: its sheet, what the lamps and the city put on it, and what glows by itself. `own`: something else that is built in the same way, and what its corners do at night. */
+export function siteLook(s: Shared, [map, fine]: readonly [Texture, Texture], lamps: Lamps, own?: { key: string; pars: string; light: string; uniforms: Record<string, IUniform> }): MeshStandardMaterial {
+  const m = new MeshStandardMaterial({ map, normalMap: fine, roughness: 1, metalness: 1, side: DoubleSide }); m.customProgramCacheKey = () => own?.key ?? 'site';
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { ...s.around, ...lamps, uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uHaze: s.uniforms.uHaze });
+    Object.assign(sh.uniforms, { ...s.around, ...lamps, uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uHaze: s.uniforms.uHaze, ...own?.uniforms });
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aWhat; varying vec3 vSpot, vOwn; varying float vMetal; flat varying float vGlow, vOdd;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aWhat.x; vMetal = aWhat.y; vOwn = position; vOdd = 0.0;').replace('#include <project_vertex>', SPOT);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot, vOwn; varying float vMetal; flat varying float vGlow, vOdd; uniform float uTime, uBlink[ 2 ]; uniform vec3 uHaze;\n${GLOW_GLSL} ${AROUND_GLSL} ${LAMP_GLSL}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vSpot, vOwn; varying float vMetal; flat varying float vGlow, vOdd; uniform float uTime, uBlink[ 2 ]; uniform vec3 uHaze;\n${GLOW_GLSL} ${AROUND_GLSL} ${LAMP_GLSL} ${own?.pars ?? ''}`)
       // the sheet has the slopes in red and green and how rough it is in blue
       .replace('#include <roughnessmap_fragment>', 'vec3 fine = texture2D( normalMap, vNormalMapUv ).xyz; float roughnessFactor = clamp( fine.b, 0.08, 1.0 );').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vMetal;')
       .replace('#include <normal_fragment_maps>', 'fine.xy = fine.xy * 2.0 - 1.0; normal = normalize( tbn * vec3( fine.xy, sqrt( max( 0.0, 1.0 - dot( fine.xy, fine.xy ) ) ) ) );')
@@ -65,12 +72,7 @@ export function siteLook(s: Shared, [map, fine]: readonly [Texture, Texture], la
         vec4 city = cityIn( vSpot, r, 0.6 + roughnessFactor * 5.0 ); totalEmissiveRadiance += f * mix( mix( ground * 0.5 + uHaze * 0.6, vec3( 0.05, 0.045, 0.14 ) + uHaze * 0.8, smoothstep( -0.2, 0.5, r.y ) ), city.rgb, city.a );
         totalEmissiveRadiance += lampLight( vSpot, n, to, paint, f, roughnessFactor );
         int k = int( vGlow + 0.5 ); vec3 light = vec3( 0.0 );
-        if ( k == ${GLOW.amber} ) { float l = length( vOwn.xy - vec2( 0.0, 0.27 ) ); light = vec3( 3.4, 1.25, 0.08 ) * uBlink[ int( vOdd + 0.5 ) ] * ( 0.5 + 0.5 * ( 1.0 - smoothstep( 0.0, 0.1, l ) ) + 0.18 * sin( l * 420.0 ) ); }
-        else if ( k == ${GLOW.white} ) light = vec3( 2.9, 2.75, 2.35 );
-        else if ( k == ${GLOW.cyan} ) light = vec3( 0.2, 1.7, 2.2 );
-        else if ( k == ${GLOW.red} ) light = vec3( 3.4, 0.14, 0.08 ) * uBlink[ 0 ];
-        else if ( k == ${GLOW.glass} ) light = vec3( 0.03, 0.09, 0.12 );
-        else if ( k == ${GLOW.strip} ) light = vec3( 1.9, 0.75, 0.08 ) * ( 0.55 + 0.45 * smoothstep( 0.6, 1.0, fract( vOwn.z * 0.357 - uTime * 0.5 ) ) );
+        ${own?.light ?? NIGHT}
         totalEmissiveRadiance += light;
       }`);
   };

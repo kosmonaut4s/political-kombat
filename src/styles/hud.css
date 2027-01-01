@@ -144,8 +144,8 @@
 .tact[hidden] { display: none; }
 .tact[data-glyph='act'] { opacity: 1; }
 .tact-says { position: absolute; right: 0; bottom: calc(100% + 6px); width: max-content; max-width: min(20rem, 72vw); padding: 0.2em 0.7em; font-size: 0.95rem; letter-spacing: 0.02em; line-height: 1.15; text-align: right; color: #fff; background: rgb(10 12 18 / 0.86); border-right: 3px solid var(--c); }
-/* held sideways there is room beside it, and none below the map */
-@media (orientation: landscape) { .tact-says { right: calc(100% + 8px); bottom: 50%; transform: translateY(50%); max-width: 34vw; } }
+/* held sideways there is room beside it, and none below the map; more than one line grows upwards, for below there is the button that strikes */
+@media (orientation: landscape) { .tact-says { right: calc(100% + 8px); bottom: calc(50% - 6 * var(--u)); max-width: 34vw; } }
 .world-stick { position: absolute; left: calc(var(--safe-l) + 84 * var(--u)); bottom: calc(var(--safe-b) + 84 * var(--u)); width: calc(128 * var(--u)); height: calc(128 * var(--u)); transform: translate(-50%, 50%); }
 .world-stick[data-on='true'] { bottom: auto; transform: translate(-50%, -50%); }
 /* over the map there is only the stick, and one has to touch it: everywhere else a finger moves the map */

@@ -1,14 +1,17 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Mesh, Points, ShaderMaterial, SphereGeometry, TorusGeometry, Vector3, Vector4 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
-import { type Cat, CLOCK, DISTRICTS, SCAFFOLD, type SiteKind, SITES } from '../../city/life';
+import { type Cat, CLOCK, type District, DISTRICTS, SCAFFOLD, SIGNAL_TOWER, type SiteKind, SITES } from '../../city/life';
 import { CELLS, CHUNK, type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { write } from '../EggKit';
+import { CodeTrail } from './CodeTrail';
 import { box, egg, fog, part, type Rgb, SOLID_FRAGMENT, whole } from './LifeShape';
-import { life, LIFE_GLSL, PACE, uLife, uWake } from './LifeField';
+import { FACE_GLSL, life, LIFE_GLSL, PACE, uLife, uWake } from './LifeField';
 import { HEAD } from './PropsNear';
 import { RevivalWorks, type Yard } from './RevivalWorks';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
+import { Shows } from './Shows';
+import { SkySignal } from './SkySignal';
 import { Wakening } from './Wakening';
 
 /** What a corner is made of: painted or plain, with writing from the large picture, water, or metal that rusts until somebody looks after it. */
@@ -34,37 +37,12 @@ const plate = (i: number, w: number, h: number, x: number, y: number, z: number,
   return make(onto(g, FIELD.sign(i)), [1, 1, 1], glow, M.writing);
 };
 
-const CITIES = ['LONDON|DUBLIN|LISSABON', 'BERLIN|PARIS|ROM', 'KAIRO|ATHEN|HELSINKI', 'MOSKAU|NAIROBI|BAGDAD', 'DUBAI|BAKU|TIFLIS', 'KARATSCHI|TASCHKENT', 'DHAKA|ALMATY', 'BANGKOK|HANOI|JAKARTA', 'PEKING|MANILA|PERTH', 'TOKIO|SEOUL', 'SYDNEY|MELBOURNE', 'NOUMEA|HONIARA', 'AUCKLAND|SUVA', 'SAMOA|PAGO PAGO', 'HONOLULU|PAPEETE', 'ANCHORAGE|JUNEAU', 'LOS ANGELES|VANCOUVER', 'DENVER|CALGARY', 'CHICAGO|MEXIKO', 'NEW YORK|HAVANNA|LIMA', 'CARACAS|LA PAZ|HALIFAX', 'RIO|BUENOS AIRES', 'NUUK|SÜDGEORGIEN', 'AZOREN|PRAIA'];
 const SIGNS: readonly (readonly [string, string, string, string])[] = [['ZUSTÄNDIGKEIT', 'UNGEKLÄRT', '#f2c21a', '#15120a'], ['BITTE NICHT', 'REPARIEREN', '#d8d4c8', '#7a1420'], ['CAFÉ', 'FORMLOS', '#123038', '#7ff0ff'], ['MARKT DER', 'MÖGLICHKEITEN', '#3a0d2c', '#ffb0e0'], ['HEUTE LIVE', 'BERLIN', '#160a2c', '#ffd76a'], ['NÄCHSTE BAHN', 'IN 3 MINUTEN', '#0a1e4a', '#e8f0ff']];
 function picture(c: CanvasRenderingContext2D, w: number, h: number) {
-  c.fillStyle = '#3c4248'; c.fillRect(0, 0, w, h); const wide = w / 24;
-  CITIES.forEach((names, i) => {
-    const berlin = i === 1; c.fillStyle = berlin ? '#0f5a70' : i % 2 ? '#343b42' : '#2b3138'; c.fillRect(i * wide + 1, 2, wide - 2, h * 0.5 - 4);
-    names.split('|').forEach((n, k) => write(c, n, (i + 0.5) * wide, h * (0.11 + k * 0.125), h * 0.062, wide - 8, berlin && !k ? '#ffe08a' : '#e4ebee'));
-    c.fillStyle = ['#b3222c', '#c4681a', '#c9a11d', '#3c8a4a', '#2a7da6', '#6a4aa0'][i >> 2]; c.fillRect(i * wide, h * 0.5, wide + 1, h * 0.125); write(c, String(i + 1), (i + 0.5) * wide, h * 0.565, h * 0.09, wide, '#ffffff', 900);
-  });
+  c.fillStyle = '#3c4248'; c.fillRect(0, 0, w, h);
   SIGNS.forEach(([a, b, ground, ink], i) => { const x = (i * w) / 6, m = x + w / 12; c.fillStyle = ground; c.fillRect(x, h * 0.625, w / 6, h * 0.375); c.strokeStyle = ink; c.lineWidth = 5; c.strokeRect(x + 9, h * 0.625 + 9, w / 6 - 18, h * 0.375 - 18); write(c, a, m, h * 0.745, h * 0.1, w / 6 - 40, ink); write(c, b, m, h * 0.885, h * 0.13, w / 6 - 40, ink, 900); });
 }
 
-/** The World Clock: a column on a compass of stone, the drum with the cities of the world in 24 fields, the hours that wander past them, and the sun with its planets on top. */
-function clock(): BufferGeometry[] {
-  const out = [make(new CylinderGeometry(4.6, 4.7, 0.06, 48).translate(0, 0.03, 0), [0.17, 0.165, 0.16]), make(new CylinderGeometry(1.15, 1.25, 0.3, 24).translate(0, 0.15, 0), STONE), make(rod(0.62, 2.9, 0, 0, 0, 24), STEEL, 0, M.metal)];
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, long = i % 4 ? (i % 2 ? 1.6 : 2.4) : 3.4; out.push(make(new ConeGeometry(0.26, long, 3).rotateX(-Math.PI / 2).scale(1, 0.12, 1).translate(0, 0.07, -1.2 - long / 2).rotateY(a), i % 4 ? [0.09, 0.09, 0.1] : [0.32, 0.22, 0.08])); }
-  for (let i = 0; i < 24; i++) out.push(make(rod(0.055, 2.6, Math.cos((i / 24) * Math.PI * 2) * 0.66, 0.3, Math.sin((i / 24) * Math.PI * 2) * 0.66, 5), ALU, 0, M.metal));
-  // a ring of light below the drum shines on whoever waits there
-  out.push(make(new CylinderGeometry(2.98, 0.8, 0.45, 24).translate(0, 2.95, 0), STEEL, 0, M.metal), make(new TorusGeometry(2.3, 0.05, 6, 48).rotateX(Math.PI / 2).translate(0, 2.88, 0), CYAN, 2.2));
-  out.push(make(onto(new CylinderGeometry(3, 3, 1.35, 24, 1, true).translate(0, 4.4, 0), FIELD.names), [1, 1, 1], 0.55, M.writing), make(onto(new CylinderGeometry(3.08, 3.08, 0.42, 24, 1, true).translate(0, 3.44, 0), FIELD.hours), [1, 1, 1], 0.8, M.writing, 0.06));
-  for (const y of [3.2, 3.68, 5.1]) out.push(make(new TorusGeometry(3.07, 0.05, 5, 24).rotateX(Math.PI / 2).translate(0, y, 0), ALU, 0, M.metal));
-  for (let i = 0; i < 24; i++) out.push(make(rod(0.035, 1.4, Math.cos((i / 24) * Math.PI * 2) * 3.02, 3.7, Math.sin((i / 24) * Math.PI * 2) * 3.02, 4), ALU, 0, M.metal));
-  out.push(make(new CylinderGeometry(2.2, 3.05, 0.3, 24).translate(0, 5.25, 0), STEEL, 0, M.metal), make(rod(0.09, 3.2, 0, 5.3, 0), ALU, 0, M.metal), make(new SphereGeometry(0.46, 20, 14).translate(0, 7.75, 0), GOLD, 1.7));
-  // the orbits: each leans another way, with a planet on it
-  ([[0.95, 0.35, 0.2, [0.7, 0.5, 0.4]], [1.4, -0.3, 0.9, [0.8, 0.62, 0.3]], [1.85, 0.22, 2.1, [0.1, 0.35, 0.8]], [2.3, -0.18, 3.4, [0.7, 0.2, 0.08]], [2.75, 0.12, 4.6, [0.7, 0.5, 0.3]]] as const).forEach(([r, lean, a, hue], i) => {
-    const spin = 0.55 / (1 + i * 0.7); out.push(make(new TorusGeometry(r, 0.028, 5, 56).rotateX(Math.PI / 2).rotateX(lean).translate(0, 7.75, 0), ALU, 0.12, M.metal, spin), make(new SphereGeometry(0.11 + (i === 4 ? 0.14 : i * 0.02), 12, 8).translate(Math.cos(a) * r, 0, Math.sin(a) * r).rotateX(lean).translate(0, 7.75, 0), hue, 0.5, M.plain, spin));
-  });
-  return out;
-}
-/** Light that only a district has which is whole again: rings above the clock. */
-const crown = () => ([[4.6, 9.6, 0.25, CYAN], [6.4, 11.6, -0.17, PINK], [8.6, 14, 0.11, GOLD]] as const).flatMap(([r, y, spin, hue]) => [make(new TorusGeometry(r, 0.07, 6, 72, 5.4).rotateX(Math.PI / 2).rotateX(0.06).translate(0, y, 0), hue, 2.6, M.plain, spin), make(new TorusGeometry(r * 0.94, 0.025, 4, 72, 2.4).rotateX(Math.PI / 2).translate(0, y + 0.2, 0), hue, 1.6, M.plain, -spin * 2)]);
 const tub = () => [make(box(4.4, 0.55, 2.2, 0, 0.275, 0), [0.2, 0.19, 0.185]), make(box(4.1, 0.06, 1.9, 0, 0.55, 0), [0.06, 0.045, 0.03])];
 /** Dry sticks and a bottle. */
 const dead = (rng: Rng) => Array.from({ length: 16 }, () => make(rod(0.018, 0.3 + rng.next() * 0.5, 0, 0, 0, 4).rotateZ((rng.next() - 0.5) * 0.9).rotateX((rng.next() - 0.5) * 0.9).translate((rng.next() - 0.5) * 3.8, 0.55, (rng.next() - 0.5) * 1.6), [0.13, 0.09, 0.05]));
@@ -105,7 +83,7 @@ function show(): BufferGeometry[] {
   return out;
 }
 const FORMS: Readonly<Record<SiteKind, (rng: Rng) => readonly (readonly [Cat, number, number, BufferGeometry[]])[]>> = {
-  clock: () => [['platz', -1, 2, clock()], ['strom', 0.97, 2, crown()]],
+  clock: () => [], // a layer of its own: WorldClock.ts
   // see Fountain.ts
   fountain: () => [],
   bed: (r) => [['platz', -1, 2, tub()], ['natur', -1, 0.3, dead(r)], ['natur', 0.3, 2, flowers(r)]],
@@ -124,25 +102,30 @@ function things(): Thing[] {
   // the way to the works of the clock stays open
   for (let i = 0; i < 8; i++) { const a = ((i + 0.5) / 8) * Math.PI * 2; out.push({ x: CLOCK.x + Math.sin(a) * 7, z: CLOCK.z + Math.cos(a) * 7, turn: a, cat: 'platz', from: -1, to: 0.3 + i * 0.03, parts: [], solid: [1.1, 0.12, 1.15], yard: i % 2 ? 'fence' : 'fenceDark' }); }
   out.push({ x: SCAFFOLD.x, z: SCAFFOLD.z, turn: 0, cat: 'haus', from: -1, to: 0.7, parts: [], yard: 'front' });
+  // Potsdamer Platz: barriers around the signal tower with a light on it, and the emergency power that was only meant for a while
+  for (let i = 0; i < 7; i++) { const a = ((i + 0.2) / 7) * Math.PI * 2; out.push({ x: SIGNAL_TOWER.x + Math.sin(a) * 3.05, z: SIGNAL_TOWER.z + Math.cos(a) * 3.05, turn: a, cat: 'bahn', from: -1, to: 0.3 + i * 0.03, parts: [], solid: [1.1, 0.12, 1.15], yard: i % 2 ? 'fence' : 'fenceDark' }); }
+  out.push({ x: -131.2, z: 1034.4, turn: -2.4, cat: 'bahn', from: -1, to: 0.75, parts: [], solid: [1.5, 1, 1.8], yard: 'light' }, { x: -217.2, z: 899.6, turn: 1.5, cat: 'strom', from: -1, to: 0.75, parts: [], solid: [1.5, 1, 1.8], yard: 'store' });
   return out;
 }
 
+/** Metres from the heart of a district in which all of it is drawn. */
+const NEAR = 420;
 const SPARKS = 900, ENDS = 24, COMETS = 2400;
 /** What a district is given back: the World Clock, a fountain, flowers, cafés, a stage; and what lies there as long as nobody is in charge. */
 export class Revival implements Layer {
   private readonly d = new Disposer();
   private readonly all = things();
-  private readonly at = this.all.map(() => new Vector4());
+  private readonly at = this.all.map(() => new Vector4()); /** what somebody has to repair is not whole because they have walked by */ private readonly due = this.all.map((t) => DISTRICTS.some((d) => d.spots.some((s) => s.cat === t.cat && Math.hypot(s.x - t.x, s.z - t.z) < 16)));
   private readonly k = new Float32Array(this.all.length).fill(-1); private readonly stood = new Uint8Array(this.all.length); private front = 0;
   /** What only stands there for a while and is in somebody's way; all the rest is in places.ts. A new list whenever something has come or gone. */
   stands: readonly Solid[] = [];
   private readonly ground = new Map<string, Chunk>();
   private readonly turn = { value: 0 }; private readonly far = { value: 120 }; private readonly ends = { value: Array.from({ length: ENDS }, () => new Vector4()) }; private readonly burst = { value: new Vector4(0, 0, 0, 1e3) };
   private readonly parts: (Mesh | Points)[];
-  private near = false; private drawn = 0; private readonly works: RevivalWorks; private readonly fx: Wakening; private readonly yards = this.all.flatMap((t, i) => (t.yard ? [i] : []));
+  private near = false; private drawn = 0; /** how often each district has been brought back */ private readonly kept = new Map<string, number>(); private readonly works: RevivalWorks; private readonly fx: Wakening; /** what runs behind whoever walks by */ readonly trail: CodeTrail; private readonly shows: Shows; private readonly sky: SkySignal; private readonly yards = this.all.flatMap((t, i) => (t.yard ? [i] : []));
 
   constructor(s: Shared) {
-    this.fx = new Wakening(s); this.works = new RevivalWorks(s, this.yards.map((i) => ({ x: this.all[i].x, z: this.all[i].z, turn: this.all[i].turn, kind: this.all[i].yard! })));
+    this.fx = new Wakening(s); this.trail = new CodeTrail(s); this.sky = new SkySignal(s); this.shows = new Shows(s, (p) => this.foot(p)); this.works = new RevivalWorks(s, this.yards.map((i) => ({ x: this.all[i].x, z: this.all[i].z, turn: this.all[i].turn, kind: this.all[i].yard! })));
     const { d } = this, { uTime, uGlow, uHaze } = s.uniforms;
     const geometry = d.add(whole(this.all.flatMap(({ parts, turn }, i) => parts.map((g) => { const w = g.attributes.aWhat; for (let k = 0; k < w.count; k++) w.setY(k, i); return g.rotateY(turn); }))));
     const solid = new Mesh(geometry, d.add(new ShaderMaterial({
@@ -182,22 +165,22 @@ export class Revival implements Layer {
     const dots = (n: number, rng: Rng) => { const a = new Float32Array(n * 4); for (let i = 0; i < a.length; i++) a[i] = rng.next(); const g = d.add(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('aOwn', new BufferAttribute(a, 4)); return g; };
     const light = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const, fragmentShader = 'varying vec3 vC; void main() { float r = length( gl_PointCoord - 0.5 ) * 2.0; gl_FragColor = vec4( vC * max( 0.0, exp( - r * r * 4.0 ) - 0.02 ), 1.0 ); }';
     const sparks = new Points(dots(SPARKS, new Rng(11)), d.add(new ShaderMaterial({ ...light, uniforms: { uFrom: this.burst, uFar: this.far }, fragmentShader, vertexShader: /* glsl */`
-      attribute vec4 aOwn; uniform vec4 uFrom; uniform float uFar; varying vec3 vC;
+      attribute vec4 aOwn; uniform vec4 uFrom; uniform float uFar; varying vec3 vC; ${FACE_GLSL}
       void main() {
         // they rise where the change has just come by
         float r = min( 3.0, uFar * 0.2 ) + sqrt( aOwn.x ) * uFar, a = aOwn.y * 6.2832, high = uFar < 10.0 ? 0.35 : 1.0, t = ( uFrom.w - r / 34.0 - aOwn.w * 0.5 ) / ( 1.6 + 1.8 * aOwn.z );
         vec3 p = uFrom.xyz + vec3( cos( a + t * 0.4 ) * r, 0.2 + t * ( 3.0 + 9.0 * aOwn.z ) * high, sin( a + t * 0.4 ) * r ); bool there = t > 0.0 && t < 1.0;
         vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = there ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = clamp( 170.0 / - mv.z, 2.0, 22.0 ) * ( 0.4 + 0.6 * high ) * step( aOwn.x, high * high + 0.1 );
-        vC = ( aOwn.w < 0.6 ? vec3( 1.6, 0.85, 0.22 ) : aOwn.w < 0.85 ? vec3( 0.15, 1.1, 1.5 ) : vec3( 1.5, 0.2, 0.8 ) ) * sin( clamp( t, 0.0, 1.0 ) * 3.1416 );
+        vC = ( aOwn.w < 0.6 ? vec3( 1.6, 0.85, 0.22 ) : aOwn.w < 0.85 ? vec3( 0.15, 1.1, 1.5 ) : vec3( 1.5, 0.2, 0.8 ) ); if ( signalAt( uFrom.xz ) > 0.5 ) vC = signalHue( aOwn.w * 2.0 + t ); vC *= sin( clamp( t, 0.0, 1.0 ) * 3.1416 );
       }` })));
     const comets = new Points(dots(COMETS, new Rng(13)), d.add(new ShaderMaterial({ ...light, uniforms: { uWake, uFrom: this.burst, uEnds: this.ends }, fragmentShader, vertexShader: /* glsl */`
-      attribute vec4 aOwn; uniform vec4 uWake, uFrom, uEnds[ ${ENDS} ]; varying vec3 vC;
+      attribute vec4 aOwn; uniform vec4 uWake, uFrom, uEnds[ ${ENDS} ]; varying vec3 vC; ${FACE_GLSL}
       void main() {
         // light runs from the repaired place to every lamp around it, up its pole, and is there when the lamp wakes up
         float n = floor( aOwn.x * ${ENDS}.0 ), turn = floor( aOwn.y * 3.0 ), tail = aOwn.z * aOwn.z; vec4 to = uEnds[ int( n ) ]; vec2 way = to.xz - uFrom.xz; float l = max( 0.1, length( way ) ), s = ( uWake.z - turn * 2.2 ) * ${PACE.toFixed(1)} - tail * 5.0, k = clamp( s / l, 0.0, 1.0 );
         vec3 p = vec3( mix( uFrom.xz, to.xz, k ), 0.0 ).xzy; p.xz += vec2( - way.y, way.x ) / l * sin( k * 3.1416 ) * l * 0.16 * sin( n * 2.4 + turn ); p.y = mix( uFrom.y, to.y, k ) + 0.25 + clamp( s - l, 0.0, to.w ); p += ( fract( aOwn.yzw * 37.0 ) - 0.5 ) * 0.22 * tail;
         bool there = uWake.w > 0.0 && to.w > 0.0 && s > 0.0 && s < l + to.w; vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = there ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 );
-        gl_PointSize = clamp( mix( 190.0, 60.0, tail ) / - mv.z, 1.5, 26.0 ); vC = ( mod( n + turn, 3.0 ) < 1.0 ? vec3( 0.15, 1.0, 1.5 ) : vec3( 1.7, 0.85, 0.22 ) ) * ( 1.0 - tail ) * ( 1.0 - tail );
+        gl_PointSize = clamp( mix( 190.0, 60.0, tail ) / - mv.z, 1.5, 26.0 ); vC = ( mod( n + turn, 3.0 ) < 1.0 ? vec3( 0.15, 1.0, 1.5 ) : vec3( 1.7, 0.85, 0.22 ) ); if ( signalAt( uFrom.xz ) > 0.5 ) vC = signalHue( turn ); vC *= ( 1.0 - tail ) * ( 1.0 - tail );
       }` })));
     this.parts = [solid, sparks, comets]; for (const p of this.parts) { p.frustumCulled = false; p.visible = false; p.matrixAutoUpdate = false; s.world.add(p); } sparks.renderOrder = comets.renderOrder = 12;
   }
@@ -208,13 +191,19 @@ export class Revival implements Layer {
   wake(at: { x: number; z: number }, cat: Cat, power: number): void { this.fx.burst(this.foot(at), cat, power); }
   /** A light runs ahead from there to what is to be done next. */
   lead(from: { x: number; z: number } | null, to?: { x: number; z: number }): void { if (from && to) this.fx.lead(this.foot(from), this.foot(to)); else this.fx.lead(null); }
+  /** A famous place shows whoever arrives what it can do. */
+  show(id: string): void { this.shows.begin(id); }
   /** Beams over the heart of a district. */
   shine(id: string, seconds: number, all: boolean): void { const p = DISTRICTS.find((e) => e.id === id)?.heart; if (p) this.fx.shine(this.foot(p), seconds, all); }
+  /** A district with a signal shows that its quarrel is over: red and amber over its heart, green after so many seconds. */
+  agree({ heart, face }: District, seconds: number): void { if (face === 'ampel') this.sky.begin(this.foot(heart), seconds); }
+  /** And then the pattern runs from there over all of it. */
+  flood({ heart }: District): void { const { x, y, z } = this.foot(heart); this.trail.touch(x, y, z, 240, 38); }
   /** What stays over the heart of a district that has been brought back so many times. */
-  keep(id: string, rounds: number): void { const p = DISTRICTS.find((e) => e.id === id)?.heart; if (p) this.fx.keep(this.foot(p), rounds); }
+  keep(id: string, rounds: number): void { this.kept.set(id, rounds); }
   /** Nothing of all that is in the picture of a film. */
-  hide(on: boolean): void { this.fx.hidden = on; }
-  quality(s: Shared): void { this.fx.quality(s); }
+  hide(on: boolean): void { this.fx.hidden = this.trail.hidden = this.sky.hidden = on; }
+  quality(s: Shared): void { this.fx.quality(s); this.trail.quality(s); this.sky.quality(s); }
   /** Up to where the light runs from there: the lamps within so many metres, the nearest first. */
   private lamps(at: { x: number; z: number }, far: number): void {
     const all = [...this.ground.values()].flatMap(({ cx, cz, city }) => { const l = city?.a.lamps ?? [], out: Vector4[] = []; for (let i = 0; i < l.length; i += 6) out.push(new Vector4(cx * CHUNK + l[i] / 100, l[i + 1] / 100, cz * CHUNK + l[i + 2] / 100, l[i + 4] ? HEAD.whip : HEAD.lantern)); return out; });
@@ -228,17 +217,19 @@ export class Revival implements Layer {
     this.k.fill(-1);
   }
   remove(key: string) { this.ground.delete(key); this.near = this.ground.size > 0; }
-  update({ dt, x, z }: Frame) {
-    this.near = this.ground.size > 0 && Math.hypot(x - CLOCK.x, z - CLOCK.z) < 420; for (const p of this.parts) p.visible = this.near || this.drawn < 3;
+  update(f: Frame) {
+    const { dt, x, z } = f;
+    const away = (d: District) => Math.hypot(x - d.heart.x, z - d.heart.z), here = DISTRICTS.reduce((a, b) => (away(b) < away(a) ? b : a));
+    this.near = this.ground.size > 0 && away(here) < NEAR; if (this.near) this.fx.keep(this.foot(here.heart), this.kept.get(here.id) ?? 0); for (const p of this.parts) p.visible = this.near || this.drawn < 3;
     // the first pictures have all of it, so that nothing has to be compiled in the moment in which the light goes on
-    const first = this.drawn < 3; if (first) this.drawn++; if (!this.near && !first) this.fx.off(); else this.fx.update(dt, first); if (!this.near) { this.works.update(dt, false, []); return; }
+    const first = this.drawn < 3; if (first) this.drawn++; if (!this.near && !first) { this.fx.off(); this.sky.off(); } else { this.fx.update(dt, first); this.sky.update(dt, first); } this.trail.update(f, this.near); this.shows.update(dt, first || (this.near && !this.trail.hidden)); if (!this.near) { this.works.update(dt, false, []); return; }
     const calm = uStill.value ? 0.3 : 1; this.turn.value += dt * calm * life.at(CLOCK.x, CLOCK.z, 'klang') ** 0.5;
     this.burst.value.w += dt; this.parts[1].visible = first || this.burst.value.w < 9; this.parts[2].visible = first || uWake.value.w > 0;
     this.all.forEach((t, i) => {
-      const n = life.at(t.x, t.z, t.cat), want = n >= t.from && n < t.to ? 1 : 0, unset = this.k[i] < 0;
+      const n = life.at(t.x, t.z, t.cat, this.due[i]), want = n >= t.from && n < t.to ? 1 : 0, unset = this.k[i] < 0;
       this.k[i] = unset ? want : Math.max(0, Math.min(1, this.k[i] + Math.sign(want - this.k[i]) * dt * (want ? 0.8 : 1.6) * (t.yard === 'front' ? 0.25 : 1)));
       // it springs up a little further than it stays
-      const k = this.k[i]; this.at[i].w = want ? 1 - (1 - k) ** 3 * Math.cos(k * 5) : k * k;
+      const k = this.k[i]; this.at[i].w = Math.hypot(t.x - here.x, t.z - here.z) > NEAR ? 0 : want ? 1 - (1 - k) ** 3 * Math.cos(k * 5) : k * k;
     });
     this.works.update(dt, true, this.yards.map((i) => this.at[i])); const { works: { there, poles } } = this; let other = poles.length !== this.front; this.front = poles.length;
     this.all.forEach((t, i) => { const now = Number(there && !!t.solid && this.k[i] >= 0.5); if (now !== this.stood[i]) { this.stood[i] = now; other = true; } });
@@ -248,5 +239,5 @@ export class Revival implements Layer {
     })];
   }
   solids(x: number, z: number): Solid[] { return this.near ? this.stands.filter(({ ring }) => Math.hypot(ring[0] - x, ring[1] - z) < 13) : []; }
-  dispose() { this.works.dispose(); this.fx.dispose(); for (const p of this.parts) p.removeFromParent(); this.d.dispose(); }
+  dispose() { this.works.dispose(); this.fx.dispose(); this.trail.dispose(); this.sky.dispose(); this.shows.dispose(); for (const p of this.parts) p.removeFromParent(); this.d.dispose(); }
 }

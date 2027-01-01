@@ -9,12 +9,12 @@ import { AROUND_GLSL, GLOW_GLSL, type Shared, uStill } from './city/shared';
 import { EMOTES } from '../actor/wear';
 import { write } from './EggKit';
 
-/** What a corner is made of or how it glows, and the pieces that move, as tools/fest/pig.py, bear.py and tools/tale/figures.py write them down. The bear counts anew from 10 on: a look is made for it or for the others. */
-const KIND = { gold: 0, rose: 1, metal: 2, rubber: 3, seam: 4, ring: 5, eyeL: 6, eyeR: 7, slot: 8, coin: 9, iron: 10, china: 11, pane: 12, cloth: 13, straw: 14 } as const, OWN = { glass: 10, fur: 11, cream: 12, silver: 13, screen: 14, sign: 15, tiles: 16, bars: 17 } as const;
+/** What a corner is made of or how it glows, and the pieces that move, as tools/fest/pig.py and bear.py write them down. Only the bear has what comes from 10 on. */
+const KIND = { gold: 0, rose: 1, metal: 2, rubber: 3, seam: 4, ring: 5, eyeL: 6, eyeR: 7, slot: 8, coin: 9 } as const, OWN = { glass: 10, fur: 11, cream: 12, silver: 13, screen: 14, sign: 15, tiles: 16, bars: 17 } as const;
 export const PIECES = ['body', 'head', 'earL', 'earR', 'tail', 'key', 'legFL', 'legFR', 'legBL', 'legBR', 'footFL', 'footFR', 'footBL', 'footBR'] as const;
 export type Piece = (typeof PIECES)[number];
 /** What hangs on what: a leg on the body, a foot on its leg. */
-const ON = (p: string): string | null => (p === 'body' ? null : p.startsWith('ear') ? 'head' : p.startsWith('foot') ? `leg${p.slice(4)}` : p === 'case' ? 'armR' : p === 'brow' ? 'head' : 'body');
+const ON = (p: string): string | null => (p === 'body' ? null : p.startsWith('ear') ? 'head' : p.startsWith('foot') ? `leg${p.slice(4)}` : 'body');
 
 /** The bear and its cassette player: a hand belongs to the lower arm. */
 export const BEAR = ['box', 'coneL', 'coneR', 'reelL', 'reelR', 'hips', 'chest', 'head', 'jaw', 'tail', 'armL', 'armR', 'foreL', 'foreR', 'thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR', 'earL', 'earR'] as const;
@@ -27,16 +27,14 @@ const files = new Map<string, Promise<Map<string, Mesh>>>();
 export const read = (path: string) => { let f = files.get(path); if (!f) files.set(path, f = new GLTFLoader().loadAsync(assetUrl(path)).then(({ scene }) => { const all = new Map<string, Mesh>(); scene.traverse((o) => { if ((o as Mesh).isMesh) all.set(o.name, o as Mesh); }); return all; }).catch((e: unknown) => { files.delete(path); throw e; })); return f; };
 
 /** `full`: how far it is filled, 0 to 1. `glad`: its eyes laugh. `gaze`: where they look, from its middle. `kick`: 1 when it was just touched. `foot`: the height it stands on, as the camera sees it. */
-export type PigState = Record<'uFull' | 'uGlad' | 'uKick' | 'uFoot' | /** metres from its middle to its skin: this close to the camera it dissolves */ 'uThick', { value: number }> & { uGaze: { value: [number, number] }; /** its middle, in the picture */ uMid: { value: Vector3 }; /** what its rings shine in; below 0 they fill up like the seams of the pig */ uRing: { value: Vector3 } };
+export type PigState = Record<'uFull' | 'uGlad' | 'uKick' | 'uFoot' | /** metres from its middle to its skin: this close to the camera it dissolves */ 'uThick', { value: number }> & { uGaze: { value: [number, number] }; /** its middle, in the picture */ uMid: { value: Vector3 } };
 export interface Figure<P extends string> { root: Group; joints: Record<P, Group>; /** where every joint sits on the one it hangs on */ rest: Record<P, Vector3>; state: PigState; /** the plain one is enough from so far away */ far(is: boolean): void }
 export interface Pig extends Figure<Piece> { /** `size`: of one of its units in metres */ coin: { shape: BufferGeometry; size: number; look: ShaderMaterial } }
-/** The two of the story of the light, as tools/tale/figures.py writes them down. */
-export const LANTERN = ['body', 'head', 'brow', 'scarf', 'armL', 'armR', 'legL', 'legR', 'footL', 'footR'] as const, FUSE = ['body', 'brow', 'hat', 'armL', 'armR', 'case', 'legL', 'legR', 'footL', 'footR'] as const;
 
 /** A figure out of a file, piece by piece. Null when nobody waits for it any more. */
 export async function dress<P extends string>(d: Disposer, s: Shared, gone: () => boolean, path: string, pieces: readonly P[], onto: (p: string) => string | null = ON, /** what only the bear has */ bear?: Record<string, IUniform>): Promise<Figure<P> | null> {
   const all = await read(path); if (gone()) return null;
-  const state: PigState = { uFull: { value: 0 }, uGlad: { value: 0 }, uKick: { value: 0 }, uFoot: { value: 0 }, uThick: { value: 1.2 }, uGaze: { value: [0, 0] }, uMid: { value: new Vector3() }, uRing: { value: new Vector3(-1, 0, 0) } }, look = d.add(pigLook(s, state, bear));
+  const state: PigState = { uFull: { value: 0 }, uGlad: { value: 0 }, uKick: { value: 0 }, uFoot: { value: 0 }, uThick: { value: 1.2 }, uGaze: { value: [0, 0] }, uMid: { value: new Vector3() } }, look = d.add(pigLook(s, state, bear));
   const root = new Group(), joints = {} as Record<P, Group>, rest = {} as Record<P, Vector3>, near: Mesh[] = [], plain: Mesh[] = [], from = (name: string) => { const m = all.get(name); if (!m) throw new Error(`Modell fehlt: ${name}`); return m; };
   for (const p of pieces) {
     const g = (joints[p] = new Group()), by = onto(p), on = (by && !pieces.includes(by as P) ? 'body' : by) as P | null; g.position.copy(from(`near_${p}`).position); if (on) { g.position.sub(from(`near_${on}`).position); joints[on].add(g); } else root.add(g); rest[p] = g.position.clone();
@@ -87,19 +85,16 @@ function pigLook(s: Shared, state: PigState, /** what only the bear has, with wh
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
-      uniform float uTime, uStill, uFull, uGlad, uKick, uThick; uniform vec2 uGaze; uniform vec3 uHaze, uMid, uRing;
+      uniform float uTime, uStill, uFull, uGlad, uKick, uThick; uniform vec2 uGaze; uniform vec3 uHaze, uMid;
       varying vec3 vN, vSpot; varying vec2 vUv; varying float vHigh, vOpen; flat varying float vKind;
       #include <fog_pars_fragment>
       ${GLOW_GLSL} ${DUSK_GLSL} ${AROUND_GLSL}
       #ifdef BEAR
-      const bool OTHER = false;
       uniform float uCall, uLeft, uBeat, uSleep; uniform sampler2D uArt;
       const vec3 PINK = vec3( 2.3, 0.22, 1.25 );
       float dice( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
       /** Two beats a second, soft enough for everybody's eyes, and none for whoever wants it calm. */
       float beat() { return ( 1.0 - uStill ) * exp( - fract( uBeat ) * 4.0 ) * smoothstep( 0.0, 0.08, fract( uBeat ) ); }
-      #else
-      const bool OTHER = true;
       #endif
       const vec3 CYAN = vec3( 0.1, 1.35, 2.3 ), WARM = vec3( 3.4, 1.7, 0.35 ), WHITE = vec3( 1.7, 2.6, 3.0 );
       /** Fine lines that cross in waves, as on a banknote; they are gone before they get finer than the picture. */
@@ -128,13 +123,7 @@ function pigLook(s: Shared, state: PigState, /** what only the bear has, with wh
         // how much light it takes on, what it mirrors in its own colour, and how soft
         vec3 paint = golden ? vec3( 0.3, 0.135, 0.018 ) : kind == ${KIND.metal}.0 ? vec3( 0.05, 0.046, 0.048 ) : vec3( 0.035 ), tint = kind == ${KIND.rose}.0 ? vec3( 1.0, 0.44, 0.3 ) : golden ? vec3( 1.0, 0.66, 0.2 ) : kind == ${KIND.metal}.0 ? vec3( 0.42, 0.44, 0.5 ) : vec3( 0.04 );
         if ( kind == ${KIND.rose}.0 ) paint = vec3( 0.2, 0.05, 0.022 );
-        #ifndef BEAR
-        if ( kind == ${KIND.iron}.0 ) { paint = vec3( 0.014, 0.075, 0.052 ); tint = vec3( 0.16, 0.3, 0.26 ); }
-        else if ( kind == ${KIND.china}.0 ) { paint = vec3( 0.62, 0.6, 0.54 ); tint = vec3( 0.16 ); }
-        else if ( kind == ${KIND.cloth}.0 ) { paint = vec3( 0.42, 0.022, 0.03 ); tint = vec3( 0.015 ); }
-        else if ( kind == ${KIND.straw}.0 ) { paint = vec3( 0.46, 0.3, 0.1 ); tint = vec3( 0.03 ); }
-        #endif
-        float soft = kind == ${KIND.rubber}.0 || ( OTHER && kind >= ${KIND.cloth}.0 ) ? 4.5 : kind == ${KIND.metal}.0 ? 3.0 : 2.2 + line;
+        float soft = kind == ${KIND.rubber}.0 ? 4.5 : kind == ${KIND.metal}.0 ? 3.0 : 2.2 + line;
         #ifdef BEAR
         // brown lacquer with a shine of copper, cream, chrome, and glass that is nearly black
         if ( kind == ${OWN.fur}.0 ) { paint = vec3( 0.21, 0.078, 0.03 ); tint = vec3( 0.62, 0.3, 0.14 ); soft = 2.9; } else if ( kind == ${OWN.cream}.0 ) { paint = vec3( 0.5, 0.35, 0.22 ); tint = vec3( 0.1 ); soft = 3.6; }
@@ -146,14 +135,7 @@ function pigLook(s: Shared, state: PigState, /** what only the bear has, with wh
         // it is of gold: also in the darkest street one sees that
         vec3 c = ( paint * dusk( n, g, vHigh, ao ) * 1.9 + tint * ( seen * mix( 0.85, 1.1, rim ) + ( golden ? 1.0 : 0.3 ) * lights ) * mix( 0.35, 1.0, ao ) ) * ( 1.0 - 0.24 * line )
           + tint * vec3( 0.8, 0.85, 1.0 ) * ( golden ? 2.4 : 0.8 ) * pow( max( dot( r, vec3( -0.465, 0.788, 0.404 ) ), 0.0 ), 60.0 );
-        // the light of its own flame falls on the iron below it
-        if ( OTHER && ( kind == ${KIND.iron}.0 || kind == ${KIND.cloth}.0 ) ) c += paint * WARM * 0.9 * uFull * max( 0.0, n.y * 0.5 + 0.5 ) * smoothstep( 0.4, 1.3, vHigh );
-        if ( OTHER && kind == ${KIND.pane}.0 ) {
-          // a flame of gas behind old glass: white in its middle, and it never burns quite still
-          float up = ( vHigh - 1.42 ) / 0.26, lick = 0.9 + 0.1 * sin( uTime * 11.0 + sin( uTime * 4.3 ) * 2.0 ) * ( 1.0 - uStill ), heart = exp( - up * up * 1.6 );
-          c = ( WARM * mix( 0.28, 0.62, heart ) + vec3( 1.3, 1.05, 0.6 ) * heart * 0.5 ) * lick * ( uFull + uKick ) * mix( 0.75, 1.0, abs( dot( n, to ) ) ) + city.rgb * city.a * 0.12;
-        } else if ( kind == ${KIND.ring}.0 && uRing.x >= 0.0 ) c = uRing * ( 0.85 + 0.15 * sin( uTime * 9.0 + vHigh * 14.0 ) ) + WHITE * uKick;
-        else if ( kind == ${KIND.seam}.0 || kind == ${KIND.ring}.0 ) {
+        if ( kind == ${KIND.seam}.0 || kind == ${KIND.ring}.0 ) {
           // it fills from the feet up, and a light runs along
           float up = clamp( vHigh / TALL, 0.0, 1.0 ), lit = 1.0 - smoothstep( uFull - 0.03, uFull + 0.03, up - 0.02 ), run = pow( max( 0.0, 0.5 + 0.5 * sin( ( vSpot.x + vSpot.z + vHigh ) * 4.0 - uTime * mix( 5.0, 0.6, uStill ) ) ), 6.0 );
           c = mix( CYAN * ( 0.5 + 0.9 * run ), WARM * ( 0.75 + 0.6 * run ), lit ) * ( kind == ${KIND.ring}.0 ? 1.0 : 0.8 ) + WARM * uKick;

@@ -2,6 +2,7 @@ import { type BufferGeometry, DoubleSide, ShaderMaterial, UniformsLib, UniformsU
 import type { Disposer } from '@/game/arenas/kit';
 import type { Place } from '../../city/places';
 import { Shape } from './LandmarksShape';
+import { LIFE_GLSL, uLife } from './LifeField';
 import type { Shared } from './shared';
 
 /** The tent over the court of the Sony Center: where its mast hangs. The ring below is an ellipse as in the official data, and the mast is not in its middle. */
@@ -35,18 +36,18 @@ export function mast(fine: boolean): BufferGeometry {
   return s.done();
 }
 
-/** Its light on the court: two colours that wander slowly around. The same for sails, walls and ground. */
+/** Its light on the court: two colours that wander slowly around. The same for sails, walls and ground. Needs LIFE_GLSL before it. */
 export const TENT_GLSL = /* glsl */`
 vec3 tentHue( vec2 c, float time ) { return mix( vec3( 0.02, 0.36, 0.72 ), vec3( 0.62, 0.05, 0.58 ), 0.5 + 0.5 * sin( atan( c.y, c.x + 1e-4 ) * 2.0 + time * 0.16 ) ); }
-vec3 tentAt( vec2 p, float time ) { vec2 c = p - vec2( ${MIDDLE.x.toFixed(1)}, ${MIDDLE.z.toFixed(1)} ); float d = dot( c, c ); return d > 3600.0 ? vec3( 0.0 ) : tentHue( c, time ) * ( 1.0 - smoothstep( 1400.0, 3600.0, d ) ); }`;
+vec3 tentAt( vec2 p, float time ) { vec2 c = p - vec2( ${MIDDLE.x.toFixed(1)}, ${MIDDLE.z.toFixed(1)} ); float d = dot( c, c ); return d > 3600.0 ? vec3( 0.0 ) : tentHue( c, time ) * ( 1.0 - smoothstep( 1400.0, 3600.0, d ) ) * lifeAt( p ).g; }`;
 /** Cloth that is lit from below, with glass between the sails. */
 export const tentLook = (d: Disposer, s: Shared): ShaderMaterial => d.add(new ShaderMaterial({
-  uniforms: { ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime }, fog: true, side: DoubleSide,
+  uniforms: { ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, uLife }, fog: true, side: DoubleSide,
   vertexShader: `varying vec2 vAt, vP; varying float vFar; void main(){ vAt = uv; vP = position.xz; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vFar = -p.z; gl_Position = projectionMatrix * p; }`,
-  fragmentShader: `varying vec2 vAt, vP; varying float vFar; uniform float uTime, fogDensity; uniform vec3 fogColor; ${TENT_GLSL}
+  fragmentShader: `varying vec2 vAt, vP; varying float vFar; uniform float uTime, fogDensity; uniform vec3 fogColor; ${LIFE_GLSL}${TENT_GLSL}
     float line( float x, float w ){ float f = fwidth( x ) + 1e-5, d = abs( fract( x + 0.5 ) - 0.5 ); return ( 1.0 - smoothstep( w, w + f * 1.4, d ) ) * min( 1.0, ( w * 2.0 + f ) / ( f * 2.0 ) ); }
     void main(){
       float side = abs( fract( vAt.x ) - 0.5 ) * 2.0, r = length( vP ), glass = smoothstep( 0.6, 0.64, side ), seam = max( line( vAt.x, 0.02 ), max( line( vAt.x * 0.5 + 0.5, 0.02 ), 0.6 * line( r / 5.0, 0.02 ) ) );
-      vec3 hue = tentHue( vP, uTime ), cloth = hue * ( 0.5 + 0.9 * vAt.y * vAt.y + 0.35 * ( 1.0 - side ) ) * ( 1.0 - 0.72 * glass ) + 0.015;
+      float on = lifeAt( vP + vec2( ${MAST.x.toFixed(1)}, ${MAST.z.toFixed(1)} ) ).g; vec3 hue = tentHue( vP, uTime ), cloth = hue * ( 0.5 + 0.9 * vAt.y * vAt.y + 0.35 * ( 1.0 - side ) ) * ( 1.0 - 0.72 * glass ) * on + 0.015;
       gl_FragColor = vec4( mix( cloth * ( gl_FrontFacing ? 0.42 : 1.0 ) * ( 1.0 - 0.75 * seam ), fogColor, 1.0 - exp( - fogDensity * fogDensity * vFar * vFar ) ), 1.0 ); }`,
 }));

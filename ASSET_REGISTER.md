@@ -158,13 +158,31 @@ Die Dateinamen der Weltstücke tragen eine Prüfsumme ihres Inhalts und ändern 
 | `assets/fest/bear.glb` (Roboterbär auf seinem Kassettenrekorder, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/fest/bear.py`; nichts geladen | wie das Spiel | Lack, Chrom, Leuchtplatten, Schrift und Bildschirm entstehen im Code, es gibt kein Bild dazu |
 | `assets/sky/glider.glb` (Schwebewagen mit Innenraum, Türen, Rotoren und Pilot, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/sky/glider.py`; nichts geladen | wie das Spiel | Lack, Leder, Glas und Anzeigen entstehen im Code, es gibt kein Bild dazu |
 | `assets/fountain/*` (`fountain.glb` mit dem Brunnen der Völkerfreundschaft, `light*.webp` mit Licht und Schatten, `band*.webp` mit dem Bilderring und seinem Relief) | eigene Arbeit, in Blender gebaut mit `tools/fountain/build.py`, Bilderring gemalt mit `tools/fountain/band.py`; nichts geladen. Fotos des Originals (Walter Womacka, 1970) nur angesehen, seine Bilder sind nicht übernommen | wie das Spiel; die Form folgt einem Kunstwerk, das dauerhaft auf einem öffentlichen Platz steht | Licht aus dem Modell gebacken, 2048 und 1024 Pixel; Bilderring 4096 × 2048 und 2048 × 1024; Kupfer, Granit, Fliesen und Wasser entstehen im Code |
+| `assets/worldclock/*` (`clock.glb` mit Uhr, Stundenring und Planeten, `light*.webp` mit Licht und Schatten, `names*.webp` mit Städtenamen und Weltkarte, `figures.bin` mit den Lichtpunkten der Erde und von 13 Wahrzeichen) | eigene Arbeit: Uhr in Blender gebaut mit `tools/worldclock/build.py`, Blech mit `sheet.py`, Lichtpunkte mit `figures.py`. Weltkarte: Landflächen 1:50 Mio. von Natural Earth 4.1.0, geladen am 1.1.2027 als npm-Paket world-atlas 2.0.2 (Michael Bostock, github.com/topojson/world-atlas), mit `land.py` umgerechnet in `tools/worldclock/land.png`; die großen Seen fehlen dort und sind von Hand gezeichnet. Sonst nichts geladen. Fotos des Originals (Erich John, 1969) nur angesehen. Schrift der Ziffern und Namen: Barlow (OFL 1.1), siehe oben | wie das Spiel; Karte gemeinfrei (Natural Earth), das Paket steht unter der ISC-Lizenz (Text unter dieser Tabelle); die Form folgt einem Werk, das dauerhaft auf einem öffentlichen Platz steht; alle 13 Wahrzeichen sind von Leuten gebaut, die seit über 70 Jahren tot sind | Licht aus dem Modell gebacken, 2048 und 1024 Pixel; Blech 4096 × 2048 und 2048 × 1024; Metall, Email und Rost entstehen im Code |
 | `assets/domes/*` (`figures.glb` mit den zwei Kuppelfiguren und drei Steinfiguren vom Gendarmenmarkt, nah und fern, dazu je ein Bild mit Falten und Tiefe) | eigene Arbeit, in Blender gebaut mit `tools/domes/`; nichts geladen. Der Körper darunter ist der einer Heldin des Spiels vom MakeHuman-Team, Quellen wie unter `assets/heroes`. Fotos der Originale auf Wikimedia Commons nur angesehen | Körper CC0 1.0; alles Übrige wie das Spiel | Körper geformt, Gewänder als Stoff berechnet, alles zu einem Stück verschmolzen und vereinfacht; Bilder aus dem Modell gebacken, 2048, 1024, 512 und 256 Pixel |
 | `assets/sky/airship.glb` (Gondel des Luftschiffs mit Lounge, Brücke und Kapitän, dazu ein Triebwerk, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/sky/airship.py`; nichts geladen | wie das Spiel | Stoffe, Holz, Glas und Anzeigen entstehen im Code, es gibt kein Bild dazu; die Hülle baut `SkyShip.ts` |
 | `assets/under/train.glb` (Wagen der U-Bahn mit Innenraum, Türen und Führerstand, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/under/train.py`; nichts geladen | wie das Spiel | Lack, Sitzstoff, Glas, Zielanzeige und Linienplan entstehen im Code, es gibt kein Bild dazu; kein Zeichen eines Betreibers |
-| `assets/tale/lantern.glb`, `assets/tale/fuse.glb` (Laterne Nummer 1826 und die Hauptsicherung, nah und fern) | eigene Arbeit, in Blender gebaut mit `tools/tale/figures.py`; nichts geladen | wie das Spiel | Lack, Glas, Porzellan und Augen entstehen im Code, es gibt kein Bild dazu; Kasten, Zettel, Schalter und Hebel baut `TaleShapes.ts` |
+| `assets/tale/*` (Laterne Nummer 1826 `lantern`, die Hauptsicherung `fuse` und Herr Lampe vom Amt für Licht `clerk`: je ein Modell und sechs Bilder für Farbe, Relief und Material, groß und `-low`; dazu zwei Gesichter `-face` für die Gesprächskarte) | eigene Arbeit, in Blender gebaut und gebacken mit `tools/tale/` (`art.py`, `figures.py`, `pack.py`); die beiden Gesichter sind Aufnahmen aus dem Spiel; nichts geladen | wie das Spiel | Augen, Glas, Flamme und Glühfaden rechnet `TaleLook.ts`, die Bewegung `TalePose.ts`; Kasten, Zettel, Schalter und Hebel baut `TaleShapes.ts` |
 | `assets/under/band.glb` (der trommelnde Fahrkartenautomat auf sechs Bahnsteigen) | eigene Arbeit, in Blender gebaut mit `tools/under/band.py`; nichts geladen | wie das Spiel | Bewegung (`src/world/view/UnderBand.ts`) und seine drei Stücke (`src/world/sound/bandMusic.ts`) entstehen im Code, die Stücke sind selbst geschrieben |
 | `assets/under/platform.glb` (Bank, Kiosk und Automaten der Bahnsteige) | eigene Arbeit, in Blender gebaut mit `tools/under/platform.py`; nichts geladen | wie das Spiel | Holz, Waren, Beschriftung und Plakate entstehen im Code (`src/world/view/UnderPosters.ts`), alle Namen und Sprüche sind erfunden |
+| `assets/ground/*.webp` (Oberflächen des Bodens: `tar`, `mosaic`, `cobble`, `grit`, `plate`) | [ambientCG](https://ambientcg.com), geladen am 01.01.2027 als `_1K-JPG`: Asphalt031 (8,7 MB), PavingStones151 (8,7 MB), PavingStones070 (9,0 MB), Granite002A (4,4 MB), MetalPlates015A (5,3 MB) | CC0 1.0 | mit `tools/ground/pack.py` zu je einem Graubild aus Neigung, Helligkeit und Höhe gepackt; Farbe, Nässe, Fugen und Licht entstehen im Code |
 | `assets/cars/posts.bin` (Bäume, Laternen und Ampeln neben den Fahrspuren) | errechnet aus den Weltstücken oben mit `tests/unit/cars.test.ts` | wie die Weltstücke | nur Orte und Abstände |
+
+Lizenztext von world-atlas (ISC):
+
+> Copyright 2013-2019 Michael Bostock
+>
+> Permission to use, copy, modify, and/or distribute this software for any purpose
+> with or without fee is hereby granted, provided that the above copyright notice
+> and this permission notice appear in all copies.
+>
+> THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+> REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+> FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+> INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+> OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+> TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+> THIS SOFTWARE.
 
 ## Baustelle (nur Entwicklung)
 
@@ -176,6 +194,8 @@ Nicht Teil einer veröffentlichten Fassung. Geladen am 31.12.2026, siehe `tools/
 | `src/world/view/site/own.webp`, `own-n.webp` und die übrigen Teile in `site.glb` (Gerüst, Bauzaun, Turmdrehkran, Tafel, Drohne) | eigene Modelle, in Blender gebaut (`tools/site/build.py`) | wie der Code | – |
 
 `assets/works/*` (`works.glb`, `works.webp`, `works-n.webp`) ist ein kleiner Auszug daraus und **Teil der veröffentlichten Fassung**: Lichtmast, Betonmischer, Schubkarre, Kieshaufen, Kabeltrommel, Leitkegel, Stromaggregat, Zementsack und Werkzeugkiste (alle CC0, Herkunft wie oben), dazu Absperrung, Warnlampe und Gerüst (eigene Modelle). Gemacht mit `tools/site/platz.py`.
+
+`assets/signal/*` (`signal.glb`, `signal.webp`, `signal-n.webp`): die alte Ampel am Potsdamer Platz, eigenes Modell, in Blender gebaut (`tools/signal/build.py`, Werkstoffe und Backen aus `tools/site`), Rechte wie der Code. Teil der veröffentlichten Fassung.
 
 ## Schrift und Software
 

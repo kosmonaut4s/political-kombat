@@ -2,21 +2,41 @@
 /* the font of the game itself: Windows answers "Arial Narrow" in these weights with the wide Arial Black */
 .mini .label, .map .label, .map .title { font-family: var(--font-cond); }
 .mini, .map { --cyan: #22cdf5; --pink: #ff3ea5; --night: #0b0718; --quiet: #b4b6bd; }
-.mini { position: absolute; top: calc(var(--safe-t) + 0.75rem); right: calc(var(--safe-r) + 0.75rem); width: clamp(7rem, 29.2vmin, 13.2rem); display: flex; flex-direction: column; align-items: flex-end; pointer-events: none; }
-.mini-map { position: relative; width: 100%; aspect-ratio: 1; border-radius: 50%; pointer-events: auto; touch-action: manipulation; }
-.mini-map::before { content: ''; position: absolute; inset: 4px; border-radius: 50%; background: rgb(11 7 24 / 0.8); box-shadow: 0 0 26px rgb(34 205 245 / 0.28), 0 10px 30px rgb(0 0 0 / 0.6); }
+/* The wide map lies at the lower left. Where thumbs play, the buttons are there, and it stays above, smaller. --mini-w is its width, --mini-h its height, --mini-top and --mini-head the room it takes from the head of the screen, across and down. */
+.mini-room { --mini-w: clamp(12rem, min(44vmin, 27vw), 23rem); --mini-h: calc(var(--mini-w) * 0.5625); --mini-top: 0rem; --mini-head: 0rem; }
+.mini-room[data-mini='none'] { --mini-w: 11rem; }
+.mini-room[data-mini='top'] { --mini-w: clamp(7rem, min(41vmin, 31vw), 16rem); --mini-h: calc(var(--mini-w) * 0.625); --mini-top: calc(var(--mini-w) + 0.75rem); --mini-head: calc(var(--mini-h) + 3.85rem); }
+/* What is reported at the upper left ends above the map. On a small screen with a lot going on, what does not fit there goes on in a second column: first what can wait, the light, the promotion and the story. */
+.hud-chips { display: contents; }
+@media (min-height: 481px), (max-aspect-ratio: 11/10) {
+  [data-mini='corner'] .hud { bottom: calc(var(--safe-b) + var(--mini-h) + 3.85rem); }
+  [data-mini='corner'] .hud-chips { display: flex; flex-flow: column wrap; align-items: flex-start; align-content: flex-start; gap: 0.75rem; min-height: 0; }
+  [data-mini='corner'] .hud-chips > :is([data-testid='tale'], [data-testid='office-due'], [data-testid='life-chip']) { order: 1; }
+}
+/* the keys stay in the middle, and beside the map where there is less room */
+.key-hints { inset-inline: calc(var(--mini-w) + 1.5rem); }
+/* What is in the middle of the lower edge never lies over the map: a wide prompt moves aside, and the row of gestures gets more lines. */
+@media (max-width: 1500px) { [data-mini='corner'] .use-row { padding-left: calc(var(--mini-w) + 1.5rem); } }
+[data-mini='corner'] .emote-row { max-width: calc(100vw - 2 * var(--mini-w) - 3rem); }
+@media (max-width: 1100px) { .key-hints { right: 1rem; } }
+.mini { position: absolute; bottom: calc(var(--safe-b) + 0.75rem); left: calc(var(--safe-l) + 0.75rem); width: var(--mini-w); display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 0.35rem; pointer-events: none; }
+[data-mini='top'] .mini { top: calc(var(--safe-t) + 0.75rem); right: calc(var(--safe-r) + 0.75rem); bottom: auto; left: auto; flex-direction: column; align-items: flex-end; }
+.mini-map { position: relative; width: 100%; height: var(--mini-h); pointer-events: auto; touch-action: manipulation; }
 .mini-map canvas { position: relative; display: block; width: 100%; height: 100%; }
-.mini-map .key { position: absolute; right: 0; bottom: 0; font-size: 0.8rem; }
-/* in the corner that the round map leaves free */
-.mini-above { position: absolute; left: 0; top: calc(min(100vw, clamp(7rem, 29.2vmin, 13.2rem)) - 2.5rem); width: 2.75rem; height: 2.75rem; display: grid; place-items: center; border-radius: 50%; background: rgb(11 7 24 / 0.86); box-shadow: 0 0 0 2px var(--cyan), 0 0 16px rgb(34 205 245 / 0.45); color: #eaf7ff; pointer-events: auto; touch-action: manipulation; }
-.mini-above svg { width: 1.5rem; fill: none; stroke: currentColor; stroke-width: 2.4; }
-.mini-above .key { position: absolute; right: calc(100% - 0.6rem); top: 50%; font-size: 0.8rem; }
+.mini-map .key { position: absolute; right: 0.55rem; top: 0.55rem; font-size: 0.8rem; }
+/* the name of the street and the way up, as one bar on the map */
+.mini-bar { display: flex; align-items: stretch; justify-content: flex-end; gap: 0.35rem; width: 100%; min-height: 2.25rem; }
+[data-mini='top'] .mini-bar { flex-direction: row-reverse; justify-content: flex-start; width: max-content; max-width: 52vw; min-height: 2.75rem; }
+.mini-above { flex: none; display: flex; align-items: center; justify-content: center; gap: 0.35rem; min-width: 2.75rem; padding: 0 0.5rem; background: rgb(11 7 24 / 0.86); box-shadow: inset 0 0 0 1.5px var(--cyan); color: #eaf7ff; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%); pointer-events: auto; touch-action: manipulation; }
+.mini-above svg { width: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.mini-above .key { font-size: 0.8rem; }
 .mini-map:is(:focus-visible, [data-pad] :focus) { outline-offset: 0; }
-@media (hover: hover) { .mini-map:hover { filter: brightness(1.2); } }
-.mini-where { width: max-content; max-width: min(17rem, 46vw); margin-top: 0.4rem; padding: 0.22rem 0.6rem 0.26rem 0.9rem; font-size: clamp(0.92rem, 2.5vmin, 1.15rem); letter-spacing: 0.05em; text-align: right; color: #eaf7ff; background: linear-gradient(90deg, rgb(255 62 165 / 0.22), rgb(11 7 24 / 0.86) 40%); border-right: 3px solid var(--pink); clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%); }
+@media (hover: hover) { .mini-map:hover, .mini-above:hover { filter: brightness(1.2); } }
+.mini-where { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0.1rem 0.7rem 0.14rem 0.9rem; font-size: clamp(0.92rem, 2.3vmin, 1.15rem); line-height: 1.1; letter-spacing: 0.05em; color: #eaf7ff; background: linear-gradient(90deg, rgb(255 62 165 / 0.34), rgb(11 7 24 / 0.86) 55%); border-left: 3px solid var(--pink); clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%, 0 9px); }
 /* below the city: the next trains, or where one's own stops */
-.mini-rail { width: max-content; max-width: min(19rem, 52vw); margin-top: 0.3rem; padding: 0.3rem 0.6rem; display: grid; gap: 0.2rem; font-family: var(--font-cond); font-weight: 600; font-size: clamp(0.85rem, 2.2vmin, 1.02rem); line-height: 1.2; color: #eaf7ff; background: rgb(11 7 24 / 0.86); border-right: 3px solid #ffc21a; }
+.mini-rail { width: max-content; max-width: min(19rem, 52vw); padding: 0.3rem 0.6rem; display: grid; gap: 0.2rem; font-family: var(--font-cond); font-weight: 600; font-size: clamp(0.85rem, 2.2vmin, 1.02rem); line-height: 1.2; color: #eaf7ff; background: rgb(11 7 24 / 0.86); border-right: 3px solid #ffc21a; }
 .mini-rail p { display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; white-space: nowrap; }
+[data-mini='corner'] .mini-rail { border-right: 0; border-left: 3px solid #ffc21a; } [data-mini='corner'] .mini-rail p { justify-content: flex-start; }
 .mini-rail b { padding: 0 0.32rem; border-radius: 2px; color: #fff; font-weight: 800; }
 .mini-rail i { min-width: 3.1em; font-style: normal; font-variant-numeric: tabular-nums; text-align: right; color: #ffb02e; }
 .mini-rail i[data-here] { color: #5dffa9; }
@@ -78,6 +98,8 @@
 :is(.map-mend, .map-fest) { position: absolute; top: -14px; left: -14px; width: 28px; height: 28px; display: grid; place-items: center; pointer-events: auto; cursor: pointer; border-radius: 50%; background: #3d2205; border: 2px solid #ffb02e; }
 :is(.map-mend, .map-fest) svg { width: 16px; height: 16px; fill: #ffd76a; }
 /* where it is light because of this player */
+.map-walk { position: absolute; top: 0; left: 0; }
+.map-walk canvas { width: 100%; height: 100%; }
 .map-lit { position: absolute; top: -38px; left: -38px; width: 76px; height: 76px; border-radius: 50%; pointer-events: none; background: radial-gradient(#fff6d8 5%, #ffd76a 10%, rgb(255 176 46 / 0.42) 16%, transparent 68%); }
 .map-mend:is(:hover, :focus-visible) { background: #a8740c; }
 .map-life[data-far] .map-mend { display: none; }

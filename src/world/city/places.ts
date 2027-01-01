@@ -1,5 +1,6 @@
 import { blocks, FOUNTAIN_Y } from './fountain';
-import { ROUND_ONES, SITE, SITES } from './life';
+import { CLOCK, ROUND_ONES, SIGNAL_TOWER, SITE, SITES } from './life';
+import { CLOCK_Y, DRUM } from './worldClock';
 import { EGGS } from '../guide/eggs';
 import { PILLAR, PILLARS, railAt, STATIONS } from './hochbahn';
 import { CHUNK, chunkOf, type Hole, type Solid, type Thing } from '../core/chunk';
@@ -11,6 +12,7 @@ import { roofBlocks } from './parliament';
 import { DECK, ON_DECK, OUTLINE, type Roof, ROOFS } from './roofs';
 import { STALLS } from './stalls';
 export { STILL, toStill } from './format';
+export { SIGNAL_TOWER };
 
 /** A model of our own: its middle, and where its front looks to (a quarter turn is +x). Its own x runs along the front, its z out of it. */
 export interface Place { x: number; z: number; turn: number }
@@ -44,8 +46,6 @@ export const COLUMN_PLAN = { base: [[11.5, 11.5], [8.1, 13.2], [13.2, 8.1]], hal
 /** The front of the Chancellery on the court of honour, before the wall of the official data, and the free pillars before that: how far along the front, and how high. */
 export const CHANCELLERY: Place = { x: -626.3, z: -143.55, turn: 1.5457 };
 export const CHANCELLERY_PLAN = { pillars: [[-20.5, 27], [-10.5, 31.5], [10.5, 31.5], [20.5, 27]], out: 4.2, w: 0.75, ground: 0.9 } as const;
-/** The first traffic lights of Berlin, a tower with five corners. The data have its body, not its looks. */
-export const SIGNAL_TOWER: Place = { x: -138.65, z: 1026.7, turn: 0.1 };
 /** Roofs of the official data in whose place we have models of our own: the middle of each. */
 export const REPLACED = [[-462.2, 254.3], [-484.1, 255.8], [-138.6, 1026.7]] as const;
 /** The two domed towers on Gendarmenmarkt with the middle and the turn of the square, and the house of concerts between them, which looks to the east. */
@@ -111,6 +111,8 @@ const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, 
 {
   for (const [u, side] of PILLARS) { const { x, z } = railAt(u, side); SOLIDS.push(post({ x, z, turn: 0 }, PILLAR, 0, 0, -6, 8.2)); }
   for (const s of SITES) { const [w, d, h] = SITE[s.kind]; if (s.kind === 'fountain') SOLIDS.push(...blocks().map((b) => shape(s, b.corners, FOUNTAIN_Y + b.base, FOUNTAIN_Y + b.top, b.thin))); else SOLIDS.push(ROUND_ONES.includes(s.kind) ? post(s, w, 0, 0, SQUARE - 2, SQUARE + h) : box(s, w, d, 0, 0, SQUARE - 2, SQUARE + h)); }
+  SOLIDS.push(post({ ...CLOCK, turn: 0 }, DRUM.r, 0, 0, CLOCK_Y + DRUM.hub, CLOCK_Y + DRUM.top)); // whoever comes from above lands on the drum
+  SOLIDS.push(post(SIGNAL_TOWER, 1.75, 0, 0, -1, 11));
   for (const e of EGGS) if (e.body) SOLIDS.push(box(e, e.body[0], e.body[1], 0, 0, Y - 4, Y + 2.6));
   for (const { door: { x, y, z } } of STATIONS) SOLIDS.push(post({ x, z, turn: 0 }, 0.12, 0, 0, y - 1, y + 3.5));
   const { across, row, plinth, column, wall, y: [, low, under, top], steps, house, roofs, under: eaves, ridge, small, posts } = GATE_PLAN;

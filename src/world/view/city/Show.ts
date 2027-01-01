@@ -18,7 +18,7 @@ export class Show implements Layer {
 
   constructor(s: Shared) {
     const { d, root } = this;
-    this.calm = s.uniforms.uCalm; this.bear = new ShowBear(d, s); this.stage = new ShowStage(d, s); this.drones = new ShowDrones(d, s); this.lasers = new ShowLasers(d, s); this.plaza = new ShowPlaza(d, s);
+    this.calm = s.uniforms.uCalm; this.bear = new ShowBear(d, s); this.stage = new ShowStage(d, s, this.bear.awake); this.drones = new ShowDrones(d, s); this.lasers = new ShowLasers(d, s); this.plaza = new ShowPlaza(d, s);
     root.add(this.stage.mesh, this.stage.ground, this.bear.depth, this.bear.body, this.bear.sparks, this.drones.mesh, this.lasers.mesh, this.plaza.root);
     root.userData.layer = true; s.world.add(root);
     this.off = [this.stage.ground, this.bear.depth, this.bear.sparks, ...this.plaza.low];

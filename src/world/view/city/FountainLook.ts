@@ -28,6 +28,16 @@ export const BAND_GLSL = /* glsl */`
 uniform sampler2D uBand;
 vec2 bandUv( float u, float v ) { u = fract( u ) * 4.0; float q = min( 3.0, floor( u ) ); return vec2( ( 8.0 + ( u - q ) * 4080.0 ) / 4096.0, ( q * 512.0 + 6.0 + ( 1.0 - clamp( v, 0.0, 1.0 ) ) * 500.0 ) / 2048.0 ); }`;
 
+/** What something that shines shows of the night around it; it needs vP, vSpot, uFoot, uHaze and the light and the picture of the surroundings. */
+export const MIRROR_GLSL = /* glsl */`
+vec3 mirrored( vec3 r, float soft ) {
+  vec3 seen = mix( vec3( 0.05, 0.04, 0.13 ) + uHaze * 0.7, vec3( 0.02, 0.025, 0.07 ), smoothstep( 0.0, 0.6, r.y ) ) + step( r.y, 0.0 ) * glowAt( uFoot.xz + vP.xz + r.xz * 6.0 ) * 0.35;
+  #ifdef FINE
+  vec4 city = cityIn( vSpot, r, soft ); seen = mix( seen, seen * 0.35 + city.rgb, city.a );
+  #endif
+  return seen;
+}`;
+
 /** All that does not move. The sheet has the light of the lamps below the shells in red, of the sky in green and of the lamps in the water in blue, each as its root. */
 export const stoneAndCopper = (d: Disposer, s: Shared, own: Record<string, { value: unknown }>): ShaderMaterial => d.add(new ShaderMaterial({
   uniforms: { ...fog(), ...s.around, ...own, uTime: s.uniforms.uTime, uGlow: s.uniforms.uGlow, uHaze: s.uniforms.uHaze, uStill, uFine }, fog: true,
@@ -43,13 +53,7 @@ export const stoneAndCopper = (d: Disposer, s: Shared, own: Record<string, { val
     uniform sampler2D uLight, uBandFine, uDents; uniform vec3 uHaze, uFoot; varying vec3 vP, vN, vSpot; varying vec4 vKind; varying vec2 vPic, vLit;
     #include <fog_pars_fragment>
     ${GLOW_GLSL} ${DUSK_GLSL} ${AROUND_GLSL} ${SPRING_GLSL} ${BAND_GLSL}
-    vec3 mirrored( vec3 r, float soft ) {
-      vec3 seen = mix( vec3( 0.05, 0.04, 0.13 ) + uHaze * 0.7, vec3( 0.02, 0.025, 0.07 ), smoothstep( 0.0, 0.6, r.y ) ) + step( r.y, 0.0 ) * glowAt( uFoot.xz + vP.xz + r.xz * 6.0 ) * 0.35;
-      #ifdef FINE
-      vec4 city = cityIn( vSpot, r, soft ); seen = mix( seen, seen * 0.35 + city.rgb, city.a );
-      #endif
-      return seen;
-    }
+    ${MIRROR_GLSL}
     void main() {
       vec3 n = normalize( vN ), v = normalize( cameraPosition - vSpot ), lamps = texture2D( uLight, vLit ).rgb; lamps *= lamps; int kind = int( vKind.r * 7.0 + 0.5 );
       float around = atan( vP.z, vP.x ), far = length( vP.xz ), open = lamps.g, worn = vKind.b; vec2 m = vLit * 70.74;

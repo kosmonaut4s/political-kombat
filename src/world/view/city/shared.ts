@@ -6,7 +6,7 @@ import { GLOW, GLOW_MOST, SURF } from '../../city/format';
 import { CHUNK, type Chunk } from '../../core/chunk';
 import type { RearView } from './RearView';
 import { inDistrict } from '../../city/life';
-import { life, luckAt, VEIL_GLSL, woken } from './LifeField';
+import { type Box, life, luckAt, VEIL_GLSL, woken } from './LifeField';
 
 /** What every layer may use. The uniforms are shared objects: a material that takes them over is always up to date. */
 export interface Shared {
@@ -82,18 +82,21 @@ float pavedAt( vec2 p ) { return texture2D( uGlow, glowUv( p ) ).a; }`;
 /** How far a lamp counts for the light on the ground, and how often at most the picture is painted anew while a district wakes up. */
 const LAMP = 30, EVERY = 0.12;
 /** The light of a piece in a district that can be dark: for every point its place in the picture, what it has when all lamps are on, and the three lamps next to it with their shares. */
-interface Dim { at: Int32Array; full: Uint8Array; lamp: Int16Array; share: Float32Array; spot: Float32Array; lamps: { x: number; z: number; luck: number; on: number }[] }
+interface Dim { x: number; z: number; at: Int32Array; full: Uint8Array; lamp: Int16Array; share: Float32Array; spot: Float32Array; lamps: { x: number; z: number; luck: number; on: number }[] }
 
 /** The light on the ground of all pieces that are loaded, in one picture that repeats itself every two kilometres. */
 export class GlowMap implements Layer {
   private readonly dim = new Map<string, Dim>();
   private readonly here = new Map<string, Chunk>();
-  private readonly todo: Dim[] = [];
+  private readonly todo: { d: Dim; /** only this part of it has changed */ b: Box | null }[] = [];
+  /** all of the picture has to be sent, and not only blocks of it */
+  private all = true;
   private seen = -1;
   private next = 0;
   private readonly data = new Uint8Array(SIZE * SIZE * 4);
   readonly texture = new DataTexture(this.data, SIZE, SIZE, RGBAFormat);
-  constructor() { this.texture.magFilter = this.texture.minFilter = LinearFilter; this.texture.needsUpdate = true; }
+  constructor() { this.texture.magFilter = this.texture.minFilter = LinearFilter; this.texture.onUpdate = () => { this.all = false; }; this.send(); }
+  private send() { this.all = true; this.texture.clearUpdateRanges(); this.texture.needsUpdate = true; }
 
   add(c: Chunk, key: string) {
     const g = c.city?.a.glow, surf = c.city?.a.surf;
@@ -101,7 +104,7 @@ export class GlowMap implements Layer {
     const ox = (((c.cx % TILES) + TILES) % TILES) * GLOW, oz = (((c.cz % TILES) + TILES) % TILES) * GLOW, n = GLOW * GLOW, per = (SURF - 1) / (GLOW - 1), all = SURF * SURF;
     for (let j = 0, k = 0; j < GLOW; j++) for (let i = 0, o = ((oz + j) * SIZE + ox) * 4; i < GLOW; i++, k++, o += 4) { this.data[o] = g[k]; this.data[o + 1] = g[n + k]; this.data[o + 2] = g[2 * n + k]; const at = (j * SURF + i) * per; this.data[o + 3] = surf[all + at] > 128 || surf[2 * all + at] > 128 ? 0 : 255; }
     const dim = this.dimOf(c, ox, oz); if (dim) { this.dim.set(key, dim); this.wake(dim); }
-    this.here.set(key, c); this.texture.needsUpdate = true;
+    this.here.set(key, c); this.send();
   }
   remove(key: string) {
     const c = this.here.get(key), slot = (v: number) => ((v % TILES) + TILES) % TILES; this.here.delete(key); this.dim.delete(key); this.todo.length = 0; this.seen = -1;
@@ -109,9 +112,9 @@ export class GlowMap implements Layer {
     if (c) for (const [k, o] of this.here) if (slot(o.cx) === slot(c.cx) && slot(o.cz) === slot(c.cz)) { this.add(o, k); break; }
   }
   update({ time }: Frame) {
-    if (this.seen !== life.version && !this.todo.length && (time >= this.next || time < this.next - 1)) { this.seen = life.version; this.next = time + EVERY; this.todo.push(...this.dim.values()); }
-    // one block with each picture
-    const d = this.todo.pop(); if (d) { this.wake(d); this.texture.needsUpdate = true; }
+    if (this.seen !== life.version && !this.todo.length && (time >= this.next || time < this.next - 1)) { const b = life.taken(), all = this.seen < 0; this.seen = life.version; this.next = time + EVERY; for (const d of this.dim.values()) if (all || (b && b.x0 - LAMP < d.x + CHUNK && b.x1 + LAMP > d.x && b.z0 - LAMP < d.z + CHUNK && b.z1 + LAMP > d.z)) this.todo.push({ d, b: all ? null : b }); }
+    // one block with each picture, and only that goes to the graphics chip, row by row, unless there is more to send
+    const next = this.todo.pop(); if (next) { const { d } = next; this.wake(d, next.b); const { texture: t } = this, slot = (v: number) => (((v / CHUNK) % TILES + TILES) % TILES) * GLOW; if (!this.all) for (let j = 0; j < GLOW; j++) t.addUpdateRange(((slot(d.z) + j) * SIZE + slot(d.x)) * 4, GLOW * 4); t.needsUpdate = true; }
   }
   private dimOf(c: Chunk, ox: number, oz: number): Dim | null {
     const x0 = c.cx * CHUNK, z0 = c.cz * CHUNK, at: number[] = [], spot: number[] = [], raw = c.city!.a.lamps, lamps: Dim['lamps'] = [];
@@ -129,18 +132,19 @@ export class GlowMap implements Layer {
       }
       const w = [a, b, c].map((d, k) => (lamp[i + k] < 0 ? 0 : 1 / (d ** 1.5 + 20))), all = w[0] + w[1] + w[2]; for (let k = 0; k < 3; k++) if (all) share[i + k] = w[k] / all;
     });
-    return { at: Int32Array.from(at), full, lamp, share, spot: Float32Array.from(spot), lamps };
+    return { x: x0, z: z0, at: Int32Array.from(at), full, lamp, share, spot: Float32Array.from(spot), lamps };
   }
   /** Adds light at a place of the picture, `o`, as a square of what it holds; a district that is dark keeps it for later. */
   pour(o: number, add: readonly number[]): void {
     for (let k = 0; k < 3; k++) this.data[o + k] = Math.min(255, Math.sqrt(this.data[o + k] ** 2 + add[k]));
     for (const { at, full } of this.dim.values()) { const n = at.indexOf(o); if (n >= 0) { for (let k = 0; k < 3; k++) full[n * 3 + k] = Math.min(255, Math.sqrt(full[n * 3 + k] ** 2 + add[k])); break; } }
-    this.seen = -1;
+    this.seen = -1; this.send();
   }
   /** Only the lamps that are on throw light; where none is near, it comes with the power. The picture holds the root of the light. */
-  private wake({ at, full, lamp, share, spot, lamps }: Dim) {
-    for (const l of lamps) l.on = woken(life.at(l.x, l.z, 'strom'), l.luck);
+  private wake({ at, full, lamp, share, spot, lamps }: Dim, b: Box | null = null) {
+    for (const l of lamps) if (!b || (l.x > b.x0 && l.x < b.x1 && l.z > b.z0 && l.z < b.z1)) l.on = woken(life.at(l.x, l.z, 'strom'), l.luck);
     for (let n = 0; n < at.length; n++) {
+      if (b && (spot[n * 2] < b.x0 - LAMP || spot[n * 2] > b.x1 + LAMP || spot[n * 2 + 1] < b.z0 - LAMP || spot[n * 2 + 1] > b.z1 + LAMP)) continue;
       const i = n * 3, power = lamp[i] < 0 ? life.at(spot[n * 2], spot[n * 2 + 1], 'strom') ** 1.5 : lamps[lamp[i]].on * share[i] + (lamp[i + 1] < 0 ? 0 : lamps[lamp[i + 1]].on * share[i + 1]) + (lamp[i + 2] < 0 ? 0 : lamps[lamp[i + 2]].on * share[i + 2]), root = Math.sqrt(power);
       for (let k = 0; k < 3; k++) this.data[at[n] + k] = Math.round(full[i + k] * root);
     }

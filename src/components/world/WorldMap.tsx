@@ -21,6 +21,7 @@ import { MapInput } from '@/world/plan/MapInput';
 import { FEST_TEXTS } from '@/world/guide/fests';
 import { STEPS, stepOf } from '@/world/guide/ladder';
 import { ARROW, FEST_ICONS, LAYERS, LOCK, type Mark } from '@/world/plan/marks';
+import { litOf } from '@/world/plan/walked';
 import { roundLength, toScreen, toWorld } from '@/world/plan/sight';
 import { blocksOf, heaps, room, spread } from '@/world/plan/spread';
 import type { Navi } from '@/world/view/Navi';
@@ -58,7 +59,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
   const box = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), places = useRef<HTMLDivElement>(null), people = useRef<HTMLDivElement>(null), me = useRef<HTMLDivElement>(null), scale = useRef<HTMLSpanElement>(null), map = useRef<LargeMap | null>(null), over = useRef<HTMLDivElement>(null), lies = useRef<HTMLDivElement>(null), hears = useRef<MapInput | null>(null), lives = useRef(live), [rose] = useState(live), own = useRef({ x: 0, z: 0 }), [filter, setFilter] = useState(false), flip = useCallback(() => setFilter((on) => !on), []);
   const rivals = useMemo(() => everybody.filter((r) => !off.includes(beaten.includes(r.id) ? 'beaten' : 'rivals')), [everybody, beaten, off]);
   // asked before anything of this is on the page, which takes the focus away from what lies below
-  const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null), [look, setLook] = useState<NewPlace | null>(null), news = useRef<HTMLDivElement>(null), life = useMine(), told = useMemo(() => (off.includes('life') ? [] : life), [life, off]), mends = useMemo(() => openSpots(told).map((o) => o.spot), [told]), lamps = useMemo(() => told.flatMap((d) => DISTRICTS.find((e) => e.id === d.id)!.spots.filter((s) => d.lit[s.id])), [told]), broken = useRef<HTMLDivElement>(null), [part, setPart] = useState<string | null>(null), /** new things that lie so close together that they have one sign: all of them, and those whose sign was pressed */ piles = useRef<number[][]>([]), [pile, setPile] = useState<number[] | null>(null), about = told.find((d) => d.id === part);
+  const [old] = useState(() => document.activeElement as HTMLElement | null), [at, setAt] = useState<Mark | null>(null), [look, setLook] = useState<NewPlace | null>(null), news = useRef<HTMLDivElement>(null), life = useMine(), told = useMemo(() => (off.includes('life') ? [] : life), [life, off]), mends = useMemo(() => openSpots(told).map((o) => o.spot), [told]), lamps = useMemo(() => told.flatMap((d) => DISTRICTS.find((e) => e.id === d.id)!.spots.filter((s) => d.lit[s.id])), [told]), broken = useRef<HTMLDivElement>(null), walked = useGuide((g) => g.walked), lit = useMemo(() => (off.includes('life') ? [] : litOf(walked)), [walked, off]), trod = useRef<HTMLDivElement>(null), [part, setPart] = useState<string | null>(null), /** new things that lie so close together that they have one sign: all of them, and those whose sign was pressed */ piles = useRef<number[][]>([]), [pile, setPile] = useState<number[] | null>(null), about = told.find((d) => d.id === part);
   /** where the taxi goes, or the way: any point of the map */
   const [goal, setGoal] = useState<{ x: number; z: number; name: string } | null>(null), pin = useRef<HTMLDivElement>(null), aim = useRef<((x: number, z: number) => void) | null>(null), going = useRef(goal);
   /** what happens in the city at the moment */
@@ -147,6 +148,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
       if (only) { if (goes) signs.forEach(({ mark: p }, i) => { tags[i].toggleAttribute('data-up', isUp(p, now.zoom)); }); return; }
       signs.forEach(({ mark: p }, i) => { put(tags[i], p.x, p.z); tags[i].toggleAttribute('data-up', isUp(p, m.now.zoom)); });
       NEW_PLACES.forEach((p, i) => { const e = news.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
+      lit.forEach((l, i) => { const e = trod.current?.children[i] as HTMLElement | undefined; if (e) { put(e, l.x, l.z); e.style.width = `${l.w * now.zoom}px`; e.style.height = `${l.h * now.zoom}px`; } });
       [...DISTRICTS.filter((d) => told.some((e) => e.id === d.id)).map((d) => d.heart), ...lamps, ...mends].forEach((p, i) => { const e = broken.current?.children[i]; if (e) put(e as HTMLElement, p.x, p.z); });
       if (feast.current && fest) put(feast.current, fest.x, fest.z);
       broken.current?.toggleAttribute('data-far', m.now.zoom < 0.55);
@@ -164,7 +166,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
     // before the first size is known nothing has a place
     if (m.size.w > 1) m.onMove();
     return () => { m.onMove = () => undefined; };
-  }, [atlas, world, signs, named, rivals, calm, told, mends, lamps, fest, fresh, t]);
+  }, [atlas, world, signs, named, rivals, calm, told, mends, lamps, lit, fest, fresh, t]);
   useLayoutEffect(() => { leads.current = way ? null : navi; map.current?.lead(way ?? navi?.route ?? null, way ? 0 : navi?.at); }, [way, navi, on, atlas, calm]);
   useLayoutEffect(() => {
     lives.current = live; if (hears.current) hears.current.live = live; map.current?.look(!live); over.current!.style.opacity = '';
@@ -180,6 +182,7 @@ export function WorldMap({ live, onTurn, atlas, world, where, rivals: everybody,
     <div ref={box} className="map" data-live={live || undefined} data-rose={rose || undefined} role="dialog" aria-modal="true" aria-label={t('Karte')} tabIndex={-1} data-testid="world-map" data-ready={!!atlas}>
       <div ref={over} className="map-over"><canvas ref={canvas} className="map-ground" role="img" aria-label={t('Stadtplan von Berlin, Norden ist oben')} />
       {atlas ? <><div ref={lies} className="map-lies">
+        {!fare && <div ref={trod} className="map-places" data-testid="map-walked" aria-hidden="true">{lit.map((l, i) => <i key={i} className="map-walk" ref={(el) => { el?.replaceChildren(l.canvas); }} />)}</div>}
         <div ref={people} className="map-places">{rivals.map((r) => <button key={r.id} type="button" className="map-rival" data-rival={r.id} onClick={() => point(r.x, r.z, hudName(getCharacter(r.id), fictional))} data-beaten={beaten.includes(r.id) || undefined}><i ref={(el) => { el?.replaceChildren(face(r.id, beaten.includes(r.id))); }} /><b>{hudName(getCharacter(r.id), fictional)}</b></button>)}</div>
         <div ref={places} className="map-places">
           {signs.map(({ mark: m, lock, done }) => (

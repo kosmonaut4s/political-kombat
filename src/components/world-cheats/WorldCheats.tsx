@@ -12,6 +12,7 @@ import { useProgress } from '@/store/progress';
 import { useScenes } from '@/store/scenes';
 import { useSettings } from '@/store/settings';
 import { ARENAS } from '@/world/city/arenas';
+import type { District } from '@/world/city/life';
 import { ROOFS } from '@/world/city/roofs';
 import { NEW_PLACES, type NewPlace } from '@/world/city/news';
 import { BOARDS } from '@/world/city/places';
@@ -32,7 +33,7 @@ interface Props {
   /** to an idea of a player */ onVisit?(to: Visit): void;
   /** has a passer-by come */ onMeet?(as: 'offer' | 'attack' | 'mask' | 'job'): void;
   /** to the board of a famous place, or to an arena */ onJump?(place: string): void;
-  /** shows the whole change of a district */ onLife?(): void; /** and what one repair does */ onRepair?(): void;
+  /** shows the whole change of a district */ onLife?(): void; /** and what one repair does */ onRepair?(d: District): void;
   /** the event of the city begins at once, only for the admin */ onFest?(kind: Kind): void;
   /** the walls of lamps report something at once, with the film about that or without it */ onNews?(film: boolean): void;
   /** begins a chapter of the story of the light, where it is played */ onTale?(n: number): void;
