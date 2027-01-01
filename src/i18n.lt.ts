@@ -3975,7 +3975,7 @@ export const LT: Record<string, string> = {
   'Die Linie warnt auch: Steht ein Gegner in der Nähe, den Du noch nicht besiegt hast, pocht sie dort rot.': 'Linija ir įspėja: jei netoli stovi priešas, kurio dar neįveikei, ji ten pulsuoja raudonai.',
   'Neuer Boden: Asphalt, Mosaikpflaster und Großsteinpflaster haben echte Steine, Fugen und Kratzer. In kleinen Straßen und an Abbrüchen kommt das alte Kopfsteinpflaster hervor.': 'Nauja danga: asfaltas, mozaika ir stambus grindinys dabar su tikrais akmenimis, siūlėmis ir įbrėžimais. Mažose gatvelėse ir duobėse išlenda senas grindinys.',
   'Technik im Boden: Metallplatten mit Licht von unten, leuchtende Steine im Bordstein und Lichtpunkte in den Strichen der Fahrbahn.': 'Technika po kojom: metalo plokštės su šviesa iš apačios, švytintys bordiūro akmenys ir šviesos taškai kelio linijose.',
-  'Neue Minikarte: quer, größer und unten rechts. Sie zeigt Dein Blickfeld, ein Raster von 50 Metern, Norden in Gold und die Meter bis zum Ziel. Am Handy bleibt sie oben, weil unten die Daumen liegen.': 'Naujas minimapas: platus, didesnis ir apačioj dešinėj. Rodo, kur žiūri, 50 metrų tinklelį, šiaurę auksu ir metrus iki tikslo. Telefone lieka viršuj, nes apačioj tavo nykščiai.',
+  'Neue Minikarte: quer, größer und unten links. Sie zeigt Dein Blickfeld, ein Raster von 50 Metern, Norden in Gold und die Meter bis zum Ziel. Am Handy bleibt sie oben, weil unten die Daumen liegen.': 'Naujas minimapas: platus, didesnis ir apačioj kairėj. Rodo, kur žiūri, 50 metrų tinklelį, šiaurę auksu ir metrus iki tikslo. Telefone lieka viršuj, nes apačioj tavo nykščiai.',
   'Lichtlauf am Bordstein': 'Šviesos bėgimas prie bordiūro',
   'Neuer Boden': 'Nauja danga',
   'Stell Dich auf die leuchtende Linie am Bordstein und renn los. Nach einer Sekunde bist Du schneller.': 'Atsistok ant šviečiančios linijos prie bordiūro ir varyk. Po sekundės judėsi greičiau.',
@@ -4639,4 +4639,11 @@ export const LT: Record<string, string> = {
   // 0.20.0: Koalitionsverhandlung
   'Ich habe doch gerade erst.': 'Juk ką tik pasirašiau.',
   'Noch ein Zugeständnis, und ich gehe!': 'Dar viena nuolaida, ir aš išeinu!',
+  // 0.20.0: Figuren der Licht-Geschichte
+  'Die Figuren der Lichtgeschichte': 'Šviesos istorijos veikėjai',
+  'Laterne Nummer 1826, die Hauptsicherung und Herr Lampe vom Amt für Licht sind neu gebaut und wirken fast echt: Gusseisen mit Patina, dickes, schmutziges Glas, Messing, Porzellan mit feinen Rissen, Leder und Tweed, dazu Kabel, Gelenke und eine Druckanzeige. Die Gasflamme leuchtet auf Eisen und Pflaster.': 'Žibintas Nr. 1826, Pagrindinis Saugiklis ir ponas Lempa iš Šviesos biuro padaryti iš naujo ir atrodo beveik kaip tikri: ketus su patina, storas purvinas stiklas, žalvaris, porcelianas su smulkiais įtrūkimais, oda ir tvidas, dar laidai, sąnariai ir slėgio rodiklis. Dujų liepsna apšviečia geležį ir grindinį.',
+  'Die drei leben jetzt: Sie gehen mit Gewicht, schauen Dich an, heben die Brauen, bewegen beim Reden den Mund und sprechen mit den Händen. Die Sicherung ist sichtbar müde, und Herr Lampe verschwindet mit seinem Rollladen unter dem Tresen.': 'Visi trys dabar gyvi: jų žingsniai turi svorio, jie žiūri į tave, kilnoja antakius, kalbėdami judina lūpas ir mosuoja rankomis. Saugiklis aiškiai pavargęs, o ponas Lempa kartu su žaliuzėm dingsta po langeliu.',
+  'Sprechblasen füllen nicht mehr den Bildschirm, wenn jemand direkt vor Dir redet.': 'Kalbos burbulai nebeužkemša viso ekrano, kai kas nors kalba tau tiesiai prieš nosį.',
+  'Die neue Laterne': 'Naujas žibintas',
+  'Geh nah heran und lauf um sie herum: Sie dreht den Kopf mit und schaut Dir nach. Die Sicherung und Herrn Lampe triffst Du in den Kapiteln drei und vier.': 'Prieik arčiau ir apeik jį ratu: jis suka galvą ir seka tave akimis. Saugiklį ir poną Lempą sutiksi trečiame ir ketvirtame skyriuose.',
 };

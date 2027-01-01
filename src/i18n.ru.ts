@@ -4017,7 +4017,7 @@ export const RU: Record<string, string> = {
   'Die Linie warnt auch: Steht ein Gegner in der Nähe, den Du noch nicht besiegt hast, pocht sie dort rot.': 'Линия ещё и предупреждает: если рядом непобеждённый соперник, в этом месте она пульсирует красным.',
   'Neuer Boden: Asphalt, Mosaikpflaster und Großsteinpflaster haben echte Steine, Fugen und Kratzer. In kleinen Straßen und an Abbrüchen kommt das alte Kopfsteinpflaster hervor.': 'Новое покрытие: у асфальта, мозаики и крупной брусчатки теперь настоящие камни, швы и царапины. На маленьких улицах и в выбоинах проступает старая мостовая.',
   'Technik im Boden: Metallplatten mit Licht von unten, leuchtende Steine im Bordstein und Lichtpunkte in den Strichen der Fahrbahn.': 'Техника под ногами: металлические плиты с подсветкой снизу, светящиеся камни в бордюре и огоньки в дорожной разметке.',
-  'Neue Minikarte: quer, größer und unten rechts. Sie zeigt Dein Blickfeld, ein Raster von 50 Metern, Norden in Gold und die Meter bis zum Ziel. Am Handy bleibt sie oben, weil unten die Daumen liegen.': 'Новая мини-карта: широкая, крупнее прежней и справа внизу. Она показывает, куда ты смотришь, сетку по 50 метров, север золотым и метры до цели. На телефоне она остаётся сверху, потому что внизу твои пальцы.',
+  'Neue Minikarte: quer, größer und unten links. Sie zeigt Dein Blickfeld, ein Raster von 50 Metern, Norden in Gold und die Meter bis zum Ziel. Am Handy bleibt sie oben, weil unten die Daumen liegen.': 'Новая мини-карта: широкая, крупнее прежней и слева внизу. Она показывает, куда ты смотришь, сетку по 50 метров, север золотым и метры до цели. На телефоне она остаётся сверху, потому что внизу твои пальцы.',
   'Lichtlauf am Bordstein': 'Световой забег у бордюра',
   'Neuer Boden': 'Новое покрытие',
   'Stell Dich auf die leuchtende Linie am Bordstein und renn los. Nach einer Sekunde bist Du schneller.': 'Встань на светящуюся линию у бордюра и беги. Через секунду станешь быстрее.',
@@ -4681,4 +4681,11 @@ export const RU: Record<string, string> = {
   // 0.20.0: Koalitionsverhandlung
   'Ich habe doch gerade erst.': 'Но моя подпись уже есть.',
   'Noch ein Zugeständnis, und ich gehe!': 'Ещё одна уступка, и я ухожу!',
+  // 0.20.0: Figuren der Licht-Geschichte
+  'Die Figuren der Lichtgeschichte': 'Герои истории о свете',
+  'Laterne Nummer 1826, die Hauptsicherung und Herr Lampe vom Amt für Licht sind neu gebaut und wirken fast echt: Gusseisen mit Patina, dickes, schmutziges Glas, Messing, Porzellan mit feinen Rissen, Leder und Tweed, dazu Kabel, Gelenke und eine Druckanzeige. Die Gasflamme leuchtet auf Eisen und Pflaster.': 'Фонарь номер 1826, Главная Пробка и господин Лампа из Ведомства света сделаны заново и выглядят почти настоящими: чугун с патиной, толстое грязное стекло, латунь, фарфор в мелких трещинах, кожа и твид, а ещё провода, шарниры и манометр. Газовое пламя освещает железо и мостовую.',
+  'Die drei leben jetzt: Sie gehen mit Gewicht, schauen Dich an, heben die Brauen, bewegen beim Reden den Mund und sprechen mit den Händen. Die Sicherung ist sichtbar müde, und Herr Lampe verschwindet mit seinem Rollladen unter dem Tresen.': 'Все трое теперь живые: ступают тяжело, смотрят на тебя, поднимают брови, шевелят губами, когда говорят, и помогают себе руками. Пробка заметно устала, а господин Лампа вместе с рольставнями исчезает под стойкой.',
+  'Sprechblasen füllen nicht mehr den Bildschirm, wenn jemand direkt vor Dir redet.': 'Облачка с репликами больше не занимают весь экран, когда кто-то говорит прямо перед тобой.',
+  'Die neue Laterne': 'Новый фонарь',
+  'Geh nah heran und lauf um sie herum: Sie dreht den Kopf mit und schaut Dir nach. Die Sicherung und Herrn Lampe triffst Du in den Kapiteln drei und vier.': 'Подойди ближе и обойди его кругом: он поворачивает голову и смотрит тебе вслед. Пробку и господина Лампу ты встретишь в третьей и четвёртой главах.',
 };
