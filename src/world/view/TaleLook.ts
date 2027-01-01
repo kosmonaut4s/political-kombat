@@ -137,7 +137,7 @@ function look(s: Shared, state: PuppetState, { hue, fine, made }: Skins, clear: 
         #endif
         // the night takes more from old iron than from porcelain: what is dark is lifted
         vec3 paint = texture2D( tHue, vUv ).rgb; if ( glow == ${GLOW.tint}.0 ) paint *= mix( uTint * 1.35, vec3( 1.0 ), smoothstep( 0.05, 0.22, paint.r - paint.b ) ); // rust and gold stay what they are
-        vec3 albedo = pow( max( paint, 0.0 ), vec3( 0.76 ) ), t = texture2D( tFine, vUv ).xyz, m = texture2D( tMade, vUv ).rgb; vec2 bump = t.xy * 2.0 - 1.0; float ao = t.z, rough = m.g, metal = m.r, own = m.b * m.b;
+        vec3 albedo = pow( max( paint, 0.0 ), vec3( 0.76 ) ), t = texture2D( tFine, vUv ).xyz, m = texture2D( tMade, vUv ).rgb; vec2 bump = t.xy * 2.0 - 1.0; bump *= smoothstep( 0.008, 0.05, length( bump ) ); /* a sheet knows 256 steps: on smooth iron the smallest would shine as squares */ float ao = t.z, rough = m.g, metal = m.r, own = m.b * m.b;
         #ifndef CLEAR
         bool eye = glow == ${GLOW.eyeL}.0 || glow == ${GLOW.eyeR}.0; if ( eye ) { rough = 0.05; metal = 0.0; ao = 1.0; own = 0.0; bump = vec2( 0.0 ); albedo = vec3( 0.0 ); }
         #else
