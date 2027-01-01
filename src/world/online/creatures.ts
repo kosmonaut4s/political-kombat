@@ -10,7 +10,7 @@ export function packRows(rows: readonly Row[], x: number, z: number): string[] {
     const part = near.slice(from, from + MOST), v = new DataView(new ArrayBuffer(part.length * EACH));
     part.forEach((r, i) => {
       const o = i * EACH, small = (at: number, n: number) => v.setInt8(o + at, Math.max(-127, Math.min(127, Math.round(n * FINE))));
-      v.setUint8(o, r.kind | (r.up ? 4 : 0) | (r.busy ? 8 : 0)); v.setUint8(o + 1, r.turn); v.setUint16(o + 2, r.id); v.setInt16(o + 4, Math.round((r.x - x) * 256)); v.setInt16(o + 6, Math.round((r.z - z) * 256)); v.setInt16(o + 8, Math.round(r.y * 64));
+      v.setUint8(o, (r.kind & 3) | (r.up ? 4 : 0) | (r.busy ? 8 : 0) | (r.kind & 4 ? 16 : 0)); v.setUint8(o + 1, r.turn); v.setUint16(o + 2, r.id); v.setInt16(o + 4, Math.round((r.x - x) * 256)); v.setInt16(o + 6, Math.round((r.z - z) * 256)); v.setInt16(o + 8, Math.round(r.y * 64));
       v.setUint8(o + 10, Math.round((r.yaw / TURN) * 256) & 255); small(11, r.a); small(12, r.b); small(13, r.c);
     });
     out.push(btoa(String.fromCharCode(...new Uint8Array(v.buffer))));
@@ -23,7 +23,7 @@ export function unpackRows(text: string, x: number, z: number): Row[] {
   const v = new DataView(Uint8Array.from(raw, (c) => c.charCodeAt(0)).buffer), out: Row[] = [];
   for (let o = 0; o + EACH <= v.byteLength && out.length < MOST; o += EACH) {
     const k = v.getUint8(o);
-    out.push({ kind: k & 3, up: !!(k & 4), busy: !!(k & 8), turn: v.getUint8(o + 1) & 127, id: v.getUint16(o + 2), x: x + v.getInt16(o + 4) / 256, z: z + v.getInt16(o + 6) / 256, y: v.getInt16(o + 8) / 64, yaw: (v.getUint8(o + 10) / 256) * TURN, a: v.getInt8(o + 11) / FINE, b: v.getInt8(o + 12) / FINE, c: v.getInt8(o + 13) / FINE });
+    out.push({ kind: (k & 3) | (k & 16 ? 4 : 0), up: !!(k & 4), busy: !!(k & 8), turn: v.getUint8(o + 1) & 127, id: v.getUint16(o + 2), x: x + v.getInt16(o + 4) / 256, z: z + v.getInt16(o + 6) / 256, y: v.getInt16(o + 8) / 64, yaw: (v.getUint8(o + 10) / 256) * TURN, a: v.getInt8(o + 11) / FINE, b: v.getInt8(o + 12) / FINE, c: v.getInt8(o + 13) / FINE });
   }
   return out;
 }

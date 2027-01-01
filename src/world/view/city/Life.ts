@@ -1,6 +1,6 @@
 import { DECK, railNear } from '../../city/hochbahn';
 import { tr } from '@/i18n';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D, PerspectiveCamera, Scene, WebGLRenderTarget } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D, Vector3 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { GLOW, GLOW_MOST, SURF, SURF_STEP } from '../../city/format';
@@ -11,7 +11,9 @@ import { CHUNK, type Chunk, chunkOf, keyOf } from '../../core/chunk';
 import { Ground } from '../../core/Ground';
 import { FILES } from '../../guide/guide';
 import { Taxi } from '../../guide/Taxi';
-import { CABS, makeTaxi } from './LifeTaxi';
+import { DRONE, Drones } from '../../guide/drones';
+import { Press } from '../../guide/Press';
+import { WORKER, Workers } from '../../guide/workers';
 import { toMemorial } from './BuildingsShape';
 import { Fox, makeFox, type Woods } from './LifeFox';
 import { Flocks, makePigeons, type Terrain } from './LifePigeons';
@@ -20,10 +22,13 @@ import type { Cab } from '../../play/seat';
 import { type Carts, dressRobots } from './LifeRobotLook';
 import { Poses } from './LifeRobotPose';
 import { CLEAR, type Robot, Robots } from './LifeRobots';
-import { type Copies, EACH } from './LifeShape';
+import { type Copies, EACH, warm } from './LifeShape';
 import { SPRITE, Sprites } from './LifeSprites';
 import { HUES, makeStalls, showStalls, type Stalls } from './LifeStalls';
+import { CABS, DUST, loadTaxis, type RoboTaxis } from './RoboTaxi';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
+import { DRONE_SPRITES, DroneShow } from './DroneShow';
+import { WORKER_SPRITES, WorkerShow } from './Workers';
 
 /** For each level: metres up to which a stall is drawn, flocks, birds in each of them, and robots. */
 const LEVEL: Readonly<Record<QualityId, readonly [far: number, flocks: number, birds: number, robots: number]>> = { LOW: [130, 1, 8, 1], MEDIUM: [160, 2, 11, 2], HIGH: [190, 3, 14, 4], ULTRA: [220, 3, 14, 5] };
@@ -37,6 +42,7 @@ export class Haunts implements Terrain, Woods {
   add(c: Chunk) { this.ground.add(c); this.chunks.set(keyOf(c.cx, c.cz), c); }
   remove(key: string) { this.ground.remove(key); this.chunks.delete(key); }
   height(x: number, z: number) { return this.ground.height(x, z); }
+  sweep(...way: Parameters<Ground['sweep']>) { return this.ground.sweep(...way); }
   /** Metres into the road (0), the grass (1) or the water (2), below 0 outside of it. */
   private into(plane: number, x: number, z: number): number {
     const cx = chunkOf(x), cz = chunkOf(z), a = this.chunks.get(keyOf(cx, cz))?.city?.a.surf;
@@ -84,40 +90,42 @@ export class Life implements Layer {
   /** the robots, as soon as their model is there, and how each of them moves on its wheels */
   private carts: Carts | null = null; private readonly poses = new Poses();
   private flocks!: Flocks; readonly robots = new Robots(0);
-  readonly taxi = new Taxi(this.robots, this.haunts); private cab!: ReturnType<typeof makeTaxi>;
+  readonly taxi = new Taxi(this.robots, this.haunts); /** how those who are a taxi now are drawn, once their model is there */ private taxis: RoboTaxis | null = null;
+  /** the robots that work, and how they are drawn */
+  readonly workers = new Workers(); readonly drones = new Drones(); readonly press = new Press(); private show: WorkerShow | null = null; private flies: DroneShow | null = null; /** the small robot whose parcel somebody looks into, and since when */ private looks = { id: -1, at: 0 }; private clock = 0; private readonly pieces = new Map<string, Chunk>();
   /** secret files that nobody has found yet, one mesh for each */
   private files = new Group();
   found: readonly string[] = [];
   private readonly fox = new Fox();
   private unseen: Object3D[] = [];
 
-  constructor(private readonly s: Shared) { this.root.userData.layer = true; s.world.add(this.root); }
+  constructor(private readonly s: Shared) { this.root.userData.layer = true; s.world.add(this.root); this.robots.workers = this.workers.all; }
 
   quality() {
     const { s, root } = this, { q } = s;
     if (this.level === q.id) return;
     this.level = q.id; this.clear();
     const d = this.d = new Disposer(), fine = q.density > 0.5, [, flocks, birds, robots] = LEVEL[q.id];
-    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + (GUESTS.robots + robots) * 8 + CABS * 3); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
+    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + (GUESTS.robots + robots) * 8 + CABS * (3 + DUST) + WORKER_SPRITES + DRONE_SPRITES); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
     this.birds = makePigeons(d, s, fine, flocks * birds + GUESTS.birds); this.hide = makeFox(d, s, fine);
-    this.files = files(d); this.cab = makeTaxi(d); root.add(this.files, this.cab.group);
+    this.files = files(d); root.add(this.files);
     root.add(this.stalls.solid.mesh, this.stalls.light.mesh, this.birds.mesh, this.hide.mesh, this.sprites.all.mesh);
     // the ground is too rough in the grass, and what is soft would only cost time in the mirror
     this.unseen = [this.stalls.light.mesh, this.hide.mesh, this.sprites.all.mesh];
+    const show = this.show = new WorkerShow(s, d, this.workers, () => this.d !== d); root.add(show.root); for (const [key, c] of this.pieces) show.add(c, key); root.add((this.flies = new DroneShow(s, d, this.drones, this.press, () => this.d !== d)).root);
     // nobody talks to a robot that cannot be seen
     void this.dress(d, CLOSE[q.id][1], robots + GUESTS.robots).catch((e: unknown) => { console.warn('robot.glb', e); if (this.d === d) this.robots.resize(0); });
   }
   /** Loads the robots and has their shader made beside the pictures: the world is not drawn straight onto the screen, and other colours need another program. */
   private async dress(d: Disposer, close: number, most: number) {
     const { s, root } = this, gone = () => this.d !== d, carts = await dressRobots(d, s, gone, close, most); if (!carts) return;
-    const { gl } = s.gr, target = new WebGLRenderTarget(1, 1), old = gl.getRenderTarget(), stage = new Group(); let top: Object3D = root; while (top.parent) top = top.parent;
-    stage.add(carts.near.mesh); carts.near.mesh.visible = true; gl.setRenderTarget(target); const ready = s.gr.prepare(stage, new PerspectiveCamera(), top instanceof Scene ? top : undefined); gl.setRenderTarget(old); target.dispose(); await ready;
-    carts.near.mesh.visible = false; if (gone()) { carts.near.mesh.geometry.dispose(); carts.far.mesh.geometry.dispose(); return; }
+    await warm(s, root, carts.near.mesh); if (gone()) { carts.near.mesh.geometry.dispose(); carts.far.mesh.geometry.dispose(); return; }
     root.add(carts.near.mesh, carts.far.mesh); this.carts = carts;
+    const taxis = await loadTaxis(s, d, gone); if (!taxis) return; root.add(taxis.root); this.unseen.push(...taxis.unseen); this.taxis = taxis;
   }
 
-  add(c: Chunk) { this.haunts.add(c); pour(this.s, c); }
-  remove(key: string) { this.haunts.remove(key); }
+  add(c: Chunk, key: string) { this.haunts.add(c); pour(this.s, c); this.pieces.set(key, c); this.show?.add(c, key); }
+  remove(key: string) { this.haunts.remove(key); this.pieces.delete(key); this.show?.remove(key); }
 
   /** Whether somebody small on wheels gets there, see Haunts. */
   roll(x: number, z: number): number | null { return this.haunts.roll(x, z); }
@@ -125,13 +133,14 @@ export class Life implements Layer {
   // --- the other players, see online/Others.ts: everybody sees the creatures of all of them
   private readonly ghosts = new Ghosts();
   /** Where the others are who are near. */
-  set others(list: readonly { x: number; z: number }[]) { this.flocks.others = this.robots.others = this.fox.others = list; }
+  set others(list: readonly { x: number; z: number }[]) { this.flocks.others = this.robots.others = this.fox.others = this.company = list; }
+  private company: readonly { x: number; z: number }[] = [];
   /** the taxis of the others as they are drawn, see online/Others.ts, and what one of them has told of theirs */
   cabs: readonly Cab[] = [];
   cabOf(from: number): Ghost | undefined { return this.ghosts.all.get(`${from}/${CAB}/0`); }
-  hear(from: number, rows: readonly Row[]) { this.ghosts.hear(from, rows); }
+  hear(from: number, rows: readonly Row[]) { this.ghosts.hear(from, rows.filter((r) => r.kind !== WORKER && r.kind !== DRONE)); this.workers.hear(from, rows); this.drones.hear(from, rows); }
   tell(): Row[] {
-    const { robots, fox, taxi } = this, row = { turn: 0, busy: false, up: false, a: 0, b: 0, c: 0 }, out: Row[] = [];
+    const { robots, fox, taxi } = this, row = { turn: 0, busy: false, up: false, a: 0, b: 0, c: 0 }, out: Row[] = [...this.workers.tell(), ...this.drones.tell()];
     for (const b of robots.all) if (b.there) out.push({ ...row, kind: ROBOT, id: b.id, turn: b.turn, busy: robots.busy(b), x: b.x, y: b.y, z: b.z, yaw: b.yaw, a: b.mood, b: b.tilt });
     if (taxi.phase !== 'none') out.push({ ...row, kind: CAB, id: 0, x: taxi.x, y: taxi.y, z: taxi.z, yaw: taxi.yaw, a: taxi.solid, b: taxi.morph });
     if (fox.seen > 0) out.push({ ...row, kind: FOX, id: 0, x: fox.x, y: fox.y, z: fox.z, yaw: fox.yaw, a: Math.min(1, fox.pace / 1.7), b: fox.head, c: fox.seen });
@@ -156,7 +165,7 @@ export class Life implements Layer {
   }
 
   /** where two fight on the pavement: the robots keep away from there */
-  fight: { x: number; z: number } | null = null;
+  fight: { x: number; z: number } | null = null; private readonly ahead = new Vector3();
   update({ time, dt: real, x, z, lens }: Frame) {
     const { stalls, sprites, haunts, flocks, robots, fox, birds, carts, poses, hide, s } = this, dt = Math.min(real, 0.1), far = LEVEL[s.q.id][0], fine = s.q.density > 0.5;
     showStalls(stalls, haunts, x, z, far); this.steam(time, x, z, far, fine);
@@ -167,7 +176,7 @@ export class Life implements Layer {
     for (const f of flocks.flocks) if (f.there && f.air < 0) for (const b of f.birds) sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.62, 0, 0, 0.42);
     const seen = robots.seen; this.eye = lens.position; poses.update(dt, seen, (u, v) => haunts.height(u, v), time, x, z);
     if (carts) { poses.show(seen, carts.near, carts.far, this.eye, CLOSE[s.q.id][0]); for (const b of seen) if (b.there) this.shine(b, time, fine); }
-    const cabs = [this.taxi, ...this.cabs].slice(0, CABS); this.cab.show(cabs, time);
+    const cabs = [this.taxi, ...this.cabs].slice(0, CABS); this.taxis?.update(cabs, time, dt, this.eye, (u, v) => haunts.height(u, v), sprites);
     for (const taxi of cabs) if (taxi.morph > 0) {
       const y = haunts.height(taxi.x, taxi.z) ?? taxi.y, k = Math.sin(Math.PI * taxi.morph), low = Math.max(0, 1 - (taxi.y - y) / 8);
       sprites.put(SPRITE.shade, taxi.x, y + 0.03, taxi.z, 0.9 * taxi.solid * low, 0, 0, 3.4); sprites.put(SPRITE.burst, taxi.x, taxi.y + 0.7, taxi.z, 0.03 * k, 0.2 * k, 0.26 * k, 3 + 2 * k); sprites.put(SPRITE.glow, taxi.x, taxi.y - 0.1, taxi.z, 0.02, 0.22 * taxi.solid, 0.3 * taxi.solid, 4.5);
@@ -181,6 +190,10 @@ export class Life implements Layer {
       hide.data.set([fox.x, fox.y, fox.z, fox.yaw, fox.phase % 1000, Math.min(1, fox.pace / 1.7), fox.head, fox.seen]); sprites.put(SPRITE.shade, fox.x, fox.y + 0.03, fox.z, 0.6 * fox.seen, 0, 0, 1);
       const a = fox.yaw + fox.head, e = Math.max(0, Math.cos(a - Math.atan2(x - fox.x, z - fox.z))) * fox.seen; sprites.put(SPRITE.glow, fox.x + Math.sin(fox.yaw) * 0.25 + Math.sin(a) * 0.2, fox.y + 0.53, fox.z + Math.cos(fox.yaw) * 0.25 + Math.cos(a) * 0.2, 0.22 * e, 0.42 * e, 0.07 * e, 0.34);
     }
+    this.workers.update(dt, time, (u, v) => haunts.height(u, v), x, z, this.company); this.show?.update(time, dt, this.eye, (u, v) => haunts.height(u, v), sprites, this.fight && { ...this.fight, r: CLEAR }); this.clock = time;
+    const ring = this.press.ring; this.press.update(dt, ring && haunts.height(ring.x, ring.z), (...way) => haunts.sweep(...way));
+    this.drones.update(dt, (u, v) => haunts.height(u, v), (...way) => haunts.sweep(...way)); this.flies?.update(time, this.eye, lens.getWorldDirection(this.ahead), (u, v) => haunts.height(u, v), sprites, this.found); this.flies?.shown();
+    if (this.show) { for (const b of seen) if (b.there && b !== robots.cab && robots.lead?.who !== b && robots.busy(b) && Math.hypot(b.x - this.eye.x, b.z - this.eye.z) < 30) this.show.parcel(b, time, b.id === this.looks.id ? time - this.looks.at : 99); this.show.shown(); }
     this.mirror(dt, x, z, pigeons); sprites.show();
   }
 
@@ -217,9 +230,11 @@ export class Life implements Layer {
       for (let i = 0; i < few; i++) { const t = time * 0.36 + i / few + sz, l = t - Math.floor(t); put(SPRITE.steam, -0.6 + Math.sin(i * 2.4) * 0.3 + l * 0.2, 1.2 + l * 0.95, 0.62 + l * 0.75, 0.7 + two[0] * 0.1, 0.42 + two[1] * 0.1, 0.24 + two[2] * 0.1, 0.22 + l * 0.75, l); }
     }
   }
-  hidden() { return this.unseen; }
+  /** The flap of its parcel opens. */
+  parcel(b: { id: number }) { this.looks = { id: b.id, at: this.clock }; }
+  hidden() { return [...this.unseen, ...(this.show?.unseen ?? []), ...(this.flies?.unseen ?? [])]; }
   /** Every kind of copy has a geometry of its own around the shared shape, and nobody else puts that one away. */
-  private clear() { for (const o of this.root.children) (o as { geometry?: { dispose(): void } }).geometry?.dispose(); this.root.clear(); this.d.dispose(); this.carts = null; }
+  private clear() { for (const o of this.root.children) (o as { geometry?: { dispose(): void } }).geometry?.dispose(); this.root.clear(); this.d.dispose(); this.carts = this.taxis = this.show = this.flies = null; }
   dispose() { this.root.removeFromParent(); this.clear(); this.d = new Disposer(); }
 }
 

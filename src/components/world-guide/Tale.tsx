@@ -24,7 +24,7 @@ interface Host { play(scene: CityScene, spot: Spot, then: (seen: boolean) => voi
 /** What lies over the city: everything in a box marked `data-covers`, or the box itself where it says `self`, as parts of the picture. Asked for anew twice a second, since signs come and go. */
 const covers = (() => {
   let at = 0, parts: Part[] = [];
-  return () => { const now = performance.now(); if (now - at > 500) { at = now; parts = [...document.querySelectorAll('[data-covers=true] > *, [data-covers=self]')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => ({ left: r.left / innerWidth, right: r.right / innerWidth, top: r.top / innerHeight, bottom: r.bottom / innerHeight })); } return parts; };
+  return () => { const now = performance.now(); if (now - at > 500) { at = now; parts = [...document.querySelectorAll('[data-covers=true] > *, [data-covers=self]')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => ({ left: r.left / innerWidth, right: r.right / innerWidth, top: r.top / innerHeight, bottom: r.bottom / innerHeight })); } return parts; };
 })();
 /** Metres a second with which she throws somebody, and up. */
 const THROWN = 7, UP = 4.5;

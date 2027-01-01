@@ -1,4 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
+// @ts-expect-error plain JavaScript of the server
+import { DISTRICTS } from '../../server/src/revival.js';
 import { finish, finishAtOnce, live, open, put, ready, SETTINGS_KEY, undrawn, wound, worldLive } from './helpers';
 import { files, levels, nodes, note, played, sound } from './sound.kit';
 
@@ -94,6 +96,9 @@ test('sound: every blow, block, technique, fall and end of a fight is heard, and
 
 test('sound: Berlin sounds like where one is, and the music opens and closes with it', async ({ page }) => {
   test.setTimeout(420_000);
+  // Potsdamer Platz is repaired, Alexanderplatz is still dark
+  const light = Object.fromEntries(Object.keys((DISTRICTS as Record<string, { spots: object }>).potsdamer.spots).map((id) => [`potsdamer:${id}`, 1]));
+  await page.addInitScript((g) => { if (!localStorage.getItem('political-kombat/guide/1')) localStorage.setItem('political-kombat/guide/1', g); }, JSON.stringify({ light }));
   const heard = files(page), errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page); await undrawn(page); await page.keyboard.press('KeyW');
   await expect.poll(async () => (await sound(page)).ready).toBe(true);
   type Inside = { __world: { sound: { loops: Map<string, { level: number }>; mood: Record<string, number>; shots: unknown[] } }; __audio: { intensity: number } };
@@ -103,6 +108,8 @@ test('sound: Berlin sounds like where one is, and the music opens and closes wit
   await put(page, -503, 460, 0.6); await expect.poll(async () => (await here()).mood.throng, { timeout: 60_000 }).toBeLessThan(0.2);
   await put(page, -170, 1040, 0.6); await expect.poll(async () => (await here()).loops, { timeout: 120_000 }).toContain('throng'); await expect.poll(async () => (await here()).music, { timeout: 60_000 }).toBeGreaterThan(0.7); expect((await here()).voices).toBeLessThanOrEqual(14);
   await put(page, 2447, 1946, 0.6); await expect.poll(async () => (await here()).loops, { timeout: 120_000 }).toContain('factory');
+  // where nobody has repaired anything there is only the weather, however many people belong there
+  await put(page, 2300, -290, 0.6); await expect.poll(async () => { const { mood, loops } = await here(); return mood.throng > 0.8 ? loops.filter((l) => !['rain', 'wind', 'leaves', 'roof'].includes(l)) : null; }, { timeout: 120_000 }).toEqual([]);
   // the memorial: rain and wind, and no music
   await put(page, -60, 560, 0.6); await expect.poll(async () => (await here()).loops.filter((l) => !['rain', 'wind', 'leaves', 'roof'].includes(l)), { timeout: 120_000 }).toEqual([]); await expect.poll(async () => (await sound(page)).music, { timeout: 30_000 }).toBe(null);
   expect(heard.missing).toEqual([]); expect(errors).toEqual([]);

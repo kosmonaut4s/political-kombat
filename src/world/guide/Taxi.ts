@@ -1,8 +1,10 @@
 import { CatmullRomCurve3, type PerspectiveCamera, Vector3 } from 'three';
 import { BOARDS, STILL, toStill } from '../city/places';
 import { MEMORIAL } from '../city/format';
+import type { Solid } from '../core/chunk';
 import type { Ground } from '../core/Ground';
 import type { Mover } from '../core/mover';
+import type { Crowd } from '../people/crowd';
 import type { Cab } from '../play/seat';
 import { findWay } from './way';
 import type { Robot, Robots } from '../view/city/LifeRobots';
@@ -46,6 +48,19 @@ export function keepOut(cab: Cab, m: Mover) {
   if (a <= 0 || b <= 0) return;
   if (a < b) side += (side < 0 ? -1 : 1) * a; else long += (long < 0 ? -1 : 1) * b;
   m.x = cab.x + side * c + long * s; m.z = cab.z - side * s + long * c;
+}
+
+/** Room for the taxis among the passers-by: where one forms or comes down they jump aside, and as long as it stands there they walk around it. */
+export class Kerb {
+  private key = ''; private stands: readonly Solid[] = [];
+  /** Gives back what is in their way, the same list for as long as nothing changes, see `block` in people/routes.ts. */
+  clear(cabs: readonly Cab[], crowd: Pick<Crowd, 'people' | 'startle'>, height: (x: number, z: number) => number | null): readonly Solid[] {
+    const low = cabs.map((c) => ({ c, s: Math.sin(c.yaw), k: Math.cos(c.yaw), up: c.y - (height(c.x, c.z) ?? -Infinity) })).filter((e) => e.up < 6);
+    for (const { c, s, k, up } of low) if (c.morph < 1 || up > 1) for (const p of crowd.people) { const dx = p.x - c.x, dz = p.z - c.z; if (Math.abs(dx * k - dz * s) < HALF + 0.7 && Math.abs(dx * s + dz * k) < LONG + 0.5 && Math.abs(p.y - c.y) < 7) crowd.startle(p, c.x, c.z); }
+    const here = low.filter((e) => e.c.morph > 0.3 && e.up < 1), key = here.map(({ c }) => [c.x, c.z, c.yaw * 4].map(Math.round).join()).join(' ');
+    if (key !== this.key) { this.key = key; this.stands = here.map(({ c, s, k, up }) => ({ ring: [[-HALF, -LONG], [HALF, -LONG], [HALF, LONG], [-HALF, LONG]].flatMap(([a, b]) => [c.x + a * k + b * s, c.z - a * s + b * k]), base: c.y - up, top: c.y + 1.2 })); }
+    return this.stands;
+  }
 }
 
 /** One of the little robots as a flying taxi. Knows nothing of pictures: `solid` is how much of the car is there, `morph` how far its parts have come from the robot. */
@@ -153,7 +168,7 @@ export class Taxi {
   }
   /** The camera of the film: close to the robot, then back and around to the front of the car, beside whoever has called it. */
   look(lens: PerspectiveCamera, g: Ground) {
-    const { t, x, z, y, from } = this, k = soft((t - 0.6) / 2.6), a = from.side - 0.55 - 0.6 * soft(t / FORM), far = 2 + 4.6 * k, up = 0.25 + 1.2 * k, cy = y + 0.25 + 0.5 * k, l = Math.hypot(far, up), dx = (Math.sin(a) * far) / l, dy = up / l, dz = (Math.cos(a) * far) / l, room = g.sweep(x, cy, z, dx, dy, dz, l, 0.25);
+    const { t, x, z, y, from } = this, k = soft((t - 0.6) / 2.6), a = from.side - 0.55 - 0.6 * soft(t / FORM), far = 1.9 + 3.9 * k, up = 0.22 + 0.8 * k, cy = y + 0.25 + 0.5 * k, l = Math.hypot(far, up), dx = (Math.sin(a) * far) / l, dy = up / l, dz = (Math.cos(a) * far) / l, room = g.sweep(x, cy, z, dx, dy, dz, l, 0.25);
     lens.position.set(x + dx * room, cy + dy * room, z + dz * room); lens.lookAt(x, cy, z);
   }
 }

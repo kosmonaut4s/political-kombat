@@ -8,6 +8,7 @@ import { effortPitch } from '@/game/audio/voice';
 import { ROSTER } from '@/game/characters/roster';
 import { compile } from '@/game/audio/Sequencer';
 import { TRACKS } from '@/game/audio/tracks';
+import { piecesOf, TRIALS } from '@/components/site/SiteSounds';
 
 const pieces = inventory(ROSTER.map((c) => effortPitch(c.voice))), packs = Object.entries(table.packs as Record<string, { rate: number; click: number; sounds: Record<string, number[]> }>);
 const file = (p: string) => new URL(`../../${p}`, import.meta.url);
@@ -28,6 +29,22 @@ describe('sounds that lie ready as files', () => {
       let end = p.click;
       for (const [key, [from, length]] of Object.entries(p.sounds)) { expect(from - end, `${name}: ${key}`).toBeGreaterThan(0.05 * p.rate); expect(length, key).toBeGreaterThan(0.02 * p.rate); end = from + length; }
     }
+  });
+});
+
+describe('sounds with a recording in them', () => {
+  const real = packs.filter(([, p]) => (p as { real?: number }).real).flatMap(([, p]) => Object.keys(p.sounds));
+  it('can all be compared with what they were, on the building site', () => {
+    const shown = TRIALS.flatMap(([, sounds]) => Object.keys(sounds)).map((id) => piecesOf(id, pieces).map((p) => p.key));
+    expect(shown.filter((keys) => !keys.length)).toEqual([]);
+    expect(shown.flat().sort()).toEqual(real.sort());
+  });
+  it('have a source with a name and an author for every recording the recipes take', () => {
+    const sources = JSON.parse(readFileSync(file('tools/recordings/sources.json'), 'utf8')) as Record<string, { title: string; by: string }>;
+    const taken = ['combat', 'interface', 'city', 'vehicles', 'light'].flatMap((n) => [...readFileSync(file(`tools/recordings/${n}.py`), 'utf8').matchAll(/(?<![\d.])\d{4,6}(?![\d.])/g)].map(([id]) => id)).filter((id) => id in sources || (+id > 12000 && !['22050', '32000', '44100'].includes(id))); // those are rates
+    expect(taken.length).toBeGreaterThan(100);
+    expect([...new Set(taken)].filter((id) => !(sources[id]?.title && sources[id].by))).toEqual([]);
+    expect(Object.keys(sources).filter((id) => !taken.includes(id))).toEqual([]);
   });
 });
 

@@ -38,7 +38,7 @@ export function fetchAhead(paths: readonly string[]) {
     ahead.set(url, file);
   }
 }
-function readFile(url: string): Promise<Blob> {
+export function readFile(url: string): Promise<Blob> {
   const file = ahead.get(url);
   if (!file) return download(url);
   ahead.delete(url);
