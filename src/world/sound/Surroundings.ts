@@ -1,4 +1,6 @@
 import { MEMORIAL, SIGN, SURF, SURF_LAYERS, SURF_STEP } from '../city/format';
+import { BASIN } from '../city/fountain';
+import { FOUNTAIN } from '../city/life';
 import { toStill, WAR_MEMORIAL, WAR_PLAN } from '../city/places';
 import { STALLS } from '../city/stalls';
 import { CHUNK, type Chunk, chunkOf, type Solid } from '../core/chunk';
@@ -42,8 +44,8 @@ export class Heard {
 /** What there is to hear at a place in the city, from the pieces that are loaded. No sound here, so that a test can walk through Berlin and ask. */
 export class Surroundings {
   readonly neon = new Heard(); readonly screen = new Heard(); readonly water = new Heard(); readonly road = new Heard(); readonly stall = new Heard(); readonly crowd = new Heard(); readonly station = new Heard();
-  readonly green = new Heard(); readonly vent = new Heard(); readonly arches = new Heard(); readonly clock = new Heard();
-  private readonly all = [this.neon, this.screen, this.water, this.road, this.stall, this.crowd, this.station, this.green, this.vent, this.arches, this.clock];
+  readonly green = new Heard(); readonly vent = new Heard(); readonly arches = new Heard(); readonly clock = new Heard(); readonly fountain = new Heard();
+  private readonly all = [this.neon, this.screen, this.water, this.road, this.stall, this.crowd, this.station, this.green, this.vent, this.arches, this.clock, this.fountain];
   /** from 0 to 1: rain that falls on leaves or grass, a roof over the head, the silence of a memorial, trees all around, and houses that catch the wind */
   leaves = 0; roof = 0; calm = 0; wood = 0; walls = 0;
   /** the nearest of the people, for their steps, and how far away they are */
@@ -85,6 +87,7 @@ export class Surroundings {
     for (const s of STALLS) if (s.kind !== 'kaffee') { const dx = s.x - x, dz = s.z - z; stall.put(near(Math.hypot(dx, dz), 2.5, 24), dx, dz); }
     for (const [sx, sz] of STATIONS) station.put(near(Math.hypot(sx - x, sz - z), 14, 110), sx - x, sz - z);
     this.clock.put(near(Math.hypot(SQUARE[0] - x, SQUARE[1] - z), 30, 170), SQUARE[0] - x, SQUARE[1] - z); this.track(x, z);
+    this.fountain.put(near(Math.max(0, Math.hypot(FOUNTAIN.x - x, FOUNTAIN.z - z) - BASIN.step), 4, 48), FOUNTAIN.x - x, FOUNTAIN.z - z);
     this.walker = this.speaker = null; this.away = this.apart = 10;
     for (const p of people) {
       const dx = p.x - x, dz = p.z - z; if (Math.abs(dx) > 32 || Math.abs(dz) > 32) continue;

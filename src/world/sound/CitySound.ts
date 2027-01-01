@@ -84,6 +84,8 @@ export interface CitySoundOptions {
   vehicles?(): readonly Vehicle[];
   /** how much of the city sounds there, from 0 to 1: a district that sleeps has wind and rain only */
   lively?(x: number, z: number): number;
+  /** whether water runs in the fountain of Alexanderplatz; without it it does */
+  fountain?(): boolean;
   /** the light that the player has gathered on the line in the kerb, 0 to 1 */
   light?(): number;
   /** how high up the listener is, and the time of the city: for the parties on the roofs */
@@ -145,7 +147,7 @@ export class CitySound {
     if (this.passed < LOOK) return;
     const s = this.passed, { around } = this; this.passed = 0;
     const desk = this.open(); if (!desk || around.empty) return;
-    if (!this.cuts.has('plate')) for (const id of ['plate', 'cobble', 'snap'] as const) this.cut(desk, id); // a step and a lock cannot wait for their sound
+    if (!this.cuts.has('plate')) for (const id of ['plate', 'cobble', 'turf', 'snap'] as const) this.cut(desk, id); // a step and a lock cannot wait for their sound
     around.listen(x, z, this.o.people?.() ?? NOBODY);
     this.sin = heading === undefined ? 0 : Math.sin(heading); this.cos = heading === undefined ? 0 : Math.cos(heading); this.busy = this.hushed ? 0 : (1 - around.calm) * (this.o.lively?.(x, z) ?? 1);
     const { mood } = this; moodAt(x, z, this.goal); drift(mood, this.goal, this.fresh ? Infinity : s, DRIFT); this.fresh = false; if (!this.o.desk) audio.setIntensity(mood.music * this.busy);
@@ -161,7 +163,7 @@ export class CitySound {
     this.want('draught', busy * 0.5 * around.walls * free * sway(2)); this.want('crickets', busy * 0.75 * around.wood * green.level * (1 - 0.7 * road.level) * sway(3));
     this.want('traffic', busy * mood.traffic * (0.45 + 0.45 * road.level) * sway(5)); this.want('crowd', busy * 0.9 * crowd.level);
     this.want('throng', busy * 0.8 * mood.throng * (1 - 0.7 * crowd.level) * sway(6)); this.want('factory', busy * 0.75 * mood.factory * sway(7)); this.want('grid', busy * 0.6 * mood.grid * sway(8));
-    this.want('neon', busy * 0.6 * mood.light * neon.level, neon); this.want('holo', busy * 0.6 * mood.light * screen.level, screen); this.want('water', busy * water.level, water); this.want('stall', busy * 0.9 * stall.level, stall); this.want('vent', busy * 0.6 * vent.level, vent);
+    this.want('neon', busy * 0.6 * mood.light * neon.level, neon); this.want('holo', busy * 0.6 * mood.light * screen.level, screen); this.want('water', busy * water.level, water); if (around.fountain.level > 0 && (this.o.fountain?.() ?? true)) this.want('fountain', busy * around.fountain.level, around.fountain); this.want('stall', busy * 0.9 * stall.level, stall); this.want('vent', busy * 0.6 * vent.level, vent);
     const light = this.o.light?.() ?? 0; this.want('glide', busy * 0.6 * light, undefined, 0.65 + 0.55 * light, true);
     const moved = Math.hypot(x - this.x, z - this.z) / s; this.x = x; this.z = z;
     this.ride(desk, s); this.motors(desk, s); this.machines(s, at ? at.y + EARS : null); this.others(desk, s); this.fly(desk, s); this.settle(desk);

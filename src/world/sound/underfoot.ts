@@ -31,8 +31,9 @@ function piece(ground: Ground, x: number, z: number, kerb: number): boolean {
 }
 
 /** What somebody stands on, if it sounds different from stone. `pieces`: whether the ones along the kerb are drawn. */
-export function underfoot(ground: Ground, x: number, z: number, pieces = true): 'cobble' | 'plate' | null {
+export function underfoot(ground: Ground, x: number, z: number, pieces = true): 'cobble' | 'plate' | 'turf' | null {
   const kerb = ground.kerb(x, z); if (kerb === null) return null;
   if (kerb > 0) return cobbles(ground, x, z, kerb) ? 'cobble' : null;
+  if (kerb < -0.33 && ground.metres(x, z, 'green')! > 0) return 'turf';
   return floor(ground, x, z, kerb) || (pieces && piece(ground, x, z, kerb)) ? 'plate' : null;
 }

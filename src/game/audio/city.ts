@@ -8,7 +8,7 @@ export type CityId =
   | 'moto' | 'bike' | 'scooter' | 'tyres' | 'taxi' | 'rails' | 'boat' | 'patrol' | 'start' | 'brake'
   | 'car' | 'bus' | 'flyer' | 'sbahn' | 'siren' | 'tram' | 'station' | 'clock' | 'pigeons' | 'beep' | 'sayM' | 'sayF' | 'laughM' | 'laughF' | 'boom' | 'crackle'
   | 'holo' | 'factory' | 'throng' | 'grid' | 'advert' | 'clank' | 'hall' | 'metro' | 'steps' | 'whine' | 'doors' | 'warn' | 'horn' | 'squeal'
-  | 'cobble' | 'plate' | 'glide'
+  | 'cobble' | 'plate' | 'turf' | 'glide' | 'fountain'
   | 'drone' | 'swarm' | 'brush' | 'servo' | 'snap';
 
 interface Recipe {
@@ -142,6 +142,13 @@ export const CITY: Record<CityId, Recipe> = {
       bed(b, dur, { colour: 'pink', gain: 0.16, low: 260, high: 560, q: 0.7, step: 1.1 });
       for (let t = 0.05; t < dur - 1.3; t += r.range(0.55, 1.35)) { const f = r.range(0.75, 1.2); b.noise({ colour: 'pink', at: t, dur: r.range(0.6, 1.2), attack: 0.2, gain: r.range(0.25, 0.7), shape: 'swell', bp: [[0, 300 * f], [0.2, 760 * f], [0.6, 280 * f]], q: 1.2, wet: 0.25 }); }
       bubbles(b, dur, { count: 80, gain: 0.34, low: 240, high: 900, wet: 0.3 });
+    },
+  },
+  // seventeen shells of copper, each running over into the next one
+  fountain: {
+    seconds: 7.3, variants: 1, level: 0.03, rate: 32000, loop: true, build(b, dur) {
+      bed(b, dur, { colour: 'pink', gain: 0.4, low: 700, high: 1500, q: 0.5, step: 0.8 }); b.noise({ colour: 'pink', dur, gain: 0.22, shape: 'hold', attack: 0.01, bp: 3800, q: 0.6 });
+      bubbles(b, dur, { count: 190, gain: 0.3, low: 420, high: 1700, wet: 0.2 }); taps(b, dur, { count: 260, gain: 0.16, low: 2200, high: 7200, long: 0.012, q: 2 });
     },
   },
   // three of them, each with a tempo of its own
@@ -487,6 +494,14 @@ export const CITY: Record<CityId, Recipe> = {
     seconds: 0.5, variants: 6, level: 0.2, rate: 32000, build(b) {
       const k = b.rng.range(0.94, 1.07); b.tone({ type: 'triangle', f: sweep(190 * k, 120 * k, 0.03), dur: 0.11, gain: 0.9, attack: 0.001 }); b.noise({ dur: 0.016, gain: 0.7, bp: 1900 * k, q: 1.3, attack: 0.0004 });
       for (const [f, dur, gain] of [[352, 0.34, 0.3], [571, 0.26, 0.2], [883, 0.18, 0.12], [1460, 0.1, 0.07]] as const) b.tone({ f: f * k * b.rng.range(0.99, 1.01), dur, gain, attack: 0.001 });
+    },
+  },
+  // on wet grass: no strike at all, blades that are pressed down and the water between them
+  turf: {
+    seconds: 0.36, variants: 6, level: 0.2, rate: 32000, build(b) {
+      const r = b.rng, k = r.range(0.88, 1.14); b.tone({ type: 'triangle', f: sweep(120 * k, 70 * k, 0.03), dur: 0.07, gain: 0.5, attack: 0.004 });
+      b.noise({ colour: 'pink', dur: 0.13, gain: 0.8, bp: sweep(1700 * k, 900 * k, 0.1), q: 0.7, attack: 0.008 }); b.noise({ colour: 'pink', at: r.range(0.09, 0.13), dur: 0.14, gain: 0.4, bp: 2600 * k, q: 0.8, attack: 0.03 });
+      taps(b, 0.34, { count: 14, gain: 0.2, low: 1800, high: 6400, long: 0.01, q: 2, late: 1.4 });
     },
   },
   // the light of the kerb in whoever runs along it. The game turns it up and higher while it gathers
