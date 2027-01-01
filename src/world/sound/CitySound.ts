@@ -138,6 +138,7 @@ export class CitySound {
     if (this.passed < LOOK) return;
     const s = this.passed, { around } = this; this.passed = 0;
     const desk = this.open(); if (!desk || around.empty) return;
+    if (!this.cuts.has('plate')) { this.cut(desk, 'plate'); this.cut(desk, 'cobble'); } // a step cannot wait for its sound
     around.listen(x, z, this.o.people?.() ?? NOBODY);
     this.sin = heading === undefined ? 0 : Math.sin(heading); this.cos = heading === undefined ? 0 : Math.cos(heading); this.busy = this.hushed ? 0 : (1 - around.calm) * (this.o.lively?.(x, z) ?? 1);
     const { mood } = this; moodAt(x, z, this.goal); drift(mood, this.goal, this.fresh ? Infinity : s, DRIFT); this.fresh = false; if (!this.o.desk) audio.setIntensity(mood.music * this.busy);
@@ -164,7 +165,6 @@ export class CitySound {
   /** A foot of the player comes down at a height of `y`. false where the ground has no sound of its own, or that is still on its way. */
   tread(x: number, y: number, z: number, gain: number, pan: number, rate: number): boolean {
     const desk = this.open(), { ground } = this.o, on = desk && Math.abs(y - (ground.height(x, z) ?? Infinity)) < 0.4 ? underfoot(ground, x, z, !this.lean) : null;
-    if (desk && !this.cuts.has('plate')) { this.cut(desk, 'plate'); this.cut(desk, 'cobble'); } // with the first step, so that they are there when they are needed
     return !!on && !(on === 'plate' && this.around.calm > 0.5) && this.shot(desk!, on, { gain, pan, rate, first: true });
   }
 

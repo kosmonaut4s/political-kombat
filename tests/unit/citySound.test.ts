@@ -132,15 +132,14 @@ describe('the sounds of the city', () => {
   });
   it('have old stones below the feet in some side streets only, and only for who stands on them', async () => {
     const [x, z] = [143, -521], y = ground.height(x, z)!, o = open(); expect(underfoot(ground, x, z)).toBe('cobble'); expect(underfoot(ground, 120, 300)).toBe(null);
-    await stay(o, 1, () => [x, z]); expect(o.s.tread(x, y, z, 0.7, 0, 1)).toBe(false); await Promise.resolve(); await Promise.resolve(); // the first step fetches it
-    expect(o.s.tread(x, y, z, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('cobble'); expect(o.s.tread(x, y + 3, z, 0.7, 0, 1)).toBe(false); expect(o.s.tread(120, ground.height(120, 300)!, 300, 0.7, 0, 1)).toBe(false);
+    await stay(o, 1, () => [x, z]); expect(o.s.tread(x, y, z, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('cobble'); expect(o.s.tread(x, y + 3, z, 0.7, 0, 1)).toBe(false); expect(o.s.tread(120, ground.height(120, 300)!, 300, 0.7, 0, 1)).toBe(false);
   });
   it('have plates of metal on squares and along the kerb, thrown with the same dice as the picture', async () => {
     expect(underfoot(ground, 325, 267)).toBe('plate'); expect(underfoot(ground, 323, 274)).toBe('plate'); expect(underfoot(ground, 323, 274, false)).toBe(null); expect(underfoot(ground, 323, 281)).toBe(null);
     // the shader gets the same out of it: whoever changes one of the two halves moves the plates away from their sound
     expect([[3, 5], [-1, -1], [-7, 12], [290, -310], [-41, 0]].map(([i, j]) => dice(i, j).map((v) => v * 65536))).toEqual([[55949, 29471], [17974, 17877], [34892, 12778], [20320, 34700], [8266, 50001]]);
     let n = 0, pink = 0; for (let i = 0; i < 90000; i++) { const [lot, colour] = dice((i % 300) - 150, Math.floor(i / 300) - 150); if (lot >= 0.86) { n++; if (colour >= 0.6) pink++; } } expect(n / 90000).toBeCloseTo(0.14, 2); expect(pink / n).toBeCloseTo(0.4, 1);
-    const o = open(), y = ground.height(323, 274)!; await stay(o, 1, () => [323, 274]); o.s.tread(323, y, 274, 0.7, 0, 1); await Promise.resolve(); await Promise.resolve(); expect(o.s.tread(323, y, 274, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('plate');
+    const o = open(), y = ground.height(323, 274)!; await stay(o, 1, () => [323, 274]); expect(o.s.tread(323, y, 274, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('plate');
   });
   it('let the nearest of the others be heard walking, as fast as they do', async () => {
     const p = { x: 0, z: 334 }, o = open({ people: () => [p] }); await stay(o, 10, () => [0, 330], (t) => { p.x = Math.sin(t / 3) * 4; });
