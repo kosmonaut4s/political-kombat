@@ -8,6 +8,9 @@
 .mini-room[data-mini='top'] { --mini-w: clamp(7rem, min(41vmin, 31vw), 16rem); --mini-h: calc(var(--mini-w) * 0.625); --mini-top: calc(var(--mini-w) + 0.75rem); --mini-head: calc(var(--mini-h) + 3.85rem); --mini-foot: 0rem; }
 /* the keys stay in the middle, and beside the map where there is less room */
 .key-hints { inset-inline: calc(var(--mini-w) + 1.5rem); }
+/* What is in the middle of the lower edge never lies over the map: a wide prompt moves aside, and the row of gestures gets more lines. */
+@media (max-width: 1500px) { [data-mini='corner'] .use-row { padding-right: calc(var(--mini-w) + 1.5rem); } }
+[data-mini='corner'] .emote-row { max-width: calc(100vw - 2 * var(--mini-w) - 3rem); }
 @media (max-width: 1100px) { .key-hints { left: 1rem; } }
 .mini { position: absolute; bottom: calc(var(--safe-b) + 0.75rem); right: calc(var(--safe-r) + 0.75rem); width: var(--mini-w); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 0.35rem; pointer-events: none; }
 [data-mini='top'] .mini { top: calc(var(--safe-t) + 0.75rem); bottom: auto; flex-direction: column; }

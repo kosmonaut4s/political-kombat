@@ -171,7 +171,7 @@ void ground() {
   vec2 r = mat2( 0.9954, 0.0958, -0.0958, 0.9954 ) * p; vec2 fr = fwidth( r ); float pix = max( fr.x, fr.y ); vec4 life = lifeAt( p ); float free = loud( p ), q = free * life.r * life.r;
   vec4 big = fine( p, 0.0, 1.0 / 71.0 ), mid = fine( p.yx, 0.0, 1.0 / 17.0 );
   vec3 light = glowAt( p ) + tentAt( p, uTime ) * 0.9;
-  float flood = flooded( p ), road = cover( d.r, f.r ), lawn = cover( d.g + ( mid.a - 0.5 ) * 0.35, f.g ) * ( 1.0 - road ), pool = 0.0, high = 0.5;
+  float flood = flooded( p ), road = cover( d.r, f.r ), lawn = cover( d.g + ( mid.a - 0.5 ) * 0.35, f.g ) * cover( - d.r - 0.33 + ( mid.a - 0.5 ) * 0.08, f.r ), pool = 0.0, high = 0.5;
   gAlb = gEmit = vec3( 0.0 ); gN = gWave = vec2( 0.0 ); gRough = 0.5;
 
   // Light sleeps in the ground of the two squares, in the joints of the stones and in the grains of the asphalt. Every step wakes it, and it runs away from the foot.
@@ -256,11 +256,11 @@ void ground() {
     // rain runs off along the kerb, and its light glints on it
     if ( d.r < 0.8 && gFar < 40.0 ) {
       float gutter = ( 1.0 - smoothstep( 0.06, 0.34, d.r + 0.16 * ( mid.a - 0.5 ) ) ) * firm * ( 1.0 - smoothstep( 20.0, 40.0, gFar ) ); vec2 u = vec2( along * 0.4 - uTime * 0.36, d.r * 2.6 ), flow = vec2( fine( u, 0.0, 1.0 / 2.6 ).a, fine( u + vec2( 0.1 * uTime, 1.7 ), 0.0, 1.0 / 1.9 ).a ) - 0.5;
-      pool = max( pool, gutter ); gWave += flow * gutter * 0.3; emit += side * q * gutter * ( 0.05 + 0.1 * smoothstep( -0.1, 0.8, flow.x + flow.y ) );
+      pool = max( pool, gutter ); gWave += flow * gutter * 0.3; emit += side * q * gutter * ( 0.03 + 0.035 * smoothstep( -0.5, 0.9, flow.x + flow.y ) );
     }
     #endif
     // what the light in the kerb throws on the wet road
-    emit += side * q * firm * exp( -d.r * 3.2 ) * ( 0.075 + 0.04 * run1 + 0.5 * flare );
+    emit += ( side * 0.82 + 0.1 ) * q * firm * exp( -d.r * 3.2 ) * ( 0.07 + 0.04 * run1 + 0.5 * flare );
     #if LEVEL > 0
     // Seen from the road the kerb has a side: the look goes on below the pavement until it meets the stone or the asphalt. A shadow lies where both meet.
     float foot = d.r - DEEP * lean * ( 1.0 - smoothstep( 0.6, 2.6, d.r ) ), stone = lean > 0.0 ? cover( - foot, f.r * 1.4 ) : 0.0; alb *= 0.3 + 0.7 * smoothstep( 0.0, 0.14, max( foot, 0.0 ) );
@@ -309,10 +309,10 @@ void ground() {
       #else
       vec4 t = fine( r, ${layer(FINE.plate)} );
       #endif
-      // light comes up through the grates, most of it under whoever walks there
-      float deep = 1.0 - smoothstep( 0.1, 0.45, t.a ), here = exp( - 0.3 * dot( p - uMe.xz, p - uMe.xz ) ), beat = 0.6 + 0.4 * sin( uTime * 0.9 + 40.0 * lot.y );
+      // light comes up through the grates, most of it under whoever walks there, and the lower fields between are of glass: a slow wave runs under them
+      float glass = smoothstep( 0.58, 0.64, t.a ) * ( 1.0 - smoothstep( 0.72, 0.8, t.a ) ), deep = 1.0 - smoothstep( 0.1, 0.45, t.a ), here = exp( - 0.3 * dot( p - uMe.xz, p - uMe.xz ) ), beat = 0.6 + 0.4 * sin( uTime * 0.9 + 40.0 * lot.y );
       alb = mix( alb, vec3( 0.05, 0.056, 0.067 ) * ( 0.2 + 1.5 * t.b ) * ( 0.75 + 0.5 * mid.g ), metal ); rough = mix( rough, 0.42 - 0.24 * t.b, metal ); a = mix( a, t, metal );
-      emit += q * metal * below * ( deep * ( 0.9 * beat + 4.0 * here ) + 0.05 * here + rimmed * ( 0.7 + 1.6 * here ) );
+      emit += q * metal * below * ( deep * ( 0.9 * beat + 4.0 * here ) + glass * ( 0.05 + 0.22 * comet( r.x + r.y * 0.6 + uTime * 2.4, 19.0 ) + 0.4 * here ) + 0.05 * here + rimmed * ( 0.7 + 1.6 * here ) );
     }
     // the kerb is a long stone of its own
     float kerb = cover( d.r + 0.3, f.r );
