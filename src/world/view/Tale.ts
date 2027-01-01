@@ -1,4 +1,4 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Mesh, type Object3D, PlaneGeometry, RingGeometry, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, type Camera, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Mesh, type Object3D, PlaneGeometry, RingGeometry, ShaderMaterial, Vector2, Vector3 } from 'three';
 import { audio } from '@/game/audio/AudioManager';
 import type { SfxId } from '@/game/audio/sfx';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
@@ -9,13 +9,18 @@ import { beside, CABINET, Chase, CLUES, Counters, CRIES, deskAt, goalOfTale, LAS
 import type { Extra } from '../WorldSession';
 import { life, VEIL } from './city/LifeField';
 import { type Shared, uStill } from './city/shared';
+import { clearOf, type Part } from './clearOf';
 import { Kit, ramp, type Screen } from './EggKit';
-import { type Puppet, puppet, read, skins } from './TaleLook';
+import { type Puppet, puppet, read, type Skins, skins } from './TaleLook';
 import { ClerkRig, FuseRig, LanternRig, POSE, type Pose } from './TalePose';
 import { cabinet, clue, desk, lever, type Moves } from './TaleShapes';
 
-/** Metres up to which a figure is there at all, from which on the plain one is enough, and up to which the things of a chapter stand. */
-const SEEN = 170, PLAIN = 26, STANDS = 150, HEARD = 40, /** and to the camera, from where on words do not get any larger */ READS = 4;
+/** Metres up to which a figure is there at all, from which on the plain one is enough (of a thing on a weak machine much earlier), and up to which the things of a chapter stand. */
+const SEEN = 170, PLAIN = 26, WEAK = 9, STANDS = 150, HEARD = 40, /** and to the camera, from where on words do not get any larger */ READS = 4;
+/** The thing that stands at the place of every chapter, out of its own file. */
+const THINGS = [null, 'cabinet', 'cabinet', 'counter', 'lever', 'lever'] as const;
+/** Metres of the sheet on which their words are written. */
+const WORDS = { x: 2.7, y: 0.92 };
 /** How high their eyes are. */
 const EYE: Readonly<Record<Who, number>> = { lantern: 1.36, fuse: 0.95 };
 /** The lantern follows beside the player: metres it may stay behind, from which on it comes another way, and between two places it goes to. */
@@ -24,7 +29,7 @@ const mid = new Vector3(), away = new Vector3(), BEHIND = 0.3, LOST = 22, STEP =
 const PRINTS = 110, PAST = 30;
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), { clamp, damp } = MathUtils;
 
-interface Actor { who: Who; group: Group; kit: Kit; d: Disposer; fig: Puppet | null; /** what moves it */ rig: LanternRig | FuseRig | null; asked: boolean; /** half steps it has made */ step: number; /** seconds that its mouth still moves for what is read on a card */ reads: number; x: number; y: number; z: number; pose: Pose; words: Screen; says: number; /** how large its words are for somebody who is not right before them */ size: number; halo: ReturnType<Kit['halo']>; shade: Group }
+interface Actor { who: Who; group: Group; kit: Kit; d: Disposer; fig: Puppet | null; /** what moves it */ rig: LanternRig | FuseRig | null; asked: boolean; /** half steps it has made */ step: number; /** seconds that its mouth still moves for what is read on a card */ reads: number; x: number; y: number; z: number; pose: Pose; words: Screen; /** seconds that they are still there, and how many it were */ says: number; since: number; /** how large its words are for somebody who is not right before them */ size: number; halo: ReturnType<Kit['halo']>; shade: Group }
 
 export interface TaleHost {
   /** the player: `foot` while they walk on their own feet */
@@ -36,6 +41,8 @@ export interface TaleHost {
   /** people get out of the way */
   clear(x: number, z: number, r: number): void;
   note(text: string): void;
+  /** the eye of the player, and what lies over their picture: signs, and the map */
+  lens: Camera; covers(): readonly Part[];
 }
 /** What can be done where the player stands. */
 export interface TaleUse { id: 'start' | 'talk' | 'cabinet' | 'switch' | (typeof CLUES)[number]['id']; title: string }
@@ -49,7 +56,7 @@ export class Tale implements Extra {
   onWon: (() => void) | null = null;
   private readonly lantern: Actor; private readonly fuse: Actor; private readonly fine: boolean;
   private readonly crumbs: { x: number; y: number; z: number }[] = []; /** where the player was when the last of them was left */ private trod = { x: 1e9, y: 0, z: 0 }; /** and in the last picture, and how fast they are */ private was = { x: 0, z: 0, speed: 0 }; /** the lever has been pulled, and they still talk about it */ private lit = false; private prints: Prints | null = null; private pool: Pool;
-  private readonly set = new Map<string, { kit: Kit; moves: Moves; x: number; y: number; z: number; r: number }>();
+  private readonly set = new Map<string, { kit: Kit; /** null while it is on its way */ moves: Moves | null; x: number; y: number; z: number; r: number }>();
   private readonly shock: { kit: Kit; edge: Mesh; fill: Mesh; bolts: Mesh; wave: Mesh; t: number };
   private time = 0; private told = 0; private spread = 0; private over = 0; private readonly loud: { at: number; id: SfxId; rate: number; gain: number }[] = [];
   /** which film has the stage, and its seconds */ private film: { name: 'meet' | 'burst' | 'light'; t: number } | null = null;
@@ -64,10 +71,15 @@ export class Tale implements Extra {
   }
   private actor(who: Who): Actor {
     const kit = new Kit(this.fine), group = new Group(), shade = new Group(); kit.shade(who === 'fuse' ? 1.5 : 1.1, who === 'fuse' ? 1.3 : 1.1); shade.add(...kit.group.children); kit.group.add(shade); group.add(kit.group); group.visible = false; group.userData.layer = true; this.group.add(group);
-    const words = kit.screen(2.7, 0.92, 768, bubble, '', { bright: 0.92 }), { mesh } = words; mesh.renderOrder = 5; mesh.visible = false;
+    const ink = { wide: 1, high: 1 }, aside = new Vector2(), words = kit.screen(WORDS.x, WORDS.y, 768, (c, w, h, state) => { const { wide, high } = bubble(c, w, h, state); ink.wide = wide / w; ink.high = high / h; }, '', { bright: 0.92 }), { mesh } = words; mesh.renderOrder = 5; mesh.visible = false;
     // it always faces whoever looks; and of somebody right before the camera the words would cover the whole picture
-    mesh.onBeforeRender = (_, __, camera) => { mesh.quaternion.copy(kit.group.quaternion).invert().multiply(camera.quaternion); mesh.scale.setScalar(a.size * Math.min(1, mid.setFromMatrixPosition(mesh.matrixWorld).distanceTo(camera.position) / READS)); mesh.updateMatrixWorld(); };
-    const halo = kit.halo(who === 'lantern' ? '#ffb35a' : '#ff7a3c', who === 'lantern' ? 3.6 : 2.6, 0, who === 'lantern' ? 1.4 : 0.7, 0), a: Actor = { who, group, kit, d: new Disposer(), fig: null, rig: null, asked: false, step: 0, reads: 0, x: 0, y: 0, z: 0, pose: { ...POSE }, words, says: 0, size: 1, halo, shade };
+    mesh.onBeforeRender = (_, __, camera) => { mesh.quaternion.copy(kit.group.quaternion).invert().multiply(camera.quaternion); mesh.scale.setScalar(a.size * Math.min(1, mid.setFromMatrixPosition(mesh.matrixWorld).distanceTo(camera.position) / READS)); mesh.updateMatrixWorld();
+      // what somebody says at the edge of the picture steps out from behind the signs there; `aside` is how far it has come
+      if (camera !== this.host.lens) return; const { elements: e } = mesh.matrixWorld, { elements: p } = camera.projectionMatrix, deep = -mid.setFromMatrixPosition(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z, x = 0.5 + (mid.x * p[0]) / deep / 2, y = 0.5 - (mid.y * p[5]) / deep / 2, half = (mesh.scale.x * WORDS.x * ink.wide * p[0]) / deep / 4, high = (mesh.scale.y * WORDS.y * p[5]) / deep / 2;
+      const in_ = deep > 0.3 && x > 0 && x < 1 && y > -high && y < 1, to = in_ ? clearOf({ left: x - half, right: x + half, top: y + high * (0.5 - ink.high), bottom: y + high / 2 }, this.host.covers(), p[5] / p[0]) : { x: 0, y: 0 }, k = a.says > a.since - 0.05 ? 1 : 0.16; aside.x += (to.x - aside.x) * k; aside.y += (to.y - aside.y) * k;
+      const right = (aside.x * 2 * deep) / p[0], up = (-aside.y * 2 * deep) / p[5], { elements: c } = camera.matrixWorld; for (let i = 0; i < 3; i++) e[12 + i] += c[i] * right + c[4 + i] * up;
+    };
+    const halo = kit.halo(who === 'lantern' ? '#ffb35a' : '#ff7a3c', who === 'lantern' ? 3.6 : 2.6, 0, who === 'lantern' ? 1.4 : 0.7, 0), a: Actor = { who, group, kit, d: new Disposer(), fig: null, rig: null, asked: false, step: 0, reads: 0, x: 0, y: 0, z: 0, pose: { ...POSE }, words, says: 0, since: 0, size: 1, halo, shade };
     // it shines from behind them, or it would lie over them like a mist; and right before the camera it would do so over the whole picture
     halo.at.onBeforeRender = (_, __, lens) => { mid.setFromMatrixPosition(kit.group.matrixWorld).y += halo.at.position.y; halo.at.material.opacity = this.film ? 1 : MathUtils.smoothstep(lens.position.distanceTo(mid), 1.6, 5.5); halo.at.matrixWorld.setPosition(mid.addScaledVector(away.copy(mid).sub(lens.position).normalize(), 0.45)); };
     return a;
@@ -80,7 +92,7 @@ export class Tale implements Extra {
   walk(on: boolean): void { const { lantern: l } = this; if (this.along === on) return; this.ring('heal', l.x, l.z, on ? 1.4 : 0.9, 0.35); this.along = on; this.crumbs.length = 0; if (this.home) this.put(l, START.x, START.z, START.yaw); }
   /** Another chapter begins. */
   go(n: number): void {
-    this.n = n; this.over = 0; this.lit = false; this.chase = null; this.counters = n === 3 ? new Counters() : null; if (n === 1) this.trail.seen = 0; if (n !== 1) { this.prints?.dispose(); this.prints = null; }
+    this.n = n; const thing = THINGS[n]; if (thing) this.bring(read(thing)); /* now, and not when somebody runs towards it */ this.over = 0; this.lit = false; this.chase = null; this.counters = n === 3 ? new Counters() : null; if (n === 1) this.trail.seen = 0; if (n !== 1) { this.prints?.dispose(); this.prints = null; }
     for (const [id, s] of this.set) if (!this.wanted().some((w) => w.id === id)) { s.kit.dispose(); this.set.delete(id); }
     if (n !== 3) { this.office?.d.dispose(); this.office = null; } if (this.home) this.put(this.lantern, START.x, START.z, START.yaw);
   }
@@ -88,7 +100,7 @@ export class Tale implements Extra {
   get goal(): { x: number; z: number } | null { const c = this.chase; return c && this.n === 2 ? c.at : goalOfTale(this.n, this.trail); }
   /** Something to count in this chapter. */
   get count(): { done: number; all: number } | null { return this.n === 1 ? { done: Math.round(this.trail.seen), all: Math.round(TRACK.long) } : this.n === 2 ? { done: this.chase?.hits ?? 0, all: CRIES.length } : this.n === 3 ? { done: this.counters?.stamps ?? 0, all: STAMPS.length } : null; }
-  say(who: Who, text: string, seconds = 3.4): void { const a = this[who]; a.words.put(tr(text)); a.says = seconds; }
+  say(who: Who, text: string, seconds = 3.4): void { const a = this[who]; a.words.put(tr(text)); a.says = a.since = seconds; }
   /** One of the two says this line on a card right now, or nobody does. */
   reads(line: Line | null): void { for (const a of [this.lantern, this.fuse]) a.reads = a.who === line?.who ? 0.4 + tr(line.text).length * 0.052 : 0; }
   private put(a: Actor, x: number, z: number, yaw: number, y = this.ground.height(x, z)): void { a.x = x; a.z = z; if (y !== null) a.y = y; a.pose.yaw = yaw; }
@@ -115,29 +127,36 @@ export class Tale implements Extra {
   }
 
   /** What stands at the places of this chapter. */
-  private wanted(): { id: string; x: number; z: number; yaw: number; y?: number; make(k: Kit): Moves; r: number }[] {
-    if (this.n === 1) return [...CLUES.map((c, i) => ({ id: c.id, ...TRACK.at(c.far), make: (k: Kit) => clue(k, i), r: 0 })), { id: 'cabinet', ...CABINET, make: cabinet, r: 0.8 }];
-    if (this.n === 2) return [{ id: 'cabinet', ...CABINET, make: cabinet, r: 0.8 }];
-    if (this.n === 3) return Array.from({ length: OFFICE.desks }, (_, i) => ({ id: `desk-${i}`, ...deskAt(i), make: (k: Kit) => desk(k, i, this.staff()[i]), r: 0.95 }));
-    if (this.n >= 4) return [{ id: 'switch', x: SWITCH.x, z: SWITCH.z, yaw: SWITCH.yaw, y: SWITCH.y, make: lever, r: 0.6 }];
+  private wanted(): { id: string; x: number; z: number; yaw: number; y?: number; make(k: Kit): Moves | Promise<Moves | null>; r: number }[] {
+    const box = { id: 'cabinet', ...CABINET, make: (k: Kit) => this.thing(k, 'cabinet', (fig) => cabinet(k, fig, this.shared)), r: 0.95 };
+    if (this.n === 1) return [...CLUES.map((c, i) => ({ id: c.id, ...TRACK.at(c.far), make: (k: Kit) => clue(k, i), r: 0 })), box];
+    if (this.n === 2) return [box];
+    if (this.n === 3) return Array.from({ length: OFFICE.desks }, (_, i) => ({ id: `desk-${i}`, ...deskAt(i), make: (k: Kit) => { const { seats, worn } = this.staff(); return this.thing(k, 'counter', (fig) => desk(k, fig, this.shared, i, seats[i]), worn); }, r: 1 }));
+    if (this.n >= 4) return [{ id: 'switch', x: SWITCH.x, z: SWITCH.z, yaw: SWITCH.yaw, y: SWITCH.y, make: (k) => this.thing(k, 'lever', (fig) => lever(k, fig, this.shared)), r: 0.7 }];
     return [];
   }
-  /** Somebody behind every counter: all of them share one sheet, and each has bones of his own. */
-  private office: { d: Disposer; seats: { rig: ClerkRig | null }[] } | null = null;
-  private staff(): { rig: ClerkRig | null }[] {
-    if (this.office) return this.office.seats; const o = (this.office = { d: new Disposer(), seats: Array.from({ length: OFFICE.desks }, (): { rig: ClerkRig | null } => ({ rig: null })) }), gone = () => this.office !== o;
+  /** One of them, from its file. Nobody dissolves it by standing close, and in a film a lamp beside the camera shines on it too. */
+  private async thing(k: Kit, name: string, as: (fig: Puppet) => Moves, worn?: Promise<Skins | null>): Promise<Moves | null> {
+    const fig = await puppet(k.d, this.shared, () => this.gone || ![...this.set.values()].some((s) => s.kit === k), name, (await worn) ?? undefined, 2.6); if (!fig) return null;
+    const moves = as(fig), { state } = fig; state.uThick.value = -1e3; k.group.add(fig.root); return (o) => { fig.far(o.near > (this.fine ? PLAIN : WEAK)); state.uStage.value = this.film ? 0.6 : 0; moves(o); };
+  }
+  /** Somebody behind every counter: all of them share one sheet, as the counters do, and each has bones of his own. */
+  private office: { d: Disposer; worn: Promise<Skins | null>; seats: { rig: ClerkRig | null }[] } | null = null;
+  private staff(): NonNullable<Tale['office']> {
+    if (this.office) return this.office; const d = new Disposer(), gone = (): boolean => this.office !== o, o: NonNullable<Tale['office']> = (this.office = { d, worn: skins(d, this.shared, () => this.office?.d !== d, 'counter'), seats: Array.from({ length: OFFICE.desks }, (): { rig: ClerkRig | null } => ({ rig: null })) });
     this.bring(skins(o.d, this.shared, gone, 'clerk').then((worn) => worn && Promise.all(o.seats.map(async (seat) => { const fig = await puppet(o.d, this.shared, gone, 'clerk', worn); if (fig) seat.rig = new ClerkRig(fig); }))));
-    return o.seats;
+    return o;
   }
   private places(x: number, z: number): void {
     for (const w of this.wanted()) {
       const far = Math.hypot(w.x - x, w.z - z), had = this.set.get(w.id); if (had) { if (far > STANDS + 30) { had.kit.dispose(); this.set.delete(w.id); } continue; }
       if (far > STANDS) continue; const y = w.y ?? this.ground.height(w.x, w.z); if (y === null) continue;
-      const kit = new Kit(this.fine), moves = w.make(kit); kit.group.position.set(w.x, y, w.z); kit.group.rotation.y = w.yaw; this.group.add(kit.group); this.set.set(w.id, { kit, moves, x: w.x, y, z: w.z, r: w.r });
+      const kit = new Kit(this.fine), s = { kit, moves: null as Moves | null, x: w.x, y, z: w.z, r: w.r }; kit.group.position.set(w.x, y, w.z); kit.group.rotation.y = w.yaw; kit.group.visible = false; this.group.add(kit.group); this.set.set(w.id, s);
+      this.bring(Promise.resolve(w.make(kit)).then((moves) => { s.moves = moves; kit.group.visible = !!moves; }), () => { setTimeout(() => { if (this.set.get(w.id) === s) { kit.dispose(); this.set.delete(w.id); } }, 5000); });
     }
     for (const [id, s] of this.set) {
       s.kit.time.value = this.time; const k = id.startsWith('desk-') ? +id.slice(5) : -1, c = this.counters;
-      s.moves({ time: this.time, open: k >= 0 ? (c?.open === k ? 1 : 0) : id === 'cabinet' ? (this.film?.name === 'burst' ? ramp(this.film.t, BURST, BURST + 0.12) : this.n > 1 ? 1 : 0) : id === 'switch' ? (this.film?.name === 'light' ? ramp(this.film.t, LEVER, LEVER + 0.35) : this.n > 4 || this.lit ? 1 : 0) : 0, left: k >= 0 && c?.open === k ? 1 - c.t / c.stays : 0, near: Math.hypot(s.x - x, s.z - z), nth: c?.stamps ?? 0, side: wrap(Math.atan2(x - s.x, z - s.z) - s.kit.group.rotation.y) });
+      s.moves?.({ time: this.time, open: k >= 0 ? (c?.open === k ? 1 : 0) : id === 'cabinet' ? (this.film?.name === 'burst' ? ramp(this.film.t, BURST, BURST + 0.12) : this.n > 1 ? 1 : 0) : id === 'switch' ? (this.film?.name === 'light' ? ramp(this.film.t, LEVER, LEVER + 0.35) : this.n > 4 || this.lit ? 1 : 0) : 0, left: k >= 0 && c?.open === k ? 1 - c.t / c.stays : 0, near: Math.hypot(s.x - x, s.z - z), nth: c?.stamps ?? 0, side: wrap(Math.atan2(x - s.x, z - s.z) - s.kit.group.rotation.y) });
     }
   }
 
@@ -289,11 +308,11 @@ const ACTS: Record<'meet' | 'burst' | 'light', (o: Stage) => void> = {
 };
 
 /** A speech bubble with one to three lines. */
-function bubble(c: CanvasRenderingContext2D, w: number, h: number, state: string | number): void {
-  const words = String(state).split(' '), lines: string[] = []; if (!state) return; c.font = '700 74px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; for (const e of words) { const last = lines.at(-1); if (last !== undefined && c.measureText(`${last} ${e}`).width < w * 0.86) lines[lines.length - 1] = `${last} ${e}`; else lines.push(e); }
+function bubble(c: CanvasRenderingContext2D, w: number, h: number, state: string | number): { wide: number; high: number } {
+  const words = String(state).split(' '), lines: string[] = []; if (!state) return { wide: w, high: h }; c.font = '700 74px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; for (const e of words) { const last = lines.at(-1); if (last !== undefined && c.measureText(`${last} ${e}`).width < w * 0.86) lines[lines.length - 1] = `${last} ${e}`; else lines.push(e); }
   const size = lines.length > 2 ? 62 : 74, high = lines.length * size * 1.08 + 40, wide = Math.min(w - 8, Math.max(...lines.map((l) => c.measureText(l).width)) * (size / 74) + 76), x = (w - wide) / 2, y = h - high - 34;
   c.fillStyle = '#f6f1e4'; c.strokeStyle = '#14161b'; c.lineWidth = 9; c.beginPath(); c.roundRect(x, y, wide, high, 26); c.moveTo(w / 2 - 24, y + high - 5); c.lineTo(w / 2 + 6, h - 4); c.lineTo(w / 2 + 28, y + high - 5); c.stroke(); c.fill();
-  c.fillStyle = '#14161b'; c.font = `700 ${size}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; lines.forEach((l, i) => c.fillText(l, w / 2, y + 22 + size * 1.08 * (i + 0.5), w * 0.94));
+  c.fillStyle = '#14161b'; c.font = `700 ${size}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; lines.forEach((l, i) => c.fillText(l, w / 2, y + 22 + size * 1.08 * (i + 0.5), w * 0.94)); return { wide: wide + 10, high: h - y + 5 };
 }
 /** Jagged lines of light from a middle, some along the ground and some up. */
 function bolts(n: number): BufferGeometry {
