@@ -324,6 +324,8 @@ const FRAG = /* glsl */`
         light *= shop ? ( 0.5 + 0.35 * in2.y ) * ( 1.0 - 0.6 * joint( in2.y, 0.52, 0.09, w.y ) ) : 0.75 + 0.35 * smoothstep( 0.0, storey, in2.y );
         if ( shop ) bar = max( within( abs( d.x ) - size.x * 0.34, 0.05, w.x ), within( d.y - size.y * 0.62, 0.04, w.y ) );
         #endif
+        // no bars of the window behind the panes of the door that stands before it
+        if ( pass > 0.0 ) bar *= 1.0 - within( in2 - vec2( 0.0, 1.3 ), vec2( pass + 0.06, 1.36 ), w );
         #ifdef ROOMS
         if ( near > 0.0 ) {
           float n = shop ? 1.0 : wide, rw = bay * n; vec2 at = clamp( vec2( e.x + bay * 0.5 + ( shop ? 0.0 : mod( col, n ) * bay ), e.y + mid.y ), vec2( 0.02 ), vec2( rw, storey ) - 0.02 ), high = vec2( rw, shop ? 3.6 : storey - 0.25 );

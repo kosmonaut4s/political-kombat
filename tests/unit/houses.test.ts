@@ -35,6 +35,7 @@ describe('the recipes of the houses', () => {
     let bays = 0; const whole = [0, 0, 0, 0]; // of those that are higher than 2.5 m and have a wall of more than 2 m on the ground
     for (const [key, file] of Object.entries(list.chunks)) {
       const [i, j] = key.split('_').map(Number), made = housesOf(readCity(open(file), placesIn), true, [wlExtra, fitExtra]), { position: p, aWall: w, aHouse: h, normal: m } = made.geometry.attributes, seen = new Map<number, [string, number]>(), drawn = new Set<number>(), roofs = new Set<number>(), windows = new Set<number>(), doors = new Set<number>(), tall = new Map<number, [number, number]>();
+      let next = made.geometry.drawRange.count; for (const { from, count: n, box } of made.trifles) { expect(from, key).toBe(next); expect(box.isEmpty(), key).toBe(false); next += n; } expect(next, key).toBe(made.geometry.index!.count); // what is always drawn and the squares of thin things follow each other without a gap
       const index = made.geometry.index!.array; for (let t = 0; t < index.length; t += 3) if (index[t] !== index[t + 1]) for (let k = 0; k < 3; k++) drawn.add(index[t + k]); // a model of its own stands in the place of some
       for (let o = 0; o < made.fits.length; o += FIT) { const kind = KINDS[made.fits[o]]; expect(kind).toBeDefined(); for (let k = 1; k < FIT; k++) if (!Number.isFinite(made.fits[o + k])) throw new Error(`${key}: ${kind} ${k}`); (DOORS.has(kind) ? doors : roofs).add(made.fits[o + 9]); }
       for (let v = 0; v < w.count; v++) {

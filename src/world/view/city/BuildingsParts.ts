@@ -40,7 +40,7 @@ function entrance(out: Parts, { p, h, wide, from: a, to: b, eaves, low, fine, hi
   if (!fine) return;
   // a narrow door leaves room for the letter boxes of everybody in the house
   if (e.shops && half < 1 && look > LOOK.old) out.fit(p, h, 'post', x + half + 0.72, foot + 0.92, 0, 0.8, 0.8);
-  if (!quiet && cyber[1] > 0 && (look >= LOOK.glass ? any(421) < 0.8 : any(421) < 0.25)) out.fit(p, h, 'eye', x - half - 0.16 > a + 0.1 ? x - half - 0.16 : side, foot + (x - half - 0.16 > a + 0.1 ? 2.55 : 3.1), 0, 1, 1);
+  const left = x - half - 0.16 > a + 0.1, at = left ? x - half - 0.16 : side, y = foot + (left ? 2.55 : 3.1); if (!quiet && cyber[1] > 0 && (look >= LOOK.glass ? any(421) < 0.8 : any(421) < 0.25) && !hides(false, at - 0.3, at + 0.3, y - 0.1, y + 0.5)) out.fit(p, h, 'eye', at, y, 0, 1, 1);
   if (!e.shops && (look === LOOK.baroque || look === LOOK.museum) && any(317) >= 0.6 && any(407) >= 0.6) out.fit(p, h, 'lion', x, foot + high + 0.42, 0, 1, 1);
 }
 

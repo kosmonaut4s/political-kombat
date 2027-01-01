@@ -126,7 +126,7 @@ def gate(c, s, x, y, z):
 SMOOTH = [None]
 def panes(bars):
     """Doors of glass: the panes are holes through which the hall or the shop behind is seen, the frame takes the colour of the house."""
-    def f(c, s, x, y, z): SMOOTH[0] = s; h, t = bars(c, x, y, z); g = np.clip(lum(c) * (.95 if np.median(lum(c)) > .5 else 2.6) + (0 if np.median(lum(c)) > .5 else .28), 0, 1)[..., None]; gold = np.clip((c[..., 0] - c[..., 2] - .18) * 8, 0, 1); return c * gold[..., None] + np.repeat(g, 3, -1) * (1 - gold[..., None]), 0 * x, h, (1 - gold) * t
+    def f(c, s, x, y, z): SMOOTH[0] = s; h, t = bars(c, x, y, z); l = lum(c); m = np.median(l); g = np.clip(l * .95 if m > .5 else np.clip(.5 + (l - np.median(l[~h])) * .8, .4, .66), 0, 1)[..., None]; gold = np.clip((c[..., 0] - c[..., 2] - .18) * 8, 0, 1); return c * gold[..., None] + np.repeat(g, 3, -1) * (1 - gold[..., None]), 0 * x, h, (1 - gold) * t
     return f
 def leds(strength, low=.35):
     def f(c, s, x, y, z): v = c.max(-1); on = np.clip((hue(c) - .35) * 4, 0, 1) * np.clip((v - low) * 3, 0, 1); white = np.clip((c.min(-1) - .8) * 6, 0, 1) * (v > .95); on = np.clip(on + white * .6, 0, 1); return c, on * strength, 0 * x, 0 * x
@@ -147,7 +147,7 @@ PARTS = {
     'gate': dict(file=MINT('wooden-double-door'), size=(2.7, 3.2, .3), views='z', per=160, tris=(1100, 200), look=gate),
     'oak': dict(file=PH('large_castle_door'), size=(2.1, 3.1, .24), views='z', per=170, tris=(900, 160), look=castle),
     'glass': dict(file=MINT('french-doors'), size=(1.55, 2.62, .2), views='z', per=200, tris=(1400, 220), look=panes),
-    'slide': dict(file=MINT('sliding-glass-door'), size=(2.5, 2.66, .2), views='z', per=150, tris=(700, 140), look=panes),
+    'slide': dict(file=MINT('sliding-glass-door'), size=(2.5, 2.66, .13), views='z', per=150, tris=(700, 140), look=panes),
     'shutter': dict(file=MINT('rolling-shutter-door'), size=(2.7, 3.0, .42), views='z', per=120, tris=(600, 120), look=painted),
     # beside and above them
     'bell': dict(file=MINT('video-doorbell'), size=(.17, .35, .035), views='z', per=520, tris=(120, 24), look=bell),
@@ -255,6 +255,12 @@ def part(name, p):
         H, W = z.shape; X, Y = np.meshgrid((np.arange(W) + .5) / W, 1 - (np.arange(H) + .5) / H); rgb, glow, hole, paint = p['look'](np.clip(rgb, 0, 1), smooth, X, Y, ndi.maximum_filter(z, int(.05 * px) | 1) - z); rgb = rgb * shade[..., None] ** (1 - .8 * glow[..., None])
         # holes only where they are larger than a few pixels
         hole = blur(hole.astype(float), 2) > .5 if name != 'rail' else ndi.binary_erosion(~there, iterations=1)  # wire is thinner than that
+        if p['look'].__qualname__.startswith('panes'):  # panes are rectangles, whatever the picture says
+            marks, _ = ndi.label(hole); clear = np.zeros_like(hole)
+            for k, (r, q) in enumerate(ndi.find_objects(marks)):
+                own = marks[r, q] == k + 1; i, j = np.nonzero(own.mean(1) > .5)[0], np.nonzero(own.mean(0) > .5)[0]
+                if own.sum() > 60 and len(i) and len(j): clear[r.start + i[0]:r.start + i[-1] + 1, q.start + j[0]:q.start + j[-1] + 1] = True
+            hole = clear
         rgb, lean, smooth, paint, glow = grown(there, rgb, lean, smooth, paint * 1.0, glow * 1.0)
         half = lambda t: (t[::2, ::2] + t[1::2, ::2] + t[::2, 1::2] + t[1::2, 1::2]) / 4; fields.append(dict(view=v, lo=a[:2].tolist(), hi=b[:2].tolist(), img=[half(np.asarray(t, float)) for t in (rgb, lean, smooth, paint, glow, hole)]))
     return (P, N, fields) if name != 'rail' else (sheet_of(*p['size']), N, fields)
@@ -272,7 +278,7 @@ def main():
         if x + w + GAP > SIZE: x, y, high = GAP, y + high + 2 * GAP, 0
         if y + h + GAP > HIGH: raise SystemExit(f'the sheet is full at {name}: {y + h}')
         rgb, lean, smooth, paint, glow, hole = f['img']; pad = lambda t: np.pad(t, [(GAP, GAP), (GAP, GAP)] + [(0, 0)] * (t.ndim - 2), mode='edge'); at = np.s_[y - GAP:y + h + GAP, x - GAP:x + w + GAP]
-        look[at] = np.concatenate([pad(rgb), pad(np.where(hole > .5, 0, .3 + .7 * np.clip(glow, 0, 1)))[..., None]], -1)
+        look[at] = np.concatenate([pad(rgb), pad((1 - hole) * (.3 + .7 * np.clip(glow, 0, 1)))[..., None]], -1)
         g = pad(np.clip(smooth, 0, 1)) * .5 + .25; l = pad(lean); skin[at] = np.concatenate([np.stack([g + l[..., 1] * .25, g, g + l[..., 0] * .25], -1), pad(np.clip(paint, 0, 1))[..., None]], -1)
         f['at'] = [x / SIZE, y / HIGH, (x + w) / SIZE, (y + h) / HIGH]; x += w + 2 * GAP; high = max(high, h)
     print('sheet filled to', y + high, 'of', HIGH)

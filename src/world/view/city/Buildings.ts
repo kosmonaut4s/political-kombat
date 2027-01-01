@@ -1,5 +1,5 @@
 import { LIFE_GLSL, uLife } from './LifeField';
-import { AdditiveBlending, BufferGeometry, Color, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type MeshLambertMaterial, Points, ShaderMaterial } from 'three';
+import { AdditiveBlending, type Box3, BufferGeometry, Color, Group, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type MeshLambertMaterial, Points, ShaderMaterial, Sphere, Vector3 } from 'three';
 import type { CityData } from '../../city/source';
 import { CHUNK, type Chunk } from '../../core/chunk';
 import { artExtra } from './BuildingsArt';
@@ -17,10 +17,12 @@ import type { Frame, Layer, Shared } from './shared';
 
 /** What the files of the builders add to the shapes. */
 const EXTRAS = [wlExtra, wnExtra, artExtra, ltExtra, cyExtra, fitExtra];
+/** So many metres around the camera sills, gutters and pipes are drawn; further away they are thinner than a dot. */
+const CLOSE = 90;
 
 /** The houses with the shapes of their roofs, and behind them the plain blocks of the horizon. */
 export class Buildings implements Layer {
-  private readonly pieces = new Map<string, { m: Mesh; c: Chunk }>();
+  private readonly pieces = new Map<string, { m: Mesh; c: Chunk; small: { mesh: Mesh; box: Box3 }[] }>();
   private readonly root = new Group();
   private readonly material: MeshLambertMaterial;
   private readonly texture: { sharpen(): void; dispose(): void };
@@ -33,6 +35,7 @@ export class Buildings implements Layer {
   private readonly fittings: Fittings;
   private gone = false;
   private fine = true;
+  private readonly eye = new Vector3();
 
   constructor(s: Shared, city: CityData) {
     this.root.userData.layer = true; s.world.add(this.root);
@@ -70,8 +73,10 @@ export class Buildings implements Layer {
     this.material.defines = { [level]: '' }; this.material.needsUpdate = true;
   }
   add(c: Chunk, key: string) {
-    const { geometry, bulbs, fits } = housesOf(c, this.fine, EXTRAS), m = new Mesh(geometry, this.material);
-    m.castShadow = m.receiveShadow = true; m.position.set((c.cx + 0.5) * CHUNK, 0, (c.cz + 0.5) * CHUNK); this.root.add(m); this.pieces.set(key, { m, c }); this.around.add(c, key, m); this.fittings.add(key, m.position.x, m.position.z, fits);
+    const { geometry, trifles, bulbs, fits } = housesOf(c, this.fine, EXTRAS), m = new Mesh(geometry, this.material);
+    // the same corners, another stretch of their index; they throw no shadow that anybody could see
+    const small = trifles.map(({ from, count, box }) => { const g = new BufferGeometry(); g.index = geometry.index; Object.assign(g.attributes, geometry.attributes); g.setDrawRange(from, count); g.boundingSphere = box.getBoundingSphere(new Sphere()); const mesh = new Mesh(g, this.material); mesh.receiveShadow = true; mesh.visible = false; m.add(mesh); return { mesh, box }; });
+    m.castShadow = m.receiveShadow = true; m.position.set((c.cx + 0.5) * CHUNK, 0, (c.cz + 0.5) * CHUNK); this.root.add(m); this.pieces.set(key, { m, c, small }); this.around.add(c, key, m); this.fittings.add(key, m.position.x, m.position.z, fits);
     if (bulbs.length) { const all = new InterleavedBuffer(new Float32Array(bulbs), BULB_SIZE); m.add(new Points(new BufferGeometry().setAttribute('position', new InterleavedBufferAttribute(all, 3, 0)).setAttribute('aBulb', new InterleavedBufferAttribute(all, 2, 3)), this.lamps)); }
     this.outline();
   }
@@ -80,7 +85,10 @@ export class Buildings implements Layer {
     m.geometry.dispose(); for (const o of m.children) (o as Points).geometry.dispose();
     m.removeFromParent(); this.pieces.delete(key); this.around.remove(key); this.fittings.remove(key); this.outline();
   }
-  update(f: Frame) { this.around.update(f); this.fittings.update(f); }
+  update(f: Frame) {
+    this.around.update(f); this.fittings.update(f);
+    for (const { m, small } of this.pieces.values()) { const p = this.eye.copy(f.lens.position).sub(m.position); for (const { mesh, box } of small) mesh.visible = box.distanceToPoint(p) < CLOSE; }
+  }
   /** the wet ground shows the houses without them */
   hidden() { return [this.fittings.root]; }
   dispose() {

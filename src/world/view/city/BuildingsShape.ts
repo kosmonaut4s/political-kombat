@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Vector3 } from 'three';
 import { type Arrays, KIND, MEMORIAL, SIGN, SURF, WIDE } from '../../city/format';
 import { isOurs, REICHSTAG, REPLACED, toStill, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import { ROOFS } from '../../city/roofs';
@@ -132,9 +132,18 @@ const more = <T extends Float32Array | Int8Array | Uint16Array | Int16Array | Ui
 /** Room to work in that grows and is kept, because new arrays for each piece would cost more time than all the rest. `done` copies what is used. */
 const work = { pos: new Float32Array(0), nor: new Int8Array(0), wall: new Uint16Array(0), house: new Int16Array(0), idx: new Uint32Array(0) };
 
+/** Small things on the walls of one square of a piece: where they are in its index, and the box around them. */
+export interface Trifles { from: number; count: number; box: Box3 }
+/** Squares along one side of a piece. */
+const SQUARES = 4, CORNER = new Vector3();
+/** Whether a box is too thin to be seen from the other end of the street. What shines, a long edge of a roof and a mast against the sky are not. */
+const thin = (matter: number, wide: number, high: number, deep: number) => matter === MATTER.pipe || (matter !== MATTER.glow && matter !== PARAPET && high < 1.5 && [wide, high, deep].sort((a, b) => a - b)[1] < (wide > 4 ? 0.3 : 0.75));
+
 /** Corners with everything the shader wants to know about their wall and house. */
 class Corners {
   private n = 0;
+  /** of each thin box its first index, how many, and its square */
+  private readonly thin: number[] = []; private readonly squares: (Box3 | undefined)[] = [];
   indices = 0;
   /** The first ones and their index are there from the beginning; `set` fills them in. */
   constructor(own: number, idx: ArrayLike<number>) {
@@ -155,10 +164,16 @@ class Corners {
   put(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, wide: number, eaves: number, low: number, bits: number, h: House): number { this.room(4); this.set(this.n, x, y, z, nx, ny, nz, u, wide, eaves, low, bits, h); return this.n++; }
   tri(a: number, b: number, c: number) { if (this.indices + 3 > work.idx.length) work.idx = more(work.idx, this.indices * 2 + 4096); const { idx } = work; idx[this.indices++] = a; idx[this.indices++] = b; idx[this.indices++] = c; }
   drop(t: number) { work.idx.fill(0, t, t + 3); }
+  /** The next so many indices are of a thin thing that reaches from here to there. */
+  private small({ x, z, tx, tz, nx, nz }: Place, a: number, b: number, y0: number, y1: number, back: number, out: number, count: number) {
+    const cell = (v: number) => Math.min(SQUARES - 1, Math.max(0, Math.floor((v / CHUNK + 0.5) * SQUARES))), q = cell(z + (tz * (a + b)) / 2) * SQUARES + cell(x + (tx * (a + b)) / 2), box = (this.squares[q] ??= new Box3());
+    this.thin.push(this.indices, count, q); for (const u of [a, b]) for (const d of [back, out]) { box.expandByPoint(CORNER.set(x + tx * u + nx * d, y0, z + tz * u + nz * d)); box.expandByPoint(CORNER.setY(y1)); }
+  }
   /** A box in front of a wall: from a to b along it, between two heights and from `back` to `out` away from it. The first few of its faces are enough where nobody sees the others. */
   box(p: Place, h: House, matter: number, faces: number, a: number, b: number, y0: number, y1: number, back: number, out: number, droop = 0, low = 0) {
     this.room(faces * 4);
     const { tx, tz, nx, nz } = p, bits = h.bits | PART;
+    if (thin(matter, b - a, y1 - y0, out - back)) this.small(p, a, b, y0 - droop, y1, back, out, faces * 6);
     for (let f = 0; f < faces; f++) {
       const n0 = f === 0 ? nx : f === 1 ? tx : f === 2 ? -tx : f === 5 ? -nx : 0, n1 = f === 3 ? -127 : f === 4 ? 127 : 0, n2 = f === 0 ? nz : f === 1 ? tz : f === 2 ? -tz : f === 5 ? -nz : 0, first = this.n;
       for (let k = f * 4; k < f * 4 + 4; k++) { const c = FACES[k], u = c & 1 ? b : a, d = c & 4 ? out : back; this.set(this.n++, p.x + tx * u + nx * d, (c & 2 ? y1 : y0) - (c & 4 ? droop : 0), p.z + tz * u + nz * d, n0 * 127, n1, n2 * 127, (f === 1 || f === 2 ? d - back : u - a) * 100, matter, 0, low * 100, bits, h); }
@@ -182,14 +197,19 @@ class Corners {
   }
   plate(p: Place, h: House, matter: number, corners: readonly (readonly [number, number])[], back: number, out: number) {
     const { tx, tz, nx, nz } = p, bits = h.bits | PART, n = corners.length, x0 = corners[0][0], put = ([u, y]: readonly [number, number], d: number, n0: number, n1: number, n2: number) => this.put(p.x + tx * u + nx * d, y, p.z + tz * u + nz * d, n0 * 127, n1 * 127, n2 * 127, (u - x0) * 100, matter, 0, 0, bits, h);
+    const us = corners.map(([u]) => u), ys = corners.map(([, y]) => y); this.small(p, Math.min(...us), Math.max(...us), Math.min(...ys), Math.max(...ys), back, out, (n - 2) * 3 + (n - 1) * 6);
     const first = corners.map((c) => put(c, out, nx, 0, nz))[0]; for (let i = 2; i < n; i++) this.tri(first, first + i - 1, first + i);
     for (let i = 1; i < n; i++) { const c = corners[i], e = corners[(i + 1) % n], dx = e[0] - c[0], dy = e[1] - c[1], l = Math.hypot(dx, dy) || 1, k = dy / l, v = put(c, out, tx * k, -dx / l, tz * k); put(c, back, tx * k, -dx / l, tz * k); put(e, back, tx * k, -dx / l, tz * k); put(e, out, tx * k, -dx / l, tz * k); this.tri(v, v + 1, v + 2); this.tri(v, v + 2, v + 3); }
   }
-  done(): BufferGeometry {
-    const g = new BufferGeometry(), n = this.n, { pos, nor, wall, house } = work, idx = work.idx.subarray(0, this.indices);
+  /** The index begins with what is always drawn, which is all that the geometry itself shows; behind it come the thin things, square by square. */
+  done(): { geometry: BufferGeometry; trifles: Trifles[] } {
+    const g = new BufferGeometry(), n = this.n, { pos, nor, wall, house } = work, all = work.idx, { thin } = this, idx = new Uint32Array(this.indices), trifles: Trifles[] = [];
+    let to = 0; const copy = (from: number, end: number) => { idx.set(all.subarray(from, end), to); to += end - from; };
+    let from = 0; for (let i = 0; i < thin.length; i += 3) { copy(from, thin[i]); from = thin[i] + thin[i + 1]; } copy(from, this.indices); g.setDrawRange(0, to);
+    for (const [q, box] of this.squares.entries()) if (box) { const start = to; for (let i = 0; i < thin.length; i += 3) if (thin[i + 2] === q) copy(thin[i], thin[i] + thin[i + 1]); trifles.push({ from: start, count: to - start, box }); }
     g.setAttribute('position', new BufferAttribute(pos.slice(0, n * 3), 3)); g.setAttribute('normal', new BufferAttribute(nor.slice(0, n * 4), 4, true)); g.setAttribute('aWall', new BufferAttribute(wall.slice(0, n * 4), 4)); g.setAttribute('aHouse', new BufferAttribute(house.slice(0, n * 4), 4));
-    g.setIndex(new BufferAttribute(n > 65535 ? idx.slice() : new Uint16Array(idx), 1));
-    return g;
+    g.setIndex(new BufferAttribute(n > 65535 ? idx : new Uint16Array(idx), 1));
+    return { geometry: g, trifles };
   }
 }
 
@@ -246,7 +266,7 @@ function hungOn(p: Place, wide: number, s: ArrayLike<number>): Hung[] {
 }
 
 /** The houses of a piece, seen from its middle, and the small lights on and between them, see BULB. Without `fine` the small things are left out. */
-export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = []): { geometry: BufferGeometry; bulbs: number[]; /** the models, FIT numbers each, see BuildingsParts */ fits: Float32Array } {
+export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = []): { geometry: BufferGeometry; /** what of its index is only for those who are near */ trifles: Trifles[]; bulbs: number[]; /** the models, FIT numbers each, see BuildingsParts */ fits: Float32Array } {
   const { a } = c.city!, { pos, u, b, n, idx, signs } = a, count = b.length, out = new Corners(count, idx), ox = (c.cx + 0.5) * CHUNK, oz = (c.cz + 0.5) * CHUNK, half = CHUNK / 2, houses: House[] = [], bulbs: number[] = [], fronts: Front[] = [];
   const step = CHUNK / CELLS, near = (v: number) => Math.min(CELLS, Math.max(0, Math.round((v + half) / step))), level = (x: number, z: number) => c.heights[near(z) * (CELLS + 1) + near(x)];
   const road = (x: number, z: number) => { const i = Math.round((x + half) * 2), j = Math.round((z + half) * 2); return i < 0 || j < 0 || i >= SURF || j >= SURF || a.surf[j * SURF + i] > 128; };
@@ -294,7 +314,7 @@ export function housesOf(c: Chunk, fine: boolean, extras: readonly Extra[] = [])
   }
   equip(out, a, houses, turned, bulbs, ox, oz, fine, extras);
   cables(out, fronts, bulbs, (x, z) => road(x, z) && toMemorial(ox + x, oz + z) > 75);
-  return { geometry: out.done(), bulbs, fits: Float32Array.from(out.fits) };
+  return { ...out.done(), bulbs, fits: Float32Array.from(out.fits) };
 }
 
 interface Front extends Place { wide: number; eaves: number; h: House }
@@ -410,5 +430,5 @@ export function blocksOf({ parts, a: { pos, seed, idx, kind, foot: feet } }: Awa
     }
     list.set(key, [from, out.indices - from]);
   }
-  return { geometry: out.done(), parts: list };
+  return { geometry: out.done().geometry, parts: list };
 }
