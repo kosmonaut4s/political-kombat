@@ -8,7 +8,7 @@ import { LT_FRAG, ltUniforms } from './BuildingsLight';
 import type { Surroundings } from './BuildingsMirror';
 import { BLIND, FORM, FRONT, LOOK, MATTER, OWN, PART, QUIET, type Uniforms } from './BuildingsShape';
 import { WL_FRAG, WL_VERT, wlUniforms } from './BuildingsWalls';
-import { SH_FRAG, shUniforms } from './BuildingsShops';
+import { SH_FRAG, shSharpen, shUniforms } from './BuildingsShops';
 import { WN_FRAG, wnUniforms } from './BuildingsWindows';
 import { TENT_GLSL } from './LandmarksTent';
 import { AROUND_GLSL, GLOW_GLSL, type Shared, uFine } from './shared';
@@ -411,7 +411,7 @@ function grain(): DataTexture {
 }
 
 /** The one material of all houses, near and far. */
-export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { material: MeshLambertMaterial; texture: { dispose(): void } } {
+export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { material: MeshLambertMaterial; texture: { /** for whoever has chosen a higher level */ sharpen(): void; dispose(): void } } {
   const texture = grain(), material = new MeshLambertMaterial({ color: '#ffffff' }), own = [wlUniforms, wnUniforms, artUniforms, ltUniforms, shUniforms].map((make: (s: Shared) => Uniforms) => make(s));
   const uniforms = {
     ...around, ...Object.assign({}, ...own) as Uniforms,
@@ -425,5 +425,5 @@ export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { ma
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}`).replace('#include <color_fragment>', FRAG).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += pkGlow;');
   };
   // pictures that a builder has drawn for its uniforms go when the houses go
-  return { material, texture: { dispose() { texture.dispose(); for (const u of own) for (const { value } of Object.values(u)) (value as { dispose?(): void } | null)?.dispose?.(); } } };
+  return { material, texture: { sharpen() { shSharpen(s, own.at(-1)!); }, dispose() { texture.dispose(); for (const u of own) for (const { value } of Object.values(u)) (value as { dispose?(): void } | null)?.dispose?.(); } } };
 }

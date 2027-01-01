@@ -113,6 +113,8 @@ export class CityView implements View {
     shared.reflection = q.reflection ? new PlanarReflection(q.reflection, q.reflectWorld) : null; old?.dispose();
   }
   quality(q: QualityProfile) { for (const _ of this.levels(q)); }
+  /** The same while nobody looks: the page goes on in between, and `hurry` makes the shaders of all that is there for the lights of this level. */
+  async level(q: QualityProfile): Promise<void> { for (const _ of this.levels(q)) { await breath(); if (!this.scene.children.length) return; } this.seen = new WeakMap(); }
   private *levels(q: QualityProfile): Generator<void, void> {
     const { moon, shared } = this;
     this.mirror(q); shared.q = q;
@@ -140,10 +142,12 @@ export class CityView implements View {
       if (!w.ready) { w.all.push(o); const h = held.get(o); if (h) h.n++; else { held.set(o, { mask: o.layers.mask, n: 1 }); o.layers.mask = 0; } }
       return !had;
     };
+    // the lowest level has fewer lights and no shadows, and every lit material needs another program for that
+    const lit = this.shared.q.id === 'LOW' ? 'L' : '';
     this.world.traverse((o) => {
       const { material, geometry } = o as Mesh, was = seen.get(o), one = Array.isArray(material) ? material[0] : material, placed = !!geometry?.attributes?.position; if (!one || (was?.material === material && was.geometry === geometry && was.version === one.version && was.placed === placed)) return; seen.set(o, { material, geometry, version: one.version, placed });
       // the same look needs another program for many of the same kind, for those with colours of their own, and for a model that brings more with it
-      const a = geometry?.attributes ?? {}, kind = [(o as InstancedMesh).isInstancedMesh, (o as InstancedMesh).instanceColor, 'skeleton' in o, a.normal, a.tangent, a.color, a.uv1, a.uv2, a.uv3, a.position].map((v) => (v ? 1 : 0)).join('') + (a.color?.itemSize ?? '') + (geometry?.morphAttributes?.position?.length ?? '');
+      const a = geometry?.attributes ?? {}, kind = lit + [(o as InstancedMesh).isInstancedMesh, (o as InstancedMesh).instanceColor, 'skeleton' in o, a.normal, a.tangent, a.color, a.uv1, a.uv2, a.uv3, a.position].map((v) => (v ? 1 : 0)).join('') + (a.color?.itemSize ?? '') + (geometry?.morphAttributes?.position?.length ?? '');
       const opens: Wait[] = []; for (const m of ([] as Material[]).concat(material)) isNew(o, m, `${kind}/${m.defines ? JSON.stringify(m.defines) : ''}`, opens);
       const shade = this.moon.castShadow && (o.castShadow || !!o.customDepthMaterial) && !Array.isArray(material) && isNew(o, o.customDepthMaterial ?? this.shade, `${kind}/${one.side}${one.shadowSide}${(one as MeshStandardMaterial).map ? 1 : 0}${(one as MeshStandardMaterial).alphaMap ? 1 : 0}${one.alphaTest > 0 ? 1 : 0}`, opens);
       if (opens.length) { fresh.push({ o: o as Mesh, material, shade, opens }); this.keep(material); }
@@ -171,7 +175,7 @@ export class CityView implements View {
     o.material = m; scene.fog = null; try { return gr.prepare(o, lens, scene, rush); } finally { o.material = own; scene.fog = fog; }
   }
   private readonly shade = new MeshDepthMaterial();
-  private readonly known = new WeakMap<Material, Map<string, Wait>>(); /** what is hidden, for how many looks, and the layers it was on */ private readonly held = new Map<Object3D, { mask: number; n: number }>(); private readonly seen = new WeakMap<object, { material: Material | Material[]; geometry: unknown; version: number; placed: boolean }>(); /** how many are at it */ private warming = 0;
+  private readonly known = new WeakMap<Material, Map<string, Wait>>(); /** what is hidden, for how many looks, and the layers it was on */ private readonly held = new Map<Object3D, { mask: number; n: number }>(); private seen = new WeakMap<object, { material: Material | Material[]; geometry: unknown; version: number; placed: boolean }>(); /** how many are at it */ private warming = 0;
 
   /** what of the pieces that have come is not built yet: one kind of thing after the other, a little in every picture, so that nobody feels a piece come in */
   private due: { l: Layer; c: Chunk; key: string }[] = []; private readonly eye = { x: NaN, z: NaN };

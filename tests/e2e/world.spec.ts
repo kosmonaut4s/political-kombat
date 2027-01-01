@@ -110,6 +110,27 @@ test('Berlin: while it loads the city is seen from above, can be moved and says 
   expect(errors).toEqual([]);
 });
 
+test('Berlin: another graphics level is made ready behind the city from above, and one stands where one stood', async ({ page }) => {
+  test.slow();
+  // between two events in the city (one every 448 seconds, see guide/fests.ts): what begins meanwhile brings shaders of its own
+  await page.clock.setFixedTime((448 * 4e6 + 300) * 1000);
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), map = page.getByTestId('loading-map'), city = page.getByTestId('world'); await ready(page); await expect(map).toHaveCount(0);
+  type Chip = { gr: { software: boolean; quality: { id: string }; gl: { info: { programs: unknown[] } } } }; const chip = () => page.evaluate(() => { const { gr } = (window as unknown as { __world: Chip }).__world; return { software: gr.software, level: gr.quality.id, programs: gr.gl.info.programs.length }; });
+  test.skip((await chip()).software, 'without a graphics chip it is changed at once, which takes minutes');
+  const at = await world(page), choose = async (level: string) => { await page.keyboard.press('Escape'); await page.getByRole('group', { name: 'Qualität' }).getByRole('button', { name: level, exact: true }).click(); };
+  await choose('Hoch'); await expect(map).toBeVisible(); await expect(city).toHaveAttribute('data-status', 'loading');
+  // whoever closes the settings meanwhile does not walk off blindly
+  await page.getByTestId('world-stay').click(); await page.keyboard.down('KeyW');
+  await expect(city).toHaveAttribute('data-status', 'live', { timeout: 60_000 }); await page.keyboard.up('KeyW'); await expect(map).toHaveCount(0);
+  const after = await world(page); expect(Math.hypot(after.x - at.x, after.z - at.z)).toBeLessThan(1);
+  const had = await chip(); expect(had.level).toBe('HIGH'); await page.waitForTimeout(3000); expect((await chip()).programs - had.programs).toBeLessThanOrEqual(2);
+  // who changes their mind in the middle gets the last one
+  await choose('Niedrig'); await page.getByRole('group', { name: 'Qualität' }).getByRole('button', { name: 'Mittel', exact: true }).click(); await page.getByTestId('world-stay').click();
+  await expect(city).toHaveAttribute('data-status', 'live', { timeout: 60_000 }); await expect(map).toHaveCount(0); expect((await chip()).level).toBe('MEDIUM');
+  await page.keyboard.down('KeyW'); await expect.poll(async () => (await world(page)).speed).toBeGreaterThan(1); await page.keyboard.up('KeyW');
+  expect(errors).toEqual([]);
+});
+
 test('Berlin: P opens the large map, nobody walks meanwhile, and Escape closes the map only', async ({ page }) => {
   test.slow();
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), map = page.getByTestId('world-map');

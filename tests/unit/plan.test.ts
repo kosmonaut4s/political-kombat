@@ -106,8 +106,12 @@ describe('the map over the living city', () => {
 });
 
 it('shows on the mini map what is near where it is, and the rest at the rim in its direction', () => {
-  expect(atRim(3, 4, 10)).toEqual({ x: 3, y: 4, far: false });
-  const p = atRim(-300, 400, 10); expect(p.far).toBe(true); expect(p.x).toBeCloseTo(-6); expect(p.y).toBeCloseTo(8);
+  const rim = { side: 20, up: 15, down: 5 };
+  expect(atRim(3, 4, rim)).toEqual({ x: 3, y: 4, far: false });
+  // it leaves over the lower edge, over a side, and far more of what lies ahead is on it than of what lies behind
+  const p = atRim(-30, 40, rim); expect(p.far).toBe(true); expect(p.x).toBeCloseTo(-3.75); expect(p.y).toBeCloseTo(5);
+  const q = atRim(400, -100, rim); expect(q).toEqual({ x: 20, y: -5, far: true });
+  expect(atRim(0, -14, rim).far).toBe(false); expect(atRim(0, 14, rim).far).toBe(true);
 });
 
 describe('names on the large map', () => {

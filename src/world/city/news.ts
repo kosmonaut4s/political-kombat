@@ -7,6 +7,33 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Amt, Stromkasten und Hauptschalter',
+    points: [
+      'Die Schalter vom Amt für Licht sind neu gebaut: Eiche, Messing, Linoleum, eine Wand voller Aktenschubladen, Telefon, Klingel, Stempelkissen und der Antrag auf Licht in dreifacher Ausführung. Die Tafel über dem Schalter zeigt Dir, wer gerade offen hat.',
+      'Der Stromkasten ist aus genietetem Eisen mit Rost, Dellen und Vorhängeschloss. Innen: eine Schiefertafel mit Kupferschienen, zwölf Sicherungen vom Kanzleramt bis zum Döner und die leere Stelle, an der die Hauptsicherung saß.',
+      'Der Hauptschalter auf dem Dach ist jetzt eine echte Schalttafel: Schiefer, Messing, Zeiger, die ausschlagen, und ein Messgerät mit lebender Kurve. Wer den Griff umlegt, sieht, wie Berlin allein weiterläuft.',
+      'Sprechblasen rutschen von selbst zur Seite, wenn sonst eine Anzeige oder die Minikarte darüber läge, auch am Handy im Querformat.',
+    ],
+    places: [
+      { id: 'dinge-kasten', x: -101.6, z: 990.6, heading: 1.57, title: 'Der neue Stromkasten', text: 'Lauf um den Kasten herum und sieh Dir Nieten, Rost und Schilder an. Die Türen gehen in Kapitel zwei auf, die Schalter und den Hauptschalter findest Du in den Kapiteln vier und fünf.' },
+    ],
+  },
+  {
+    version: '0.20.0', title: 'Berlin unter Deinen Füßen',
+    points: [
+      'Die Lichtlinie am Bordstein hat jetzt eine Aufgabe: Sie zeigt Dir den Weg. Hast Du ein Ziel, wird sie grün, und Lichter laufen darauf zu. Ohne Ziel führt sie Dich zur nächsten dunklen Stelle, die Du reparieren kannst.',
+      'Lichtlauf: Wer auf der Linie am Bordstein rennt, lädt sich auf und wird fast anderthalbmal so schnell. Die Linie flammt um Dich herum auf.',
+      'Die Linie warnt auch: Steht ein Gegner in der Nähe, den Du noch nicht besiegt hast, pocht sie dort rot.',
+      'Neuer Boden: Asphalt, Mosaikpflaster und Großsteinpflaster haben echte Steine, Fugen und Kratzer. In kleinen Straßen und an Abbrüchen kommt das alte Kopfsteinpflaster hervor.',
+      'Technik im Boden: Metallplatten mit Licht von unten, leuchtende Steine im Bordstein und Lichtpunkte in den Strichen der Fahrbahn.',
+      'Neue Minikarte: quer, größer und unten links. Sie zeigt Dein Blickfeld, ein Raster von 50 Metern, Norden in Gold und die Meter bis zum Ziel. Am Handy bleibt sie oben, weil unten die Daumen liegen.',
+    ],
+    places: [
+      { id: 'bordstein', x: -237, z: 781, heading: 5.06, title: 'Lichtlauf am Bordstein', text: 'Stell Dich auf die leuchtende Linie am Bordstein und renn los. Nach einer Sekunde bist Du schneller.' },
+      { id: 'boden-neu', x: 986, z: 557, heading: 1.61, title: 'Neuer Boden', text: 'Schau beim Gehen nach unten: Steine, Fugen, Metallplatten mit Licht und die Linie am Bordstein.' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Die Figuren der Lichtgeschichte',
     points: [
       'Laterne Nummer 1826, die Hauptsicherung und Herr Lampe vom Amt für Licht sind neu gebaut und wirken fast echt: Gusseisen mit Patina, dickes, schmutziges Glas, Messing, Porzellan mit feinen Rissen, Leder und Tweed, dazu Kabel, Gelenke und eine Druckanzeige. Die Gasflamme leuchtet auf Eisen und Pflaster.',

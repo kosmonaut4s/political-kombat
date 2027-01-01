@@ -98,6 +98,7 @@ import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
 import { ClockShow } from '@/world/view/ClockShow';
+import { KerbLine } from '@/world/view/KerbLine';
 import { AGAIN, FINALE as WHOLE, LightRun } from '@/world/view/LightRun';
 import { LightWalk } from '@/world/view/LightWalk';
 import { openSpots, Repairs } from '@/world/view/Repairs';
@@ -179,7 +180,7 @@ export function WorldScreen() {
   const [ready, setReady] = useState<WorldSession | null>(null), [error, setError] = useState<string | null>(null), [thing, setThing] = useState<Thing | Near | null>(null), [read, setRead] = useState<Thing | null>(null), reading = useRef(false);
   const drives = useRiding(ready);
   /** the wait in front of Berlin: how many of its first two STEPS are there, how much of the rest, and whether it has given way to the world */
-  const [built, setBuilt] = useState(0), loaded = useRef(0), /** everybody is here as well, and the map above may go */ [full, setFull] = useState(false), [landed, setLanded] = useState(false);
+  const [built, setBuilt] = useState(0), loaded = useRef(0), /** everybody is here as well, and the map above may go */ [full, setFull] = useState(false), [landed, setLanded] = useState(false), /** it comes once more for another graphics level: how often it has, and where one stands */ [round, setRound] = useState<{ n: number; x: number; z: number } | null>(null);
   /** `maps`: there are some here; `atlas`: and they are ready */
   const [maps, setMaps] = useState(false), [atlas, setAtlas] = useState<Atlas | null>(null), [open, setOpen] = useState(false), [above, setAbove] = useState(false), [where, setWhere] = useState<string | null>(null);
   const admin = useAdmin(), flies = useCheats((s) => s.fly) && admin, panel = useCheats((s) => s.open), [note, setNote] = useState<string | null>(null);
@@ -408,7 +409,17 @@ export function WorldScreen() {
         setBuilt(2);
         // only whoever could be loaded is remembered
         if (first) useStoryAvatar.getState().choose(picked);
-        gr.onQuality = (q) => s.quality(q);
+        // another graphics level makes all shaders of the city anew: that takes seconds, and the city from above is there meanwhile
+        let turns = 0, turning = false;
+        gr.onQuality = (q) => {
+          if (!turning && !s.shifts) { s.quality(q); return; }
+          const n = ++turns, over = () => gone || n !== turns; turning = true; loaded.current = 0; setRound({ n, x: s.mover.x, z: s.mover.z }); setFull(false); setLanded(false); setNote('Die Stadt wird für die neue Grafikstufe vorbereitet.');
+          void (async () => {
+            try { await s.level(q); if (over()) return; await s.settle((k) => { loaded.current = k * SETTLED; }, over); if (over()) return; s.hold(false); await s.gather((k) => { loaded.current = SETTLED + (1 - SETTLED) * k; }, over); }
+            catch (e) { console.error('Grafikstufe', e); }
+            if (over()) return; turning = false; s.hold(false); if (!covered.current) s.listen(true); setFull(true);
+          })();
+        };
         people = new Rivals(gr, s.view.world, s.ground, test ? [PARTNER] : RIVALS); s.extras.push(people); setRivals(people);
         if (!test) {
           s.extras.push(eggs = new Eggs(s.view.world, s.ground, () => s.camera.yaw, () => useSettings.getState().graphics.quality !== 'LOW', () => s.time, () => fellows?.places ?? []));
@@ -492,7 +503,7 @@ export function WorldScreen() {
     })();
     const put = () => { if (world.current && !test) keepPlace(world.current.stand); };
     window.addEventListener('pagehide', put);
-    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); loaded.current = 0; setFull(false); setLanded(false); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    return () => { put(); window.removeEventListener('pagehide', put); gone = true; nobody(); answer.current = null; setAsks(null); setBuilt(0); loaded.current = 0; setFull(false); setLanded(false); setRound(null); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [openMenu, test, show, openMap, closeMap, challenge, play, ask, visit, last]);
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -723,6 +734,13 @@ export function WorldScreen() {
   const navi = useNavi(ready, atlas, useCallback((place: string) => setNote(tr('Du bist da: {place}', { place: tr(place) })), []));
   /** what somebody is doing leads there */
   const target = () => { if (!ready) return null; const { x, z } = ready.mover, j = errand?.job; return j ? j.leads(x, z) : way ?? leads(x, z) ?? tale.tale?.goal ?? null; };
+  const aims = useRef(target); useEffect(() => { aims.current = target; });
+  // what the line of light in the kerb says
+  useEffect(() => {
+    if (!ready || !navi) return;
+    const line = new KerbLine({ navi, light: () => ready.light, goal: () => aims.current(), dark: () => (test ? [] : openSpots(mineNow()).map((o) => o.spot)), foes: () => { const { beaten } = useScenes.getState(); return rivals?.places.filter((r) => !beaten.includes(r.id)) ?? []; }, onFull: () => setNote('Lichtlauf! Solange Du auf der Linie am Bordstein rennst, bist Du schneller.') });
+    ready.extras.push(line); return () => { ready.extras.splice(ready.extras.indexOf(line), 1); line.dispose(); };
+  }, [ready, navi, rivals, test]);
   useEffect(() => { if (ready && !test) void refresh(); }, [ready, test]);
   /** said once each time the line breaks: what is earned from here on is not handed in later */
   const was = useRef(live);
@@ -775,17 +793,17 @@ export function WorldScreen() {
   const touch = device === 'touch', use = touch ? null : device === 'gamepad' ? (above ? 'LB / L1' : 'X / □') : 'E', does = thing && ('use' in thing ? thing.title : t('{thing} ansehen', { thing: t(thing.title) }));
   const arrives = film?.scene === ARRIVAL, still = useSettings((s) => s.graphics.reducedMotion) || chip.current?.software === true;
   return (
-    <div className="absolute inset-0 select-none" data-testid="world" data-status={error ? 'error' : full ? 'live' : 'loading'}>
+    <div className="mini-room absolute inset-0 select-none" data-mini={!maps ? 'none' : touch ? 'top' : 'corner'} data-testid="world" data-status={error ? 'error' : full ? 'live' : 'loading'}>
       <div ref={area} className="absolute inset-0 touch-none" />
       {/* nobody sees the world before the film that leads into it */}
       {error ? <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="text-center" role="status"><p className="title text-3xl">{t(error)}</p><button type="button" className="btn btn-red mt-5" onClick={leave}>{t('Zurück')}</button></div></div>
         : test ? !ready && <FilmWait arena="brandenburg" label={t('Offene Welt')} title="Testfläche" />
-          : (arrives ? !rolling : !landed) && <LoadingMap built={built} share={loaded} at={last ?? CITY_START} streets={atlas?.streets} calm={still} done={full && !arrives} onGone={() => setLanded(true)} />}
+          : (arrives ? !rolling : !landed) && <LoadingMap key={round?.n} built={built} share={loaded} at={round ?? last ?? CITY_START} streets={atlas?.streets} calm={still} done={full && !arrives} onGone={() => setLanded(true)} />}
       {!full && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
       {/* what lies under the large map cannot be reached with the keyboard */}
       {/* while the map of the loading screen is still over it, it is painted below that already: its first picture keeps the graphics chip busy for up to a fifth of a second */}
       {ready && <div className={landed || test || arrives ? 'contents' : 'absolute inset-0 isolate'} inert={(!landed && !test) || open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} style={{ visibility: duel || film || cut || mapped ? 'hidden' : undefined }}>
-        <div className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3 low:flex-row low:flex-wrap low:gap-2 low:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] low:[&>header]:w-full">{/* never under the mini map, which is as wide as in map.css; on a low screen what hangs below stands side by side, or it would lie under the stick, and the wide sign of an event comes last, or a short one would stand before the head of the hero */}<header className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
+        <div data-covers className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3 low:flex-row low:flex-wrap low:gap-2 low:max-w-[calc(100vw-var(--mini-top)-1.75rem-var(--safe-l)-var(--safe-r))] low:[&>header]:w-full">{/* never under the mini map, whose room is counted in map.css; on a low screen what hangs below stands side by side, or it would lie under the stick, and the wide sign of an event comes last, or a short one would stand before the head of the hero */}<header className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-var(--mini-top)-1.75rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={openMenu}><Icon name="back" /></button>
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
           <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2">{test ? t('Testfläche') : <Short full={t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })} short={`${beaten}/${RIVALS.length}`} />}</span>
@@ -797,20 +815,20 @@ export function WorldScreen() {
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : shard ? t('Berlin {shard}, {n} da', { shard, n: online }) : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : shard ? `${shard} · ${online}` : `Online ${online}`} /></button>}
         </header>{!flies && !drives && <ControlTips world={ready} device={device} maps={maps} open={above} />}{!test && <FestChip world={ready} device={device} onEmote={flies ? undefined : gesture} onGo={navi ? (to) => navi.start(to, ready.mover.x, ready.mover.z) : undefined} />}{tale.tale && !errand && !way && <TaleChip tale={tale.tale} world={ready} onGo={navi ? (to) => navi.start(to, ready.mover.x, ready.mover.z) : undefined} />}{!test && !errand && !way && <LifeChip at={standing} onOpen={openLife} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{navi?.goal && <NaviChip navi={navi} world={ready} />}{DevSite && !test && <Suspense><DevSite.Chip here={standing} onGo={(to) => travel(to, to.heading)} onOpen={openSite} /></Suspense>}{/* side by side on a low screen, or they would lie under the stick */}<div className="flex flex-col items-start gap-3 low:flex-row low:gap-2 empty:hidden">{!!duties.length && <MissionChip all={duties} at={() => ready.mover} />}{others && online !== null && <PersonChip others={others} keys={device === 'keyboard'} onOpen={openPerson} />}</div>{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
         {/* the hints below take two rows on a narrow screen */}
-        <div style={OVER} className={`pointer-events-none absolute inset-x-0 grid place-items-center px-4 ${touch && above ? 'bottom-[calc(var(--safe-b)+0.8rem)] pl-[10rem] landscape:pr-[9rem]' : touch ? 'bottom-[calc(var(--safe-b)+4.2rem)] portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : above ? 'bottom-[calc(var(--safe-b)+6.9rem)]' : 'bottom-[calc(var(--safe-b)+4.2rem)] max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
+        <div style={OVER} className={`use-row pointer-events-none absolute inset-x-0 grid place-items-center px-4 ${touch && above ? 'bottom-[calc(var(--safe-b)+0.8rem)] pl-[10rem] landscape:pr-[9rem]' : touch ? 'bottom-[calc(var(--safe-b)+4.2rem)] portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : above ? 'bottom-[calc(var(--safe-b)+6.9rem)]' : 'bottom-[calc(var(--safe-b)+4.2rem)] max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
           {ready.brawl && !read && <div className="mb-2"><BrawlBar brawl={ready.brawl} /></div>}
           {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} {...USE}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
             : thing && (!touch || above) && !drives ? <button type="button" className={`btn pointer-events-auto ${touch ? 'text-[1.05rem]!' : ''}`} data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button> : null}
         </div>
-        {/* in the corner: in the middle it would lie over what is driven */}
-        {drives && <div style={OVER} className={`pointer-events-none absolute flex flex-col items-center gap-2 ${above && !touch ? 'bottom-[calc(var(--safe-b)+6.9rem)] left-1/2 -translate-x-1/2' : touch && above ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2 portrait:bottom-[calc(var(--safe-b)+11.5rem)]' : touch ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2' : 'right-[calc(var(--safe-r)+1rem)] bottom-[calc(var(--safe-b)+1rem)]'}`}>
+        {/* in the corner, on the mini map: in the middle it would lie over what is driven */}
+        {drives && <div style={OVER} className={`pointer-events-none absolute flex flex-col items-center gap-2 ${above && !touch ? 'bottom-[calc(var(--safe-b)+6.9rem)] left-1/2 -translate-x-1/2' : touch && above ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2 portrait:bottom-[calc(var(--safe-b)+11.5rem)]' : touch ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2' : 'right-[calc(var(--safe-r)+0.75rem)] bottom-[calc(var(--safe-b)+1rem)]'}`}>
           <Dials world={ready} kind={drives} slim={touch} />{thing && (!touch || above) && !read && <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button>}
         </div>}
         {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} job={errand?.job ?? null} goal={(x, z) => leads(x, z) ?? navi?.goal ?? tale.tale?.goal ?? null} navi={navi} onOpen={openMap} onAbove={() => ready.give('map')} />}
         {touch ? (
           <WorldTouch above={above && !open} world={ready} flies={flies || isSky(drives)} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
         ) : (
-          <KeyList drives={!!drives} keys={(KEYS[device] as readonly (readonly [string, string])[]).flatMap<readonly [string, string]>((k) => ((flies || isSky(drives)) && k[1] === 'Springen' ? FLY[device] : drives && k[1] === 'Springen' ? [[k[0], 'Handbremse, Drift']] : drives && k[1] === 'Rennen' ? [[k[0], 'Turbo']] : drives && k[1] === 'Gehen' ? [[k[0], 'Gas, Bremse, Lenken']] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
+          <KeyList keys={(KEYS[device] as readonly (readonly [string, string])[]).flatMap<readonly [string, string]>((k) => ((flies || isSky(drives)) && k[1] === 'Springen' ? FLY[device] : drives && k[1] === 'Springen' ? [[k[0], 'Handbremse, Drift']] : drives && k[1] === 'Rennen' ? [[k[0], 'Turbo']] : drives && k[1] === 'Gehen' ? [[k[0], 'Gas, Bremse, Lenken']] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}
@@ -836,7 +854,7 @@ export function WorldScreen() {
       {asks && !error && <HeroDialog onChoose={choose} onBack={asks === 'first' ? leave : shut} />}
       {ready && !test && <Unlocks quiet={mapped || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} />}
       {/* upright it goes below the small map, across it stays between the count and the map */}
-      {note && <p className="label pointer-events-none absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+clamp(7rem,29.2vmin,13.2rem)+4.2rem)] landscape:left-[58%] landscape:max-w-[44vw] [@media(max-height:500px)]:landscape:top-[calc(var(--safe-t)+7rem)]" role="alert">{t(note)}</p>}
+      {note && <p className="label pointer-events-none absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+max(4.4rem,var(--mini-head)+0.6rem))] landscape:left-[58%] landscape:max-w-[44vw] [@media(max-height:500px)]:landscape:top-[calc(var(--safe-t)+7rem)]" role="alert">{t(note)}</p>}
     </div>
   );
 }

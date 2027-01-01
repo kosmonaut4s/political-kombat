@@ -21,7 +21,7 @@ export class Buildings implements Layer {
   private readonly pieces = new Map<string, { m: Mesh; c: Chunk }>();
   private readonly root = new Group();
   private readonly material: MeshLambertMaterial;
-  private readonly texture: { dispose(): void };
+  private readonly texture: { sharpen(): void; dispose(): void };
   /** red lights that keep aircraft away from the towers, and the small ones on the cables across the streets */
   private readonly lamps: ShaderMaterial;
   private horizon: { mesh: Mesh; all: Uint16Array | Uint32Array; parts: Map<string, [number, number]> } | null = null;
@@ -59,7 +59,7 @@ export class Buildings implements Layer {
   }
 
   quality({ q }: Shared) {
-    this.around.active = q.detail;
+    this.around.active = q.detail; this.texture.sharpen();
     const level = q.detail ? 'ROOMS' : q.id === 'LOW' ? 'PLAIN' : 'FRAMES', fine = q.id !== 'LOW';
     if (fine !== this.fine) { this.fine = fine; for (const [key, { c }] of [...this.pieces]) { this.remove(key); this.add(c, key); } }
     if (this.material.defines && level in this.material.defines) return;

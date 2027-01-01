@@ -35,6 +35,7 @@ import type { Taxi } from './guide/Taxi';
 import type { Ghost, Row } from './online/creatures';
 import type { Robots } from './view/city/LifeRobots';
 import { calm } from './fight/passerby';
+import { glide, lifted, LIT, onLine } from './play/glide';
 import { LANDS, River, roll } from './play/hull';
 import { coarse, soar } from './play/soar';
 import { services } from './view/city/RidesPlan';
@@ -62,6 +63,8 @@ export interface View extends Keeper {
   /** metres around the player that have to be loaded */
   readonly sight: Readonly<Record<QualityId, number>>;
   quality(q: QualityProfile): void;
+  /** the same while something lies over the world, without keeping the page busy; `hurry` makes it ready */
+  level?(q: QualityProfile): Promise<void>;
   /** keeps a place free of passers-by, for a fight or a film, until it gets null */
   stage?(at: Stage | null): void;
   /** somebody has won here */
@@ -238,7 +241,7 @@ export class WorldSession {
   /** the time of the city, for its lights, cars and shows; and by how much that of the server is ahead of this device, null for whoever is alone */
   private day = 0; private ahead: number | null = null;
   private gone = false;
-  private still = false;
+  private still = false; /** the world runs, but something hides it until all is there */ private hidden = false;
   /** seconds since somebody has looked around */
   private idle = 0;
   /** called after every picture, for what lies over it and moves with it */
@@ -298,7 +301,7 @@ export class WorldSession {
    */
   async gather(tell: (share: number) => void, gone: () => boolean): Promise<void> {
     const { view, gr } = this; if (gr.software || !view.hurry) { tell(1); return; }
-    const from = performance.now(); let last = from, since = from, here = from, had = -1, gaps: number[] = [];
+    const from = performance.now(); let last = from, since = from, here = from, had = -1, gaps: number[] = []; this.hidden = true; this.input?.mute(true);
     while (!this.gone && !gone() && last - from < GATHERS) {
       await new Promise<void>((yes) => { const t = setTimeout(yes, 200); requestAnimationFrame(() => { clearTimeout(t); yes(); }); });
       const now = performance.now(), n = gr.gl.info.programs!.length; gaps.push(now - last); last = now; tell(1 - Math.exp((from - now) / 3000));
@@ -307,7 +310,7 @@ export class WorldSession {
       const sorted = [...gaps].sort((a, b) => a - b); if (now - here > EVENS || sorted.at(-1)! < sorted[sorted.length >> 1] * 2 + 8) break;
       since = now; gaps = [];
     }
-    tell(1);
+    this.hidden = false; tell(1);
   }
   /** While the large map lies over it the world stands still, draws nothing and hears nobody. It goes on where it was. */
   hold(on: boolean) {
@@ -317,7 +320,7 @@ export class WorldSession {
     if (!on) { this.last = performance.now(); this.raf = requestAnimationFrame(this.loop); }
   }
   /** While a card lies over the world it goes on, but hears nobody. */
-  listen(on: boolean) { if (!on) this.jump++; this.change++; this.input?.mute(!on || this.still); }
+  listen(on: boolean) { if (!on) this.jump++; this.change++; this.input?.mute(!on || this.still || this.hidden); }
   /** Nothing of the world runs, is drawn or listens until `resume`: somebody else has the picture. */
   pause() { this.hold(true); }
   /** Goes on, if wanted somewhere else, as soon as there is ground to stand on. */
@@ -614,7 +617,12 @@ export class WorldSession {
   tread(e: { pointerId: number; clientX: number; clientY: number }) { this.input?.tread(e); }
   get thumb(): WorldInput['thumb'] { return this.input?.thumb ?? { walk: null, hurry: false }; }
   give(c: Command) { this.input?.give(c); }
-  quality(q: QualityProfile) { this.view.quality(q); this.under.view?.quality(q); this.chunks.reach = this.view.sight[q.id]; this.sound.lean = q.id === 'LOW'; }
+  quality(q: QualityProfile) { this.view.quality(q); this.range(q); }
+  /** Whether another graphics level can be made ready behind something: not while a fight or a film has the picture, and without a graphics chip it would take minutes. */
+  get shifts(): boolean { return !!this.input && !this.still && !this.gr.software && !!this.view.level; }
+  /** Another graphics level, for all of which the city needs other shaders: the world stands still, `settle` makes it ready, and it goes on with `hold(false)`. */
+  async level(q: QualityProfile): Promise<void> { this.hold(true); await this.view.level!(q); this.range(q); }
+  private range(q: QualityProfile) { this.under.view?.quality(q); this.chunks.reach = this.view.sight[q.id]; this.sound.lean = q.id === 'LOW'; }
 
   /** The map over the city: told where the player is and whether they want to go somewhere, it says what is to be seen from above, and how many metres there are from the middle to the upper edge. Without one it is what lies around them. */
   chart: ((x: number, z: number, heading: number, goes: boolean) => { x: number; z: number; half: number } | null) | null = null;
@@ -647,11 +655,16 @@ export class WorldSession {
 
   /** whether the last step was one of somebody who wants to run */
   private hurries = false;
+  /** light that somebody has gathered by running on the line in the kerb, 0 to 1: it makes them faster */
+  light = 0;
   private step(input: WorldInput) {
     const { camera: { facing, high } } = this, asked = input.intent(), { right, ahead, up, run, jump } = this.brawl?.holds ? { ...asked, right: 0, ahead: 0, jump: false } : asked; this.goes = !!(right || ahead);
     if (this.course !== null) { const off = Math.atan2(Math.sin(facing - this.course), Math.cos(facing - this.course)); if (!this.goes || Math.abs(off) < 0.01) this.course = null; else if (!high) this.course += off * 0.1; }
     const yaw = this.course ?? facing, s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
-    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 };
+    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 }, { mover: me } = this;
+    // in a jump nothing is gathered, and nothing is lost
+    if (!run || !this.goes || me.grounded || !this.light) this.light = glide(this.light, run && this.goes && me.grounded && !this.seat && !cheats.fly && !this.brawl?.active && onLine(this.ground.kerb(me.x, me.z)) && !calm(me.x, me.z) && (this.view.districts?.at(me.x, me.z, 'strom') ?? 1) > LIT);
+    if (run && !this.seat) wish.speed *= lifted(this.light);
     if (this.seat && (cheats.fly || this.brawl?.holds)) this.rise(true); if (this.sinks) { if (cheats.fly || this.brawl?.holds) this.sinks = null; else { this.sink(this.sinks); return; } }
     if (this.seat) { this.sits(this.seat, wish, { right, ahead, up, run }); return; }
     // nobody climbs stairs in the air: the picture is always where the body is
@@ -772,7 +785,7 @@ export class WorldSession {
       return;
     }
     if (this.rides(dt, turned)) return;
-    camera.rush = 0; this.faced = null;
+    camera.rush = this.light * 0.4; this.faced = null;
     if (this.train(dt, turned)) return;
     if (!cab || cab.phase === 'none') { camera.away = 0; return; }
     const film = cab.film; cab.update(dt, this.ground, mover); camera.away = cab.aboard ? RIDE : 0; camera.hull = null;
