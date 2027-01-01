@@ -68,7 +68,7 @@ import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, AWAKENING, AWAKENING_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { ARENAS } from '@/world/city/arenas';
-import { ALIVE, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf } from '@/world/city/life';
+import { ALIVE, type District, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf, type Walked } from '@/world/city/life';
 import { liftAt, ROOFS, upstairs } from '@/world/city/roofs';
 import { terraceLift } from '@/world/city/terrace';
 import { BOARDS, CITY_START } from '@/world/city/places';
@@ -97,7 +97,9 @@ import { lockOf } from '@/world/guide/ladder';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
-import { AGAIN, LightRun } from '@/world/view/LightRun';
+import { ClockShow } from '@/world/view/ClockShow';
+import { AGAIN, FINALE as WHOLE, LightRun } from '@/world/view/LightRun';
+import { LightWalk } from '@/world/view/LightWalk';
 import { openSpots, Repairs } from '@/world/view/Repairs';
 import { Desks } from '@/world/view/Desks';
 import { Duties } from '@/world/view/Duties';
@@ -357,6 +359,7 @@ export function WorldScreen() {
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
             const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.n ? MORE.act : mend.spot.act), use: () => fix.current(mend) };
+            const hours = r || s.brawl?.active ? null : watch.current?.near(x, y, z, setNote); if (hours) return hours;
             const desk = test || r || s.brawl?.active || task.current || (cab && cab.phase !== 'none') || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE ? null : desks.current?.nearest(x, z); if (desk) return { title: `${tr('Auftrag annehmen')}: ${tr(JOBS[desk].name)}`, use: () => hire.current(desk) };
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
             if (file) return { title: tr('Geheimakte öffnen'), use: () => {
@@ -640,7 +643,8 @@ export function WorldScreen() {
     return () => { mends.current = null; ready.extras.splice(ready.extras.indexOf(m), 1); m.dispose(); };
   }, [ready, test, left]);
   // nothing of a game is in the picture of a film
-  useEffect(() => { if (mends.current) mends.current.group.visible = !film && !duel; ready?.view.revival?.hide(!!film || !!duel); }, [film, duel, ready, left]);
+  const walk = useRef<LightWalk | null>(null);
+  useEffect(() => { if (mends.current) mends.current.group.visible = !film && !duel; ready?.view.revival?.hide(!!film || !!duel); if (walk.current) walk.current.off = !!film || !!duel || previews; }, [film, duel, ready, left, previews]);
   const run = useRef<LightRun | null>(null), hand = useRef(new Set<string>()), fix = useRef((_: NonNullable<ReturnType<Repairs['nearest']>>) => {});
   useEffect(() => { fix.current = ({ district, spot, n: had }) => {
     if (!ready) return;
@@ -648,6 +652,9 @@ export function WorldScreen() {
     hand.current.add(spot.id); audio.play('land'); ready.emote('cheer', 2.4); setNote(said); lightUp(district.id, spot.id);
     void share(district.id, spot.id).then((n) => { if (n) setNote(`${tr(said)} ${tr('+{n} für ganz Berlin.', { n })}`); });
   }; }, [ready]);
+  /** The Weltzeituhr goes by the time that is the same for everybody, and answers whoever asks it. */
+  const watch = useRef<ClockShow | null>(null);
+  useEffect(() => { if (!ready || test) return; const show = watch.current = new ClockShow(ready); ready.extras.push(show); return () => { ready.extras.splice(ready.extras.indexOf(show), 1); watch.current = null; }; }, [ready, test]);
   /** The light of this player: whatever they bring back wakes up before their eyes, with everything around it. */
   useEffect(() => {
     const field = ready?.view.districts; if (!ready || !field || test) return;
@@ -671,6 +678,18 @@ export function WorldScreen() {
     for (const [i, d] of was.entries()) { field.set(d.id, d.levels, true, d.lit); ready.view.revival?.keep(d.id, roundOf(DISTRICTS[i], d.lit)); }
     return () => { for (const stop of stops) stop(); ready.extras.splice(ready.extras.indexOf(chain), 1); chain.dispose(); run.current = null; useLife.setState({ moment: null }); };
   }, [ready, test]);
+  /** Whoever walks by brings the light as well: how far they have come stands in their save. */
+  useEffect(() => {
+    if (!ready?.view.districts || test) return; let own: Walked | null = null, ends = 0;
+    const w = walk.current = new LightWalk(ready, {
+      keep: (walked) => { own = walked; useGuide.getState().mark({ walked }); }, wave: (wave) => useLife.setState({ wave }),
+      show: (p, first) => { if (first) setNote(tr('{place}: Die Lichtshow ist zurück.', { place: tr(p.title) })); },
+      whole: (d) => { run.current?.finale(d, 1); ends = window.setTimeout(() => setNote(tr('{place} ist ganz erkundet und leuchtet überall. Weiter geht es, so oft Du willst.', { place: tr(d.name) })), WHOLE * 1000); },
+    }), recall = () => { const { walked } = useGuide.getState(), asleep = !!useLife.getState().shown; if (walked !== own) w.recall(walked, asleep); }, left = () => { if (document.visibilityState === 'hidden') w.save(); };
+    recall(); w.off = !!useLife.getState().shown; ready.extras.push(w); document.addEventListener('visibilitychange', left);
+    const stops = [useGuide.subscribe((s, p) => { if (s.walked !== p.walked) recall(); }), useLife.subscribe((s, p) => { if (!!s.shown !== !!p.shown) { w.save(); own = null; recall(); } })];
+    return () => { clearTimeout(ends); document.removeEventListener('visibilitychange', left); for (const stop of stops) stop(); ready.extras.splice(ready.extras.indexOf(w), 1); w.dispose(); walk.current = null; };
+  }, [ready, test]);
   /** A district that somebody has brought back alone pays once, after the fireworks. */
   const due = useGuide((s) => lightDue(s.light, s.found, told, live));
   useEffect(() => {
@@ -678,8 +697,8 @@ export function WorldScreen() {
     const n = window.setTimeout(() => void takeLight(due).then((r) => { if (r.n) setNote(tr('{place} leuchtet wieder. +{n} Credits', { place: tr(DISTRICTS.find((d) => d.id === due)!.name), n: r.n })); }), 14_000); return () => clearTimeout(n);
   }, [ready, test, due]);
   /** Shows the admin what a repair does, one place after the other, on a square that is dark otherwise. */
-  const tryRepair = () => {
-    if (!ready) return; const { shown, lit } = useLife.getState(), d = DISTRICTS[0], had = shown ? lit : {}, { x, z } = ready.mover, away = (s: { x: number; z: number }) => Math.hypot(s.x - x, s.z - z), show = (on: Lit) => useLife.setState({ shown: ownLife(Object.fromEntries(Object.keys(on).map((s) => [lightKey(d.id, s), 1])))[0].levels, lit: on });
+  const tryRepair = (d: District) => {
+    if (!ready) return; const { shown, lit } = useLife.getState(), had = shown ? lit : {}, { x, z } = ready.mover, away = (s: { x: number; z: number }) => Math.hypot(s.x - x, s.z - z), show = (on: Lit) => useLife.setState({ shown: ownLife(Object.fromEntries(Object.keys(on).map((s) => [lightKey(d.id, s), 1]))).find((o) => o.id === d.id)!.levels, lit: on });
     const spot = d.spots.filter((s) => !had[s.id]).sort((a, b) => away(a) - away(b))[0] as (typeof d)['spots'][number] | undefined; if (!spot) { setNote('Hier ist nichts mehr kaputt. Such Dir etwas anderes.'); return; }
     const go = () => { show({ ...had, [spot.id]: 1 }); setNote(spot.done); };
     show(had); useCheats.getState().set({ open: false });
