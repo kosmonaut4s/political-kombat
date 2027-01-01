@@ -7,6 +7,7 @@ import type { Solid } from '../core/chunk';
 import type { Ground } from '../core/Ground';
 import { beside, CABINET, Chase, CLUES, Counters, CRIES, deskAt, goalOfTale, LAST, LIGHT, type Line, LUNCH, NEAR, OFFICE, PACE, SHOCK, STAMPS, START, SWITCH, TRACK, Trail, type Who } from '../guide/tale';
 import type { Extra } from '../WorldSession';
+import { SPARED } from './city/CodeTrail';
 import { life, VEIL } from './city/LifeField';
 import { type Shared, uStill } from './city/shared';
 import { clearOf, glide, type Part } from './clearOf';
@@ -23,6 +24,8 @@ const THINGS = [null, 'cabinet', 'cabinet', 'counter', 'lever', 'lever'] as cons
 const WORDS = { x: 2.7, y: 0.92 };
 /** How high their eyes are. */
 const EYE: Readonly<Record<Who, number>> = { lantern: 1.36, fuse: 0.95 };
+/** How wide the trail of light leaves them out. */
+export const WIDE = 0.7;
 /** The lantern follows beside the player: metres it may stay behind, from which on it comes another way, and between two places it goes to. */
 const mid = new Vector3(), away = new Vector3(), BEHIND = 0.3, LOST = 22, STEP = 0.4;
 /** How many footprints are drawn, and how many of them lie behind the player. */
@@ -93,7 +96,7 @@ export class Tale implements Extra {
   walk(on: boolean): void { const { lantern: l } = this; if (this.along === on) return; this.ring('heal', l.x, l.z, on ? 1.4 : 0.9, 0.35); this.along = on; this.crumbs.length = 0; if (this.home) this.put(l, START.x, START.z, START.yaw); }
   /** Another chapter begins. */
   go(n: number): void {
-    this.n = n; const thing = THINGS[n]; if (thing) this.bring(read(thing)); /* now, and not when somebody runs towards it */ this.over = 0; this.lit = false; this.chase = null; this.counters = n === 3 ? new Counters() : null; if (n === 1) this.trail.seen = 0; if (n !== 1) { this.prints?.dispose(); this.prints = null; }
+    this.n = n; const thing = THINGS[n]; if (thing) this.bring(read(thing)); /* now, and not when somebody runs towards it */ this.over = 0; this.lit = false; this.chase = null; SPARED.clerk.w = -1; this.counters = n === 3 ? new Counters() : null; if (n === 1) this.trail.seen = 0; if (n !== 1) { this.prints?.dispose(); this.prints = null; }
     for (const [id, s] of this.set) if (!this.wanted().some((w) => w.id === id)) { s.kit.dispose(); this.set.delete(id); }
     if (n !== 3) { this.office?.d.dispose(); this.office = null; } if (this.home) this.put(this.lantern, START.x, START.z, START.yaw);
   }
@@ -156,7 +159,7 @@ export class Tale implements Extra {
       this.bring(Promise.resolve(w.make(kit)).then((moves) => { s.moves = moves; kit.group.visible = !!moves; }), () => { setTimeout(() => { if (this.set.get(w.id) === s) { kit.dispose(); this.set.delete(w.id); } }, 5000); });
     }
     for (const [id, s] of this.set) {
-      s.kit.time.value = this.time; const k = id.startsWith('desk-') ? +id.slice(5) : -1, c = this.counters;
+      s.kit.time.value = this.time; const k = id.startsWith('desk-') ? +id.slice(5) : -1, c = this.counters; if (k >= 0 && c?.open === k) SPARED.clerk.set(s.x, s.y + 1, s.z, WIDE); // the others have closed
       s.moves?.({ time: this.time, open: k >= 0 ? (c?.open === k ? 1 : 0) : id === 'cabinet' ? (this.film?.name === 'burst' ? ramp(this.film.t, BURST, BURST + 0.12) : this.n > 1 ? 1 : 0) : id === 'switch' ? (this.film?.name === 'light' ? ramp(this.film.t, LEVER, LEVER + 0.35) : this.n > 4 || this.lit ? 1 : 0) : 0, left: k >= 0 && c?.open === k ? 1 - c.t / c.stays : 0, near: Math.hypot(s.x - x, s.z - z), nth: c?.stamps ?? 0, side: wrap(Math.atan2(x - s.x, z - s.z) - s.kit.group.rotation.y) });
     }
   }
@@ -236,7 +239,7 @@ export class Tale implements Extra {
     if (this.n === 1 && Math.hypot(CABINET.x - me.x, CABINET.z - me.z) < SEEN) this.dress(this.fuse); // she has to be in the cabinet before it bursts
     for (const a of [this.lantern, this.fuse]) {
       const d = Math.hypot(a.x - me.x, a.z - me.z), is = a.who === 'lantern' ? this.home || !!this.film || (this.along && !a.group.userData.gone) : !!this.film || (this.n > 1 && this.n < LAST), there = is && d < SEEN;
-      a.group.visible = there && (!this.film || a.group.userData.shown !== false); if (!there) continue; if (!a.fig) { this.dress(a); continue; }
+      a.group.visible = there && (!this.film || a.group.userData.shown !== false); SPARED[a.who].set(a.x, a.y + a.pose.up, a.z, there ? WIDE : -1); if (!there) continue; if (!a.fig) { this.dress(a); continue; }
       a.says -= dt; a.pose.kick = Math.max(0, a.pose.kick - dt / 0.55); const { mesh } = a.words, talks = a.says > 0 && d < 40; mesh.visible = talks; if (talks) { const k = Math.min(1, a.says / 0.2) * clamp(0.55 + d * 0.07, 0.75, 1.9); a.size = k; mesh.position.y = (a.who === 'lantern' ? 2.05 : 1.45) + a.pose.up + 0.5 * k; }
       a.kit.group.position.set(a.x, a.y, a.z); a.kit.group.rotation.y = a.pose.yaw; a.shade.scale.setScalar(1 / (1 + a.pose.up)); a.kit.time.value = this.time;
       // it looks at whoever talks: at the other one, or at the player
@@ -277,7 +280,7 @@ export class Tale implements Extra {
     for (const s of this.set.values()) if (s.r) ring(s.x, s.z, s.r, s.y, 2.2); const { fuse: f, lantern: l } = this; if (f.group.visible && this.n > 2) ring(f.x, f.z, 0.4, f.y, 1.2); if (l.group.visible && this.home) ring(l.x, l.z, 0.35, l.y, 2);
     return out;
   }
-  dispose(): void { this.gone = true; life.veil(0, 0, 0, 0); for (const a of [this.lantern, this.fuse]) { a.kit.dispose(); a.d.dispose(); } for (const s of this.set.values()) s.kit.dispose(); this.set.clear(); this.office?.d.dispose(); this.office = null; this.shock.kit.dispose(); this.prints?.dispose(); this.pool.dispose(); this.group.removeFromParent(); }
+  dispose(): void { this.gone = true; life.veil(0, 0, 0, 0); for (const a of Object.values(SPARED)) a.w = -1; for (const a of [this.lantern, this.fuse]) { a.kit.dispose(); a.d.dispose(); } for (const s of this.set.values()) s.kit.dispose(); this.set.clear(); this.office?.d.dispose(); this.office = null; this.shock.kit.dispose(); this.prints?.dispose(); this.pool.dispose(); this.group.removeFromParent(); }
 }
 
 /** Seconds into the films at which the doors burst, and the switch goes over. */

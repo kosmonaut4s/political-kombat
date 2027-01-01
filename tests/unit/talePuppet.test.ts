@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { Bone, BufferAttribute, BufferGeometry, Group, type Object3D, Vector2, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { Tale } from '@/world/view/Tale';
+import { Tale, WIDE } from '@/world/view/Tale';
 import { GLOW, type Puppet, whole } from '@/world/view/TaleLook';
 import { ClerkRig, FuseRig, LanternRig, POSE, type Pose, reach, STAMPED, Walk } from '@/world/view/TalePose';
 
@@ -47,11 +47,11 @@ describe('how they move', () => {
   });
   /** As much of everything as the story ever asks for. */
   const moods: Partial<Pose>[] = [{}, { stiff: 1 }, { wave: 1 }, { glad: 1, up: 0.3 }, { kick: 1 }, { charge: 1 }, { worn: 1 }, { sits: 1 }, { run: 1 }];
-  it.each(['lantern', 'fuse'] as const)('the %s keeps its feet above the ground and its bones together, whatever happens', (who) => {
+  it.each(['lantern', 'fuse'] as const)('the %s keeps its feet above the ground and its bones together, whatever happens, and never reaches into the trail of light', (who) => {
     const p = open(who), rig = who === 'lantern' ? new LanternRig(p) : new FuseRig(p), sole = at(p, 'footL').y; let way = 0;
     for (const m of moods) for (let i = 0; i < 180; i++) {
       way += (m.run ?? 0) / 20; rig.pose({ ...POSE, ...m, way, yaw: i / 60 }, { side: Math.sin(i), high: Math.cos(i), talk: (i % 60) / 60, waits: i > 90 }, i === 90 ? 3 : 1 / 60); if (i % 20) continue;
-      expect(whatever(p), JSON.stringify(m)).toBe(true); for (const f of ['footL', 'footR']) expect(at(p, f).y, `${f} ${JSON.stringify(m)}`).toBeGreaterThan(sole - (m.up ? 0.07 : 0.045));
+      expect(whatever(p), JSON.stringify(m)).toBe(true); expect(Math.max(...Object.keys(p.bones).map((b) => { const { x, z } = at(p, b); return Math.hypot(x, z); })), JSON.stringify(m)).toBeLessThan(WIDE); for (const f of ['footL', 'footR']) expect(at(p, f).y, `${f} ${JSON.stringify(m)}`).toBeGreaterThan(sole - (m.up ? 0.07 : 0.045));
     }
   });
   it('she keeps her suitcase upright and off the ground', () => {
