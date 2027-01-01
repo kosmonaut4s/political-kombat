@@ -19,8 +19,8 @@ import type { Frame, Layer, Shared } from './shared';
 const EXTRAS = [wlExtra, wnExtra, artExtra, ltExtra, cyExtra, fitExtra];
 /** So many metres around the camera sills, gutters and pipes are drawn; further away they are thinner than a dot. The second is for LOW, whose dots are larger. */
 const CLOSE = [90, 36] as const;
-/** The horizon is cut into fields of so many pieces each way, so that what lies behind the player is not drawn. */
-const FIELD = 8;
+/** The horizon is cut into fields of so many pieces each way, so that what lies behind the player is not drawn. Few large ones: each costs as much time as a thousand blocks. */
+const FIELD = 10;
 
 /** The houses with the shapes of their roofs, and behind them the plain blocks of the horizon. */
 export class Buildings implements Layer {

@@ -177,13 +177,13 @@ export class Fittings {
   private gather(lens: PerspectiveCamera, floor: number): boolean {
     const { x, y, z } = lens.position, at = this.near.value, [fullWall, wall, fullRoof, roof] = this.reach, up = Math.max(0, y - floor - 12);
     // whoever flies is further away from all of it than the map says
-    const low = (r: number, h: number) => (r > h ? Math.sqrt(r * r - h * h) : 0), w = low(wall, up), r = low(roof, Math.max(0, up - 20)); if (!this.stale && Math.hypot(at.x - x, at.y - z) < STEP && Math.abs(at.z - w) < STEP && Math.abs(at.w - r) < STEP) return false;
+    const low = (r: number, h: number) => (r > h ? Math.sqrt(r * r - h * h) : 0), w = low(wall, up), r = this.s.q.id === 'LOW' && !up ? 0 : low(roof, Math.max(0, up - 20)); /* from the street of the lowest level the plain boxes on the roofs are enough */ if (!this.stale && Math.hypot(at.x - x, at.y - z) < STEP && Math.abs(at.z - w) < STEP && Math.abs(at.w - r) < STEP) return false;
     this.stale = false; at.set(x, z, w, r); for (const s of this.sets) s.n = 0;
     const nearWall = low(fullWall, up), nearRoof = low(fullRoof, Math.max(0, up - 20));
     for (const { x: px, z: pz, fits } of this.pieces.values()) {
       const most = Math.max(w, r) + 140; if (Math.abs(px - x) > most || Math.abs(pz - z) > most) continue;
       for (let o = 0; o < fits.length; o += FIT) {
-        const kind = fits[o], high = ON_ROOF.has(KINDS[kind]), d = Math.hypot(fits[o + 1] + px - x, fits[o + 3] + pz - z); if (d > (high ? r : kind === RAIL ? Math.min(w, RAILS) : w) + MORE || !(high ? r : w)) continue;
+        const kind = fits[o], high = ON_ROOF.has(KINDS[kind]), d = Math.hypot(fits[o + 1] + px - x, fits[o + 3] + pz - z); if (d > (high ? r : kind === RAIL ? Math.min(w, RAILS) : kind === PLATE ? w * 0.35 : w) + MORE || !(high ? r : w)) continue;
         const set = this.sets[kind * 2 + (d < (high ? nearRoof : nearWall) * (kind === FLOWERS ? 0.45 : 1) ? 0 : 1)]; if ((set.n + 1) * EACH > set.data.length) { const more = new Float32Array(set.data.length * 2); more.set(set.data); set.data = more; }
         const to = set.data, i = set.n++ * EACH;
         to[i] = fits[o + 1] + px; to[i + 1] = fits[o + 2]; to[i + 2] = fits[o + 3] + pz; to[i + 3] = fits[o + 4]; to[i + 4] = fits[o + 5]; to[i + 5] = fits[o + 6]; to[i + 6] = fits[o + 7]; to[i + 7] = fits[o + 12];

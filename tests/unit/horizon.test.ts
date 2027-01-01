@@ -20,7 +20,7 @@ it('the horizon shows every block once, but none of a piece that is there, and e
   const b = new Buildings(s as never, { far: () => Promise.resolve({ parts: (far.info as never as { parts: object }).parts, a: far.arrays }) } as never); await Promise.resolve(); await Promise.resolve();
   const { all, fields } = (b as unknown as { horizon: { all: Uint32Array; fields: { mesh: Mesh; parts: [string, number, number][] }[] } }).horizon, size = new Map(fields.flatMap(({ parts }) => parts.map(([key, , n]) => [key, n] as const)));
   const shown = () => fields.reduce((n, { mesh: { visible, geometry: g } }) => n + (visible ? g.drawRange.count : 0), 0);
-  expect(fields.length).toBeGreaterThan(3); expect(fields.length).toBeLessThan(40); expect(shown()).toBe(all.length);
+  expect(fields.length).toBeGreaterThan(2); expect(fields.length).toBeLessThan(40); expect(shown()).toBe(all.length);
   const [key, file] = Object.entries(list.chunks).find(([k]) => size.get(k))!; b.add(readCity(open(file), placesIn), key); expect(shown()).toBe(all.length - size.get(key)!);
   let end = 0; for (const { mesh: { geometry: g } } of fields) { // one after the other without a gap, and nothing outside the ball by which the camera judges it
     expect(g.drawRange.start).toBe(end); end += g.drawRange.count; const at = g.attributes.position, p = new Vector3(), { center, radius } = g.boundingSphere!; let out = 0;
