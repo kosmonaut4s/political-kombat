@@ -220,7 +220,7 @@ vec3 wlWall( PkWall F, vec3 base ) {
   #ifndef PLAIN
   // the rain comes at a slant: it reaches a wall in patches, runs down it in tracks and splashes up from the pavement. Below the eaves and below what stands forward the wall stays dry. Wet stone is darker, glazed tiles and metal are not
   wlBump = lean + wlLean; wlGloss = min( gloss, 1.0 ); float runs = texture2D( uGrain, vec2( at.x * 0.43 + seed * 0.37, y * 0.021 + vRnd.y ) ).b;
-  wlDamp = blind ? 0.0 : clamp( smoothstep( 0.38, 0.7, 0.62 * runs + 0.38 * far4.b + 0.16 * exp( - y * 0.3 ) ) * 0.8 + 0.2 * smoothstep( 0.3, 0.7, g.r ), 0.0, 1.0 ) * smoothstep( 0.4, 3.2, eaves - y ) * smoothstep( 0.35, 0.95, lit );
+  wlDamp = blind ? 0.0 : clamp( smoothstep( 0.34, 0.64, 0.62 * runs + 0.38 * far4.b + 0.16 * exp( - y * 0.3 ) ) * 0.8 + 0.2 * smoothstep( 0.3, 0.7, g.r ), 0.0, 1.0 ) * smoothstep( 0.4, 3.2, eaves - y ) * smoothstep( 0.35, 0.95, lit );
   base *= 1.0 - 0.45 * wlDamp * ( 1.0 - wlGloss );
   #endif
   // the light of the street does not reach far up, and bricks keep their red there
@@ -254,11 +254,11 @@ vec3 wlNight( float y ) { return wlNightOn( vOut, y ); }
 #ifndef PLAIN
 /** The film of water on the wall shows the lights of the street, most of them where the look glances along it. Each grain of the wall turns it a little, so the picture breaks and runs down. hole is how much of the pixel is a window. */
 void wlWet( PkWall F, float hole, inout vec3 glow ) {
-  float sheen = max( wlDamp, wlGloss ), film = mix( 0.22, 1.0, sheen ) * ( 1.0 - hole ) * ( has( ${QUIET} ) ? 0.35 : 1.0 ); vec3 n = normalize( vOut + ( F.T * wlBump.x + vec3( 0.0, wlBump.y, 0.0 ) ) * 0.26 * ( 1.0 - smoothstep( 0.003, 0.02, F.px ) ) ); // grains that are finer than a pixel would glitter with each step
-  float flat1 = 1.0 - clamp( - dot( F.V, n ), 0.0, 1.0 ), fr = 0.24 + 0.76 * flat1 * flat1 * flat1; vec3 c = mirrored( vRay + cameraPosition, reflect( F.V, n ), mix( 3.6, 0.6, sheen ) + 1.2 * smoothstep( 0.0, 0.3, dot( wlBump, wlBump ) ), F.street );
-  // lamps and signs stand out of it far more than the dark walls across the street, as they do on the wet ground
+  float sheen = max( wlDamp, wlGloss ), film = mix( 0.3, 1.0, sheen ) * ( 1.0 - hole ) * ( has( ${QUIET} ) ? 0.35 : 1.0 ); vec3 n = normalize( vOut + ( F.T * wlBump.x + vec3( 0.0, wlBump.y, 0.0 ) ) * 0.26 * ( 1.0 - smoothstep( 0.003, 0.02, F.px ) ) ); // grains that are finer than a pixel would glitter with each step
+  float flat1 = 1.0 - clamp( - dot( F.V, n ), 0.0, 1.0 ), fr = 0.36 + 0.64 * flat1 * flat1 * flat1; vec3 c = mirrored( vRay + cameraPosition, reflect( F.V, n ), mix( 3.6, 0.6, sheen ) + 1.2 * smoothstep( 0.0, 0.3, dot( wlBump, wlBump ) ), F.street );
   // the sides of kiosks and containers are of dull metal
   if ( vHouse.w == ${LOOK.canopy}.0 ) film *= 0.3;
+  // lamps and signs stand out of it far more than the dark walls across the street, as they do on the wet ground
   glow += film * fr * min( c * ( 0.5 + 1.7 * smoothstep( 0.05, 0.7, max( c.r, max( c.g, c.b ) ) ) ), vec3( 1.1 ) );
 }
 #endif

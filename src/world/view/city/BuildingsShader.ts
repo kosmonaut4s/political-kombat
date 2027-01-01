@@ -413,8 +413,12 @@ const FRAG = /* glsl */`
     // the glow of the city itself: no front is black, also where no lamp reaches
     pkGlow += base * wlNight( y ) * mix( 0.62, 1.0, power ); had = pkGlow;
     // the light of the architecture
-    ltWall( F, holes, base, pkGlow );
-    cyWall( F, holes, base, pkGlow ); pkGlow = mix( had, pkGlow, power );
+    vec3 lit = base;
+    #ifndef PLAIN
+    lit += 0.22 * max( wlDamp, wlGloss * 0.5 ) * ( 1.0 - holes ) * ( 0.35 + 3.0 * abs( wlBump.x + wlBump.y ) ); // what is wet shines in the colour of the lamp, whatever its own is
+    #endif
+    ltWall( F, holes, lit, pkGlow );
+    cyWall( F, holes, lit, pkGlow ); pkGlow = mix( had, pkGlow, power );
     #ifndef PLAIN
     wlWet( F, holes, pkGlow );
     #endif
