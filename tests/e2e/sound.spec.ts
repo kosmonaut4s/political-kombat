@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { finish, finishAtOnce, live, open, put, ready, SETTINGS_KEY, wound, worldLive } from './helpers';
+import { finish, finishAtOnce, live, open, put, ready, SETTINGS_KEY, undrawn, wound, worldLive } from './helpers';
 import { files, levels, nodes, note, played, sound } from './sound.kit';
 
 const go = (page: Page, path: string) => page.evaluate((p) => { location.hash = p; }, path);
@@ -55,7 +55,7 @@ test('sound: moving, choosing, confirming, going back and choosing people and pl
 });
 
 test('sound: every blow, block, technique, fall and end of a fight is heard, and three fights leave nothing behind', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(600_000);
   const count = await nodes(page), heard = files(page), errors = await open(page); await menu(page); await note(page);
   await page.getByTestId('menu').locator('.menu-row').first().click(); await page.getByText('Einzeldebatte').click();
   await page.locator('[data-char=habeck]').click(); await page.getByTestId('confirm').click(); await page.locator('[data-char=scholz]').click(); await page.getByTestId('confirm').click();
@@ -70,8 +70,12 @@ test('sound: every blow, block, technique, fall and end of a fight is heard, and
     await act(['KeyE'], 150); expect([...all]).toContain('ultimate');
   }).toPass({ timeout: 40_000 });
   await page.waitForTimeout(3000); for (const id of await played(page)) all.add(id);
-  // the partner blocks
-  await ready(page, 0.9); await page.evaluate(() => { (window as unknown as { __fight: { dummy: string } }).__fight.dummy = 'block'; }); for (const k of ['KeyJ', 'KeyK']) { await page.keyboard.press(k); await page.waitForTimeout(900); } for (const id of await played(page)) all.add(id);
+  // the partner blocks; on a slow computer a blow may need more than one try, like the ultimate above
+  await expect(async () => {
+    await ready(page, 0.9); await page.evaluate(() => { (window as unknown as { __fight: { dummy: string } }).__fight.dummy = 'block'; });
+    for (const k of ['KeyJ', 'KeyK']) { await page.keyboard.press(k, { delay: 60 }); await page.waitForTimeout(900); } for (const id of await played(page)) all.add(id);
+    expect([...all].some((x) => /^block/.test(x))).toBe(true);
+  }).toPass({ timeout: 60_000 });
   console.log('[sound]', [...all].sort().join(' '));
   expect([...all].some((x) => /^hit(Light|Heavy)$/.test(x))).toBe(true); expect([...all].some((x) => /^hitKick/.test(x))).toBe(true); expect([...all].some((x) => /^block/.test(x))).toBe(true);
   expect([...all].some((x) => /^whiffKick$|^whoosh/.test(x))).toBe(true); expect([...all].some((x) => /^habeck:cast/.test(x))).toBe(true); expect([...all]).toEqual(expect.arrayContaining(['ultimate', 'habeck:ult', 'knockdown']));
@@ -90,7 +94,7 @@ test('sound: every blow, block, technique, fall and end of a fight is heard, and
 
 test('sound: Berlin sounds like where one is, and the music opens and closes with it', async ({ page }) => {
   test.setTimeout(420_000);
-  const heard = files(page), errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page); await page.keyboard.press('KeyW');
+  const heard = files(page), errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page); await undrawn(page); await page.keyboard.press('KeyW');
   await expect.poll(async () => (await sound(page)).ready).toBe(true);
   type Inside = { __world: { sound: { loops: Map<string, { level: number }>; mood: Record<string, number>; shots: unknown[] } }; __audio: { intensity: number } };
   const here = () => page.evaluate(() => { const w = window as unknown as Inside, { loops, mood, shots } = w.__world.sound; return { loops: [...loops].filter(([, l]) => l.level > 0).map(([n]) => n).sort(), voices: loops.size + shots.length, mood: { ...mood }, music: w.__audio.intensity }; });
