@@ -170,6 +170,8 @@ Nicht Teil einer veröffentlichten Fassung. Geladen am 31.12.2026, siehe `tools/
 
 `assets/works/*` (`works.glb`, `works.webp`, `works-n.webp`) ist ein kleiner Auszug daraus und **Teil der veröffentlichten Fassung**: Lichtmast, Betonmischer, Schubkarre, Kieshaufen, Kabeltrommel, Leitkegel, Stromaggregat, Zementsack und Werkzeugkiste (alle CC0, Herkunft wie oben), dazu Absperrung, Warnlampe und Gerüst (eigene Modelle). Gemacht mit `tools/site/platz.py`.
 
+`assets/signal/*` (`signal.glb`, `signal.webp`, `signal-n.webp`): die alte Ampel am Potsdamer Platz, eigenes Modell, in Blender gebaut (`tools/signal/build.py`, Werkstoffe und Backen aus `tools/site`), Rechte wie der Code. Teil der veröffentlichten Fassung.
+
 ## Schrift und Software
 
 | Bestandteil | Lizenz |

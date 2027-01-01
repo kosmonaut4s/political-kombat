@@ -13,11 +13,16 @@ export const NEWS: readonly News[] = [
       'Hinter Dir läuft eine Spur aus Code, Leiterbahnen und Rastern über den Boden, klettert an den Häusern hoch und verwandelt, was sie berührt: Laternen, Fenster, Schilder, Bäume, Fahrzeuge und Menschen.',
       'Je länger Du am Stück unterwegs bist, desto größer wird die Welle, in fünf Stufen von Hellblau bis Pink. Auf der höchsten gibt es Suchscheinwerfer und Feuerwerk.',
       'Fünf besondere Orte bekommen ihre Lichtshow zurück, sobald Du dort ankommst: Weltzeituhr, Brunnen, Bühne, die Arena „Schwebezeit“ und der Markt. Ist der ganze Platz erkundet, feiert er mit Dir.',
+      'Das zweite Viertel wartet auf Licht: Potsdamer Platz und Leipziger Platz sind dunkel, weil Rot, Gelb und Grün in der alten Ampel über den Haushalt streiten. 14 neue Stellen und fünf Lichtshows, allein in etwa fünf bis zehn Minuten zu schaffen.',
+      'Auch dort läuft Deine Lichtspur mit, in eigenen Farben: vorne Rot, dann Gelb, und wo Du warst, ist Grün. Der Bär, die Laser, das Zeltdach und die Lichtbrunnen schlafen, bis Du sie weckst.',
+      'Die erste Ampel Berlins ist neu gebaut, mit genietetem Blech, fünf Uhren und drei Hebeln für drei Meinungen. Sind alle 14 Stellen hell, steigt eine haushohe Ampel aus Licht in den Himmel, springt auf Grün und regnet über den Platz. Dafür gibt es einmal 100 Credits. Dein Alexanderplatz bleibt, wie er ist.',
       'Karte, Minikarte und „Dein Licht“ zeigen golden, wo Du schon warst. Die 14 Reparaturen bleiben als starke Stellen. An Orten der Stille gibt es keine Muster und keine Show.',
     ],
     places: [
       { id: 'spur-start', x: 2404, z: -240, heading: -Math.PI / 2, title: 'Hier beginnt Deine Lichtspur', text: 'Lauf nach Westen über den Platz. Hinter Dir und neben Dir geht alles an.' },
       { id: 'spur-haus', x: 2344, z: -197, heading: -Math.PI / 2, title: 'Ein Haus verwandelt sich', text: 'Lauf auf das Haus zu und schau, wie der Code an der Fassade hochklettert.' },
+      { id: 'licht-ampel', x: -146, z: 1036, heading: 2.47, title: 'Die zerstrittene Ampel', text: 'Repariere sie, und die Uhren gehen wieder. Wenn alle 14 Stellen hell sind, schau nach oben.' },
+      { id: 'licht-zelt', x: -386, z: 1006, heading: -2.4, title: 'Das schlafende Zeltdach', text: 'Lauf unter das Dach und schau, wie Segel für Segel Farbe bekommt.' },
     ],
   },
   {

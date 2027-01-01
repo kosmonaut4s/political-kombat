@@ -47,8 +47,9 @@ export class LightRun implements Extra {
   /** Everything there answers, one place after the other towards the middle, and then the whole square, with more fireworks each time. */
   finale(d: District, had: number) {
     const { revival } = this.s.view, { heart } = d, all = [...d.spots].sort((a, b) => away(b, heart) - away(a, heart)), step = (FINALE - 1.2) / all.length, end = FINALE;
+    this.after(0.6, () => revival?.agree(d, end - 0.6));
     all.forEach((p, i) => this.after(1.2 + i * step, () => { revival?.wake(p, p.cat, 2); audio.play('buff', { gain: 0.6, rate: 0.8 + i * 0.05 }); }));
-    this.after(end, () => { revival?.wake(heart, 'klang', 5); revival?.shine(d.id, 50, true); revival?.celebrate(d.id); audio.play('ultimate'); audio.play('gong', { rate: 0.7 }); this.shake(1.1); this.sky(); });
+    this.after(end, () => { revival?.wake(heart, 'klang', 5); revival?.shine(d.id, 50, true); revival?.celebrate(d.id); revival?.flood(d); audio.play('ultimate'); audio.play('gong', { rate: 0.7 }); this.shake(1.1); this.sky(); });
     this.after(end + 1.5, () => { revival?.wake(heart, 'leute', 5); audio.play('cheer'); }); for (let i = 0; i < Math.min(6, 2 + had); i++) this.after(end + 7 + i * 7 / (1 + had), () => { this.sky(); audio.play('cheer', { gain: 0.8 }); });
   }
   private after(t: number, run: () => void) { this.cues.push({ at: t, run }); }

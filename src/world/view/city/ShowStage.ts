@@ -53,18 +53,18 @@ export class ShowStage {
   private readonly plain: number;
   private readonly none = new BufferGeometry();
 
-  constructor(d: Disposer, { uniforms: { uTime, uCalm } }: Shared) {
+  constructor(d: Disposer, { uniforms: { uTime, uCalm } }: Shared, uAwake: { value: number }) {
     const { g, plain } = stage(), look = { transparent: true, depthWrite: false, blending: AdditiveBlending } as const;
     this.plain = plain; d.add(this.none);
     const text = canvasTexture(d, 2048, 64, (c, w, h) => { c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.font = '700 50px "Arial Narrow", Arial, sans-serif'; c.scale(w / c.measureText(tr(TEXT)).width, 1); c.fillText(tr(TEXT), 0, h * 0.54); }, true);
     const mat = d.add(new ShaderMaterial({
-      ...look, side: DoubleSide, uniforms: { uTime, uCalm, uText: { value: text } },
+      ...look, side: DoubleSide, uniforms: { uTime, uCalm, uAwake, uText: { value: text } },
       vertexShader: /* glsl */`attribute float aPart; varying vec2 vUv; varying vec3 vN, vTo, vP; flat varying float vPart; varying float vClear; uniform float uTime; ${CLEAR_GLSL}
         void main() {
           vec3 p = position; vUv = uv; vPart = aPart; vN = normal; vP = p;
           vec4 w = modelMatrix * vec4( p, 1.0 ); vTo = w.xyz - cameraPosition; vClear = clearAt( length( vTo ) ); gl_Position = projectionMatrix * viewMatrix * w;
         }`,
-      fragmentShader: /* glsl */`uniform sampler2D uText; uniform float uTime, uCalm; varying vec2 vUv; varying vec3 vN, vTo, vP; flat varying float vPart; varying float vClear; ${DICE_GLSL}
+      fragmentShader: /* glsl */`uniform sampler2D uText; uniform float uTime, uCalm, uAwake; varying vec2 vUv; varying vec3 vN, vTo, vP; flat varying float vPart; varying float vClear; ${DICE_GLSL}
         const vec3 CYAN = vec3( 0.03, 0.66, 1.0 ), PINK = vec3( 1.0, 0.05, 0.5 );
         void main() {
           vec3 c = vec3( 0.0 ); int part = int( vPart + 0.5 ); vec3 n = normalize( vN ), e = normalize( vTo ); float d = length( vTo );
@@ -80,16 +80,16 @@ export class ShowStage {
           else if ( part == ${PART.shaft} ) { float far = max( 0.0, 1.0 - vUv.y ), ray = 0.75 + 0.25 * sin( vUv.x * 37.7 + uTime * 0.8 ) * sin( vUv.x * 62.8 - uTime * 0.5 ); c = mix( CYAN, PINK, 0.12 + 0.3 * vUv.y ) * thick * thick * far * ( 0.3 * far + 0.06 ) * ray; }
           else { float h = vUv.y, drift = 0.7 + 0.3 * sin( vP.y * 0.045 - uTime * 0.9 ) * sin( vP.y * 0.017 + uTime * 0.4 ); c = mix( CYAN, PINK, smoothstep( 0.2, 0.9, h ) * 0.25 ) * pow( clamp( thick, 0.0, 1.0 ), 2.0 ) * ( 1.0 - h ) * ( 1.0 - h ) * 0.17 * drift * smoothstep( 30.0, 110.0, length( vTo.xz ) ) * ( 1.0 + 9.0 * smoothstep( 250.0, 700.0, d ) ); }
           // nobody walks into a wall of light
-          gl_FragColor = vec4( c * vClear * ( 1.0 - uCalm ) * smoothstep( 1.0, 14.0, d ), 1.0 );
+          gl_FragColor = vec4( c * vClear * ( 1.0 - uCalm ) * mix( 0.03, 1.0, uAwake ) * smoothstep( 1.0, 14.0, d ), 1.0 );
         }`,
     }));
     // two passes for both sides would only double the calls: added light has no order
     mat.forceSinglePass = true;
     this.mesh = new Mesh(g, mat); d.add(g); this.mesh.position.set(BEAR.x, BEAR.ground, BEAR.z); this.mesh.renderOrder = 19;
     this.ground = new Mesh(this.none, d.add(new ShaderMaterial({
-      ...look, uniforms: { uTime, uCalm }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      ...look, uniforms: { uTime, uCalm, uAwake }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
       vertexShader: `varying vec2 vP; varying float vClear; ${CLEAR_GLSL} void main() { vP = position.xz; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vClear = clearAt( length( p.xyz ) ); gl_Position = projectionMatrix * p; }`,
-      fragmentShader: /* glsl */`varying vec2 vP; varying float vClear; uniform float uTime, uCalm;
+      fragmentShader: /* glsl */`varying vec2 vP; varying float vClear; uniform float uTime, uCalm, uAwake;
         void main() {
           float r = length( vP ), a = atan( vP.x, vP.y ), end = 1.0 - smoothstep( 30.0, 44.0, r );
           vec2 q = vP * 0.55; for ( int i = 0; i < 3; i++ ) q += 0.55 * sin( q.yx * 1.7 + uTime * vec2( 0.31, -0.27 ) + float( i ) * 2.1 );
@@ -98,7 +98,7 @@ export class ShowStage {
           // the lamps of the projectors
           float k = ( floor( a / ${(Math.PI * 2 / LAMPS).toFixed(5)} ) + 0.5 ) * ${(Math.PI * 2 / LAMPS).toFixed(5)}, l = length( vP - vec2( sin( k ), cos( k ) ) * ${FAR}.0 );
           c += vec3( 0.25, 0.85, 1.0 ) * ( 1.6 * ( 1.0 - smoothstep( 0.6, 1.0, l ) ) + 0.4 * exp( - l * 0.6 ) + 0.8 * ( 1.0 - smoothstep( 0.0, 0.12, abs( l - 1.5 ) ) ) );
-          gl_FragColor = vec4( c * end * vClear * ( 1.0 - uCalm ), 1.0 );
+          gl_FragColor = vec4( c * end * vClear * ( 1.0 - uCalm ) * mix( 0.04, 1.0, uAwake ), 1.0 );
         }`,
     })));
     this.ground.position.set(BEAR.x, 0, BEAR.z); this.ground.renderOrder = 5; this.ground.visible = false; this.ground.frustumCulled = false;

@@ -68,7 +68,7 @@ import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, AWAKENING, AWAKENING_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { ARENAS } from '@/world/city/arenas';
-import { ALIVE, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf, type Walked } from '@/world/city/life';
+import { ALIVE, type District, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf, type Walked } from '@/world/city/life';
 import { liftAt, ROOFS, upstairs } from '@/world/city/roofs';
 import { terraceLift } from '@/world/city/terrace';
 import { BOARDS, CITY_START } from '@/world/city/places';
@@ -692,8 +692,8 @@ export function WorldScreen() {
     const n = window.setTimeout(() => void takeLight(due).then((r) => { if (r.n) setNote(tr('{place} leuchtet wieder. +{n} Credits', { place: tr(DISTRICTS.find((d) => d.id === due)!.name), n: r.n })); }), 14_000); return () => clearTimeout(n);
   }, [ready, test, due]);
   /** Shows the admin what a repair does, one place after the other, on a square that is dark otherwise. */
-  const tryRepair = () => {
-    if (!ready) return; const { shown, lit } = useLife.getState(), d = DISTRICTS[0], had = shown ? lit : {}, { x, z } = ready.mover, away = (s: { x: number; z: number }) => Math.hypot(s.x - x, s.z - z), show = (on: Lit) => useLife.setState({ shown: ownLife(Object.fromEntries(Object.keys(on).map((s) => [lightKey(d.id, s), 1])))[0].levels, lit: on });
+  const tryRepair = (d: District) => {
+    if (!ready) return; const { shown, lit } = useLife.getState(), had = shown ? lit : {}, { x, z } = ready.mover, away = (s: { x: number; z: number }) => Math.hypot(s.x - x, s.z - z), show = (on: Lit) => useLife.setState({ shown: ownLife(Object.fromEntries(Object.keys(on).map((s) => [lightKey(d.id, s), 1]))).find((o) => o.id === d.id)!.levels, lit: on });
     const spot = d.spots.filter((s) => !had[s.id]).sort((a, b) => away(a) - away(b))[0] as (typeof d)['spots'][number] | undefined; if (!spot) { setNote('Hier ist nichts mehr kaputt. Such Dir etwas anderes.'); return; }
     const go = () => { show({ ...had, [spot.id]: 1 }); setNote(spot.done); };
     show(had); useCheats.getState().set({ open: false });

@@ -18,7 +18,7 @@ function Own() {
     <h2 className="title text-3xl text-gold">{t('Dein Berlin')} · <span className="tabular-nums">{percent} %</span></h2>
     {mine.map((d) => {
       const district = DISTRICTS.find((e) => e.id === d.id)!, { name, why, spots } = district, n = Object.keys(d.lit).length, now = tally(district, d.lit), share = Math.floor(explored(readWalk(d.id, walked[d.id])) * 100);
-      return <div key={d.id} className="grid items-start gap-5 lg:grid-cols-2">
+      return <div key={d.id} data-district={d.id} className="grid items-start gap-5 lg:grid-cols-2">
         <div className={BOX}><h3 className="title text-2xl">{t(name)} · <span className="text-gold tabular-nums" data-testid="life-count">{n}/{spots.length}</span></h3>{now.round > 1 && <p className="text-gold" data-testid="life-round">{t('Runde {n}', { n: now.round })} · <span className="tabular-nums">{now.n}/{now.of}</span> · {t('{n} Mal Licht gemacht', { n: now.all })}</p>}<p className="text-[0.95rem] text-mute">{t(why)}</p>
           <p className="mt-2 text-gold"><span className="tabular-nums" data-testid="life-walked">{t('{n} % erkundet', { n: share })}</span><progress className="life-share" max={100} value={share} aria-label={t('Erkundet')} /></p><p className="text-[0.9rem] text-mute">{t('Wo Du läufst, fährst oder tief fliegst, wird es hell und bleibt es. Je länger am Stück, desto größer wird die Welle.')}</p>
           <div className="mt-2"><LifeStage d={d} /></div><LifeBars d={d} />
@@ -41,14 +41,12 @@ export function LifeTab() {
   return <div className="grid gap-8" data-testid="office-life"><Own />
     <section className="grid gap-4" data-testid="life-all"><h2 className="title text-3xl">{t('Ganz Berlin zusammen')}</h2>
       {!all.length && <p className="text-mute">{t('Ohne Verbindung zum Server siehst Du nur Dein eigenes Berlin.')}</p>}
-      {all.map((d) => { const { mine, today, day, board } = d; return <div key={d.id} className="grid items-start gap-5 lg:grid-cols-2">
+      {all.map((d) => { const { mine, today, day, board } = d; return <div key={d.id} data-district={d.id} className="grid items-start gap-5 lg:grid-cols-2">
         <div className={BOX}><h3 className="title text-2xl">{t(DISTRICTS.find((e) => e.id === d.id)!.name)}</h3><div className="mt-2"><LifeStage d={d} /></div><LifeBars d={d} />
           {mine !== undefined && <p className="mt-3" data-testid="life-mine">{t('Dein Beitrag: {n} Punkte. Heute {today} von {day}.', { n: mine, today: today ?? 0, day: day ?? 0 })}</p>}</div>
-        <div className="grid gap-4">
-          <div><h3 className="title text-xl">{t('Was zählt')}</h3><p className="text-[0.9rem] text-mute">{t('Jede Stelle zählt je Spieler einmal in der Woche für alle.')}</p><ul className={LIST}>{COUNTS.map(([what, n]) => <li key={what} className={`flex justify-between gap-3 ${LINE}`}><span>{t(what)}</span><b className="text-gold tabular-nums">{n}</b></li>)}</ul></div>
-          {!!board?.length && <div><h3 className="title text-xl">{t('Wer hier aufgebaut hat')}</h3><ol className="mt-1">{board.map((b, i) => <li key={b.nick} className={`flex gap-3 ${LINE} ${b.you ? 'text-gold' : ''}`}><b className="w-6 tabular-nums">{i + 1}</b><span className="grow">{b.nick}</span><span className="tabular-nums">{b.n}</span></li>)}</ol></div>}
-        </div>
+        {!!board?.length && <div><h3 className="title text-xl">{t('Wer hier aufgebaut hat')}</h3><ol className="mt-1">{board.map((b, i) => <li key={b.nick} className={`flex gap-3 ${LINE} ${b.you ? 'text-gold' : ''}`}><b className="w-6 tabular-nums">{i + 1}</b><span className="grow">{b.nick}</span><span className="tabular-nums">{b.n}</span></li>)}</ol></div>}
       </div>; })}
+      {!!all.length && <div><h3 className="title text-xl">{t('Was zählt')}</h3><p className="text-[0.9rem] text-mute">{t('Jede Stelle zählt je Spieler einmal in der Woche für alle.')}</p><ul className={LIST}>{COUNTS.map(([what, n]) => <li key={what} className={`flex justify-between gap-3 ${LINE}`}><span>{t(what)}</span><b className="text-gold tabular-nums">{n}</b></li>)}</ul></div>}
     </section>
   </div>;
 }

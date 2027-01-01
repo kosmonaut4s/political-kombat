@@ -30,9 +30,11 @@ export const PREVIEW: readonly Levels[] = [
 interface Place { x: number; z: number; turn: number }
 /** Something broken that somebody can repair there. `body`: what is done, `done`: what it has brought. */
 export interface Spot { id: string; cat: Cat; x: number; z: number; title: string; act: string; done: string }
-export interface District { id: string; name: string; /** what is wrong with it */ why: string; x: number; z: number; r: number; /** the last metres of `r`, over which the dark thins out */ soft: number; heart: Place; spots: readonly Spot[]; /** famous places that get their light show back once somebody comes there: how far from the middle its beams stand, and in which light */ shows: readonly Show[] }
-export interface Show { id: string; title: string; x: number; z: number; r: number; hue: 'cyan' | 'gold' | 'pink' | 'green' }
+export interface District { id: string; name: string; /** what is wrong with it */ why: string; x: number; z: number; r: number; /** the last metres of `r`, over which the dark thins out */ soft: number; heart: Place; /** its light is that of a signal: red first, then amber, then green */ face?: 'ampel'; spots: readonly Spot[]; /** famous places that get their light show back once somebody comes there: how far from the middle its beams stand, and in which light */ shows: readonly Show[] }
+export interface Show { id: string; title: string; x: number; z: number; r: number; hue: 'cyan' | 'gold' | 'pink' | 'green' | /** red, amber and green in turn */ 'ampel' }
 
+/** The first traffic lights of Berlin, a tower with five corners. The data have its body, not its looks. */
+export const SIGNAL_TOWER: Place = { x: -138.65, z: 1026.7, turn: 0.1 };
 /** The World Clock and the fountain, where both really are. */
 export const CLOCK: Place = { x: 2348, z: -190, turn: 0 }, FOUNTAIN: Place = { x: 2371, z: -259, turn: 0 };
 
@@ -72,6 +74,29 @@ export const DISTRICTS: readonly District[] = [{
   shows: [
     { id: 'uhr', title: 'Weltzeituhr', x: CLOCK.x, z: CLOCK.z, r: 9, hue: 'gold' }, { id: 'wasser', title: 'Brunnen der Völkerfreundschaft', x: FOUNTAIN.x, z: FOUNTAIN.z, r: 14, hue: 'cyan' }, { id: 'buehne', title: 'Bühne am Alex', x: 2338, z: -258, r: 8, hue: 'pink' },
     { id: 'arena', title: 'Schwebezeit', x: 2302, z: -291, r: 9, hue: 'green' }, { id: 'markt', title: 'Markt der Möglichkeiten', x: 2411, z: -183, r: 8, hue: 'gold' },
+  ],
+}, {
+  // names of places are never used twice: the server writes down who has been where by them
+  id: 'potsdamer', name: 'Potsdamer Platz', why: 'Rot, Gelb und Grün streiten in der Ampel über den Haushalt. Solange keine Farbe nachgibt, zahlt niemand den Strom.', x: -190, z: 1000, r: 255, soft: 30, heart: SIGNAL_TOWER, face: 'ampel',
+  spots: [
+    { id: 'sparlaterne', cat: 'strom', x: -162.5, z: 857.9, title: 'Laterne mit Sparauflage', act: 'Sparauflage entfernen', done: 'Hell. Der Rechnungshof blinzelt schon.' },
+    { id: 'aggregat', cat: 'strom', x: -214.6, z: 898.6, title: 'Notstrom, vorläufig seit elf Jahren', act: 'Auf Netzstrom umstellen', done: 'Die Zwischenlösung ist vorbei. Im Amt fließen Tränen.' },
+    { id: 'ausverkauf', cat: 'haus', x: 26, z: 1010, title: 'Räumungsverkauf', act: 'Schaufenster umdekorieren', done: 'Das Sonderangebot heißt jetzt Sondervermögen.' },
+    { id: 'zeltdach', cat: 'haus', x: -392, z: 998, title: 'Dunkles Zeltdach', act: 'Dachlicht freischalten', done: 'Es leuchtet über allem. Zuständig ist weiter niemand.' },
+    { id: 'rasen', cat: 'natur', x: -95, z: 1005, title: 'Haushaltsrasen', act: 'Rasensprenger genehmigen', done: 'Er wächst schneller als der Haushalt. Knapp.' },
+    { id: 'schraege', cat: 'natur', x: -211, z: 1218, title: 'Schiefe Wiese', act: 'Schieflage gießen', done: 'Sie ist immer noch schief. Aber jetzt mit Absicht.' },
+    { id: 'imbiss', cat: 'leute', x: -190.3, z: 1000.9, title: 'Kalter Grill', act: 'Grill anheizen', done: 'Die Schlange steht. Die erste ohne Wartenummer.' },
+    { id: 'wahlsaeule', cat: 'leute', x: -55.1, z: 1114, title: 'Säule voller Versprechen', act: 'Plakat abziehen', done: 'Darunter klebte das Versprechen von der Wahl davor.' },
+    { id: 'ampelturm', cat: 'bahn', x: -142.5, z: 1027, title: 'Zerstrittene Ampel', act: 'Koalition neu verhandeln', done: 'Erst Rot, dann Gelb, dann Grün. Nacheinander ging es.' },
+    { id: 'rolltreppe', cat: 'bahn', x: -195.5, z: 1016.5, title: 'Rolltreppe, derzeit Treppe', act: 'Rolltreppe starten', done: 'Sie fährt. Abwärts. Aufwärts ist in Planung.' },
+    { id: 'geldbrunnen', cat: 'platz', x: -43, z: 1087, title: 'Versiegter Lichtbrunnen', act: 'Mittel freigeben', done: 'Es sprudelt. Nur Licht, das Geld kommt später.' },
+    { id: 'sparpaket', cat: 'platz', x: -32, z: 1020.5, title: 'Verschnürtes Sparpaket', act: 'Sparpaket aufschnüren', done: 'Darin war ein kleineres Sparpaket.' },
+    { id: 'brummbaer', cat: 'klang', x: -190, z: 1082, title: 'Schlafender Bär', act: 'Bären wecken', done: 'Er brummt wieder. Auf eine Anfrage von 1994.' },
+    { id: 'durchsage', cat: 'klang', x: -188.5, z: 1027, title: 'Stumme Ansage', act: 'Ansage einspielen', done: '„Wegen Uneinigkeit verspätet sich die Regierung um wenige Minuten.“' },
+  ],
+  shows: [
+    { id: 'ampelturm', title: 'Die erste Ampel Berlins', x: SIGNAL_TOWER.x, z: SIGNAL_TOWER.z, r: 9, hue: 'ampel' }, { id: 'zeltdach', title: 'Forum unterm Zeltdach', x: -392, z: 998, r: 14, hue: 'cyan' }, { id: 'lichtbrunnen', title: 'Lichtbrunnen am Leipziger Platz', x: -43, z: 1072, r: 15, hue: 'gold' },
+    { id: 'sparpaket', title: 'Das Sparpaket', x: -32, z: 1005, r: 9, hue: 'green' }, { id: 'hologramm', title: 'Der Bär von Berlin', x: -198, z: 1085, r: 12, hue: 'pink' },
   ],
 }];
 /** How much of a place belongs to a district: 1 inside, 0 outside, and nothing at places that are to be left in peace. */

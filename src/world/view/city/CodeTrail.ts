@@ -3,7 +3,7 @@ import { Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { Rng } from '@/utils/random';
 import { districtAt, within } from '../../city/life';
-import { life, span } from './LifeField';
+import { FACE_GLSL, life, span } from './LifeField';
 import { type Frame, type Shared, uStill } from './shared';
 import { HAZE } from './SkyDome';
 
@@ -15,11 +15,13 @@ export const LASTS = 7.5, AGAIN = 14; const CLIMB = 15, SEEN = 240;
 const SIGNS: Readonly<Record<QualityId, number>> = { LOW: 260, MEDIUM: 600, HIGH: 1300, ULTRA: 1800 }, MOST = 1800, WAY = 40;
 /** What the city is written in. */
 const CODE = '0123456789ABCDEF{}[]<>()/;:=+*#%&§$?!~^|_-01BERLIN10AMTÄÖÜ011001';
+/** And what the budget is written in, where that is what it was dark for. */
+const BUDGET = '§%€§%€+-+-=≠≤≥?!ROTGELBGRÜNJEINHAUSHALT§%€0123456789§%€+-=?!ROTGR';
 
-function letters(c: CanvasRenderingContext2D): void {
+const letters = (text: string) => (c: CanvasRenderingContext2D): void => {
   c.fillStyle = '#000'; c.fillRect(0, 0, 512, 512); c.fillStyle = '#fff'; c.font = "700 50px Consolas, 'Courier New', monospace"; c.textAlign = 'center'; c.textBaseline = 'middle';
-  for (let i = 0; i < 64; i++) c.fillText(CODE[i], (i % 8) * 64 + 32, (i >> 3) * 64 + 35);
-}
+  for (let i = 0; i < 64; i++) c.fillText(text[i], (i % 8) * 64 + 32, (i >> 3) * 64 + 35);
+};
 /** Conductors as on a board, without a seam at its edges: red is the line, green how far along it one is, blue where it ends. */
 function board(c: CanvasRenderingContext2D): void {
   const N = 40, S = 1024 / N, rng = new Rng(64), used = new Uint8Array(N * N), way = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]], at = (i: number, j: number) => ((j % N) + N) % N * N + ((i % N) + N) % N;
@@ -41,7 +43,7 @@ function board(c: CanvasRenderingContext2D): void {
 const DICE = 'float dice( vec2 p ) { vec3 q = fract( vec3( p.xyx ) * 0.1031 ); q += dot( q, q.yzx + 33.33 ); return fract( ( q.x + q.y ) * q.z ); }';
 /** Laid over the finished picture: from its depth it knows where in the city every point is, so the pattern runs over everything that stands there, whatever that is made of. */
 const OVER = /* glsl */`
-varying vec2 vUv; uniform sampler2D tScene, tDepth, tWhen, tCode, tBoard; uniform vec2 uClip, uRay; uniform mat4 uCamera; uniform vec4 uMe; uniform float uNow, uTime, uStill, uRush; ${DICE}
+varying vec2 vUv; uniform sampler2D tScene, tDepth, tWhen, tCode, tBoard; uniform vec2 uClip, uRay; uniform mat4 uCamera; uniform vec4 uMe; uniform float uNow, uTime, uStill, uRush; ${DICE}${FACE_GLSL}
 float sign_( vec2 q, vec2 gx, vec2 gy, float size, float pace, out vec2 id ) {
   q /= size; id = floor( q ); float own = dice( id ), n = floor( dice( id + floor( uTime * pace * ( 0.4 + own ) + own * 17.0 ) * 0.37 ) * 64.0 );
   return textureGrad( tCode, ( vec2( mod( n, 8.0 ), floor( n / 8.0 ) ) + q - id ) / 8.0, gx / ( size * 8.0 ), gy / ( size * 8.0 ) ).r;
@@ -58,6 +60,8 @@ void main() {
   vec2 q, gx, gy; if ( flat_ ) { q = vec2( p.x, - p.z ); gx = vec2( px.x, - px.z ); gy = vec2( py.x, - py.z ); } else { float k = across ? - sign( n.x ) : sign( n.z ); q = vec2( k * ( across ? p.z : p.x ), p.y ); gx = vec2( k * ( across ? px.z : px.x ), px.y ); gy = vec2( k * ( across ? py.z : py.x ), py.y ); }
   float own = dice( floor( p.xz / 22.0 ) + 7.0 ), wild = clamp( uRush * 0.2, 0.0, 1.0 ), dark = smoothstep( 0.55, 0.95, s ), out_ = 1.0 - smoothstep( ${(LASTS - 3).toFixed(1)}, ${LASTS}, v );
   vec3 hue = mix( vec3( 0.06, 0.8, 1.25 ), own < 0.35 ? vec3( 1.35, 0.7, 0.16 ) : own < 0.7 ? vec3( 1.3, 0.16, 0.8 ) : vec3( 0.35, 1.25, 0.4 ), wild * step( dice( floor( p.xz / 22.0 ) ), 0.25 + 0.5 * wild ) );
+  // or it stops, waits and goes like a signal: red in front, green where it has been
+  if ( signalAt( p.xz ) > 0.5 ) hue = mix( signalHue( v * 0.62 ), vec3( 1.1, 1.2, 1.15 ), 0.45 * wild * step( own, 0.3 ) );
   if ( uStill > 0.5 ) { gl_FragColor.rgb = c + mix( hue, vec3( 1.2, 0.8, 0.35 ), 0.6 ) * 0.13 * smoothstep( 0.0, 1.5, v ) * out_ * s; return; }
   vec4 lines = textureGrad( tBoard, q / 9.0, gx / 9.0, gy / 9.0 ); float runs = smoothstep( 0.62, 1.0, fract( lines.g * 2.0 - uTime * 0.8 + dice( floor( q / 9.0 ) ) ) );
   float board = ( lines.r * ( 0.22 + 1.5 * runs ) + lines.b * 0.9 ) * smoothstep( 0.1, 0.7, v ) * out_;
@@ -82,26 +86,26 @@ export class CodeTrail {
   private readonly texture = this.d.add(new DataTexture(this.when, SIDE, SIDE, RGFormat, HalfFloatType));
   /** the seconds of this trail, and those from which the picture counts: it only has room for small numbers */
   private clock = 0; private from = 0; private until = -1; private n = 0; private drawn = 0;
-  private readonly way = Array.from({ length: WAY }, () => new Vector4(0, 0, 0, -1e3)); private readonly points: Points; private readonly over: ShaderMaterial;
+  private readonly way = Array.from({ length: WAY }, () => new Vector4(0, 0, 0, -1e3)); private readonly points: Points; private readonly over: ShaderMaterial; private readonly code: { value: CanvasTexture }; private readonly texts: Readonly<Record<'code' | 'ampel', CanvasTexture>>;
   private readonly u = { uNow: { value: 0 }, uTime: { value: 0 }, uRush: { value: 0 }, uMe: { value: new Vector4(0, 0, 0, 0.6) }, uStill };
   /** nothing of it is in the picture of a film */
   hidden = false;
 
   constructor(private readonly s: Shared) {
     const { d, texture, u } = this; texture.wrapS = texture.wrapT = RepeatWrapping; texture.magFilter = texture.minFilter = LinearFilter; texture.needsUpdate = true;
-    const picture = (side: number, draw: (c: CanvasRenderingContext2D) => void) => { const el = document.createElement('canvas'); el.width = el.height = side; draw(el.getContext('2d')!); const t = d.add(new CanvasTexture(el)); t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = s.q.anisotropy; return t; }, tCode = { value: picture(512, letters) };
+    const picture = (side: number, draw: (c: CanvasRenderingContext2D) => void) => { const el = document.createElement('canvas'); el.width = el.height = side; draw(el.getContext('2d')!); const t = d.add(new CanvasTexture(el)); t.wrapS = t.wrapT = RepeatWrapping; t.anisotropy = s.q.anisotropy; return t; }, tCode = this.code = { value: picture(512, letters(CODE)) }; this.texts = { code: tCode.value, ampel: picture(512, letters(BUDGET)) };
     this.over = d.add(new ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }', fragmentShader: OVER, uniforms: { ...u, tScene: { value: null }, tDepth: { value: null }, uClip: { value: new Vector2() }, uRay: { value: new Vector2() }, uCamera: { value: new Matrix4() }, tWhen: { value: texture }, tCode, tBoard: { value: picture(1024, board) } } }));
     const rng = new Rng(23), own = new Float32Array(MOST * 4); for (let i = 0; i < own.length; i++) own[i] = rng.next();
     const g = d.add(new BufferGeometry()); g.setAttribute('position', new BufferAttribute(new Float32Array(MOST * 3), 3)); g.setAttribute('aOwn', new BufferAttribute(own, 4)); g.setDrawRange(0, SIGNS[s.q.id]);
     this.points = new Points(g, d.add(new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { ...u, tCode, uWay: { value: this.way } }, vertexShader: /* glsl */`
-      attribute vec4 aOwn; uniform vec4 uWay[ ${WAY} ]; uniform float uNow, uTime, uRush, uStill; varying vec3 vC; flat varying vec2 vSign; ${DICE}
+      attribute vec4 aOwn; uniform vec4 uWay[ ${WAY} ]; uniform float uNow, uTime, uRush, uStill; varying vec3 vC; flat varying vec2 vSign; ${DICE}${FACE_GLSL}
       void main() {
         // each place of the way sends some of them up, which turn around it and go out
         int i = gl_VertexID % ${WAY}; vec4 at = uWay[ i ]; float t = ( uNow - at.w - aOwn.x * 0.5 ) / ( 1.5 + 1.4 * aOwn.y ), a = aOwn.z * 6.2832 + t * 1.6, r = ( 0.7 + 1.6 * t ) * ( 0.8 + 2.2 * aOwn.w ) * ( 1.0 + 0.35 * uRush );
         vec3 p = at.xyz + vec3( cos( a ) * r, 0.1 + t * ( 0.8 + ( 2.4 + 1.1 * uRush ) * aOwn.y ) + 0.2 * sin( t * 5.0 + a ), sin( a ) * r ); vec4 mv = modelViewMatrix * vec4( p, 1.0 );
         bool there = t > 0.0 && t < 1.0 && uStill < 0.5 && aOwn.w < 0.55 + 0.09 * uRush; gl_Position = there ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = clamp( ( 150.0 + 130.0 * aOwn.z ) / max( 0.6, - mv.z ), 3.0, 34.0 );
         float n = floor( dice( vec2( float( gl_VertexID ), floor( uTime * 6.0 * ( 0.3 + aOwn.y ) ) ) ) * 64.0 ); vSign = vec2( mod( n, 8.0 ), floor( n / 8.0 ) );
-        vC = ( aOwn.x * 5.0 < uRush * 0.8 ? ( aOwn.y < 0.5 ? vec3( 1.6, 0.85, 0.2 ) : vec3( 1.5, 0.25, 0.9 ) ) : vec3( 0.12, 1.0, 1.5 ) ) * sin( clamp( t, 0.0, 1.0 ) * 3.1416 ) * smoothstep( 1.2, 3.0, - mv.z );
+        vC = ( aOwn.x * 5.0 < uRush * 0.8 ? ( aOwn.y < 0.5 ? vec3( 1.6, 0.85, 0.2 ) : vec3( 1.5, 0.25, 0.9 ) ) : vec3( 0.12, 1.0, 1.5 ) ); if ( signalAt( at.xz ) > 0.5 ) vC = signalHue( t * 2.6 - 0.3 + aOwn.x * 0.5 ); vC *= sin( clamp( t, 0.0, 1.0 ) * 3.1416 ) * smoothstep( 1.2, 3.0, - mv.z );
       }`, fragmentShader: 'varying vec3 vC; flat varying vec2 vSign; uniform sampler2D tCode; void main() { gl_FragColor = vec4( vC * texture2D( tCode, ( vSign + vec2( gl_PointCoord.x, 1.0 - gl_PointCoord.y ) ) / 8.0 ).r, 1.0 ); }' })));
     this.points.frustumCulled = false; this.points.visible = false; this.points.matrixAutoUpdate = false; this.points.renderOrder = 12; s.world.add(this.points);
   }
@@ -111,7 +115,7 @@ export class CodeTrail {
   private slot(i: number, j: number): number { return (((j % SIDE) + SIDE) % SIDE) * SIDE + (((i % SIDE) + SIDE) % SIDE); }
   /** Somebody is at `x`, `z`, `y` metres above the city: from there it runs `far` metres to all sides, at `pace` metres each second. What is dark gets all of it, what is light already only half. */
   touch(x: number, y: number, z: number, far: number, pace: number, hx = 0, hz = 0): void {
-    const d = districtAt(x, z); if (!d) return; const { at, is, much, full, clock } = this, over = far + 2 * POINT; // around it lie points that know the time but have no strength, so it fades without an edge
+    const d = districtAt(x, z); if (!d) return; this.code.value = this.texts[d.face ?? 'code']; const { at, is, much, full, clock } = this, over = far + 2 * POINT; // around it lie points that know the time but have no strength, so it fades without an edge
     for (let j = Math.floor((z - over) / POINT); j <= (z + over) / POINT; j++) for (let i = Math.floor((x - over) / POINT); i <= (x + over) / POINT; i++) {
       const px = (i + 0.5) * POINT, pz = (j + 0.5) * POINT, l = span(px - x, pz - z, hx, hz); if (l > over) continue;
       const k = this.slot(i, j), me = i * 4096 + j, t = clock + l / pace, old = is[k] === me && clock - at[k] < AGAIN, w = within(d, px, pz) * Math.max(0, Math.min(1, (far - l) / (far * 0.3)));

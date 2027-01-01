@@ -3,6 +3,7 @@ import { Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { Rng } from '@/utils/random';
 import { type Cat, CATS } from '../../city/life';
+import { FACE_GLSL } from './LifeField';
 import { whole } from './LifeShape';
 import { type Shared, uStill } from './shared';
 
@@ -107,17 +108,17 @@ export class Wakening {
       }` }))));
     const cone = (n: number) => { const g = n < BEAMS ? new CylinderGeometry(7, 0.3, 150, 14, 1, true).translate(0, 75, 0) : new CylinderGeometry(3.4, 2.2, 420, 20, 1, true).translate(0, 210, 0); g.setAttribute('aN', new BufferAttribute(new Float32Array(g.attributes.position.count).fill(n), 1)); return g; };
     this.beam = put(new Mesh(d.add(whole(Array.from({ length: BEAMS + 1 }, (_, n) => cone(n)))), d.add(new ShaderMaterial({ ...light, side: DoubleSide, uniforms: { uAt: this.heart, uTime: this.time, uStrong: this.strong, uAll: this.all, uMany: this.many, uStill }, vertexShader: /* glsl */`
-      attribute float aN; uniform vec3 uAt; uniform float uTime, uStill; varying float vOf; ${FACING}
+      attribute float aN; uniform vec3 uAt; uniform float uTime, uStill; varying float vOf; ${FACING}${FACE_GLSL}
       mat3 lean( float turn, float tilt ) { float c = cos( turn ), s = sin( turn ), a = cos( tilt ), b = sin( tilt ); return mat3( c, 0.0, - s, 0.0, 1.0, 0.0, s, 0.0, c ) * mat3( 1.0, 0.0, 0.0, 0.0, a, b, 0.0, - b, a ); }
       void main() {
-        // they stand around the square and swing against each other
-        vOf = aN; if ( aN > ${BEAMS}.0 - 0.5 ) { show( uAt + position, normal ); return; }
+        // they stand around the square and swing against each other; the one in the middle comes out of the top of the signal tower
+        vOf = aN; if ( aN > ${BEAMS}.0 - 0.5 ) { show( uAt + position + vec3( 0.0, signalAt( uAt.xz ) * 9.5, 0.0 ), normal ); return; }
         float a = aN / ${BEAMS}.0 * 6.2832, t = uTime * ( 1.0 - 0.9 * uStill ); mat3 m = lean( a + 1.1 * sin( t * 0.7 + aN * 1.3 ), 0.42 * sin( t * 0.9 + aN * 2.1 ) - 0.12 ); show( uAt + vec3( cos( a ), 0.0, sin( a ) ) * 38.0 + m * position, m * normal );
       }`, fragmentShader: /* glsl */`
-      uniform float uStrong, uAll, uMany, uTime; varying float vOf; ${EDGE}
+      uniform vec3 uAt; uniform float uStrong, uAll, uMany, uTime; varying float vOf; ${EDGE}${FACE_GLSL}
       void main() {
         // whoever stands in it still sees the square
-        float f = facing(), up = 1.0 - vUv.y, n = mod( vOf, 3.0 ); bool mid = vOf > ${BEAMS}.0 - 0.5; vec3 c = mid ? mix( vec3( 1.5, 1.1, 0.5 ), vec3( 0.4, 1.0, 1.6 ), vUv.y ) : n < 1.0 ? vec3( 0.2, 0.9, 1.5 ) : n < 2.0 ? vec3( 1.5, 0.8, 0.25 ) : vec3( 1.4, 0.25, 0.8 );
+        float f = facing(), up = 1.0 - vUv.y, n = mod( vOf, 3.0 ); bool mid = vOf > ${BEAMS}.0 - 0.5; vec3 c = mid ? mix( vec3( 1.5, 1.1, 0.5 ), vec3( 0.4, 1.0, 1.6 ), vUv.y ) : n < 1.0 ? vec3( 0.2, 0.9, 1.5 ) : n < 2.0 ? vec3( 1.5, 0.8, 0.25 ) : vec3( 1.4, 0.25, 0.8 ); if ( signalAt( uAt.xz ) > 0.5 ) c = mid ? signalHue( 2.0 ) : signalHue( n );
         gl_FragColor = vec4( c * pow( max( 0.0, f ), 2.0 ) * ( mid ? uAll * up * ( 0.55 + 0.45 * smoothstep( 0.6, 1.0, fract( vUv.y * 9.0 - uTime * 0.5 ) ) ) : 0.4 * up * up * clamp( uMany - vOf, 0.0, 1.0 ) ) * uStrong * smoothstep( 4.0, 16.0, length( vV ) ), 1.0 );
       }` }))));
   }
@@ -131,7 +132,11 @@ export class Wakening {
   /** Beams over the square for so many seconds; `all`: the whole district is back. */
   shine(at: Vector3, seconds: number, all: boolean): void { this.heart.value.copy(at); this.left = seconds; if (all) this.all.value = 1; }
   /** A square that has been brought back as a whole keeps some of its beams, and more of them with every round. */
-  keep(at: Vector3, rounds: number): void { this.stays = rounds; if (rounds) this.heart.value.copy(at); }
+  keep(at: Vector3, rounds: number): void {
+    // whoever has come to another one does not find the beams of the last
+    if (this.heart.value.distanceTo(at) > 300) { this.left = this.strong.value = this.all.value = this.many.value = 0; this.heart.value.copy(at); }
+    this.stays = rounds; if (rounds) this.heart.value.copy(at);
+  }
   /** `first`: the first pictures have all of it, so that nothing has to be compiled in the moment in which it happens. */
   update(dt: number, first: boolean): void {
     const { run, strong, left, stays } = this, rest = stays ? Math.min(0.6, 0.2 + 0.08 * stays) : 0; this.time.value += dt; if (run.value >= 0) run.value += dt * RUNS;

@@ -1,6 +1,6 @@
 # Berlin lebt wieder: das Aufbau-System
 
-Stand: 31.12.2026. Erstes Stück: **Alexanderplatz**. Weitere Viertel erst nach Abnahme.
+Stand: 31.12.2026. Erstes Stück: **Alexanderplatz**, zweites seit dem 1.1.2027: **Potsdamer Platz und Leipziger Platz**. Die übrigen folgen nach demselben Muster.
 
 **Seit dem 31.12.2026 sieht jeder sein eigenes Licht.** Was jemand repariert, steht im Spielstand (`guide.light`, Schlüssel `<Viertel>:<Stelle>`) und bleibt für diese Person hell, auch ohne Server und Profil. Welt, Anzeige und Karte folgen nur noch diesem Stand: je Bereich zählen die reparierten Stellen, alle 14 ergeben „Berlin lebt“. Der gemeinsame Stand aller Spieler, den dieses Dokument beschreibt, ist die Anzeige „Ganz Berlin zusammen“. `light: null` heißt: noch nie etwas gewusst; dann übernimmt das Spiel einmal, was der Server dieser Person schon zuschreibt (`own`). Die Effekte stehen in `view/LightRun.ts` (Ablauf, Kette, Finale) und `view/city/Wakening.ts` (Bild). **Es hört nie auf und kostet nichts:** `guide.light` zählt je Stelle, wie oft sie erweckt wurde. Sind alle 14 gleich oft dran gewesen, beginnt die nächste Runde (`roundOf`, `openIn`, `tally` in `life.ts`). Licht geht dabei nie aus, es gibt keine Tages- oder Wochengrenze, und Credits oder Energie werden nie verlangt. Jede Runde lässt zwei Strahlen mehr über dem Platz stehen (höchstens zehn), die Welle läuft weiter und das Feuerwerk wird länger. Die 100 Credits gibt es nur einmal, sonst ließen sich Credits durch Wiederholen erzeugen.
 
@@ -72,6 +72,15 @@ Auf dem Gerät gibt es **eine kleine Textur über die ganze Stadt** (12,5 m je P
 3. Die übrigen Viertel (je eines pro Arena), jedes mit eigenem Wahrzeichen und eigenen Reparaturen.
 4. Freigeschaltete Aktivitäten je Stufe: Markt, Straßenmusik, Feste.
 5. Innenräume und U-Bahnhöfe, sobald das unterirdische Berlin steht.
+
+### Ein neues Viertel, Schritt für Schritt
+
+1. Eintrag in `DISTRICTS` (`src/world/city/life.ts`): Grund, Kreis, Herzstück, 14 Stellen, vier bis sechs Lichtshows. Namen von Stellen und Shows gibt es nur einmal in der ganzen Stadt. Gedenkorte liegen außerhalb des Kreises.
+2. Dieselben Orte in `server/src/revival.js`, die Belohnung `licht-<Viertel>` in `ONCE.set` (`server/src/catalog.js`).
+3. Englische Texte in `src/i18n.ts`. `tests/unit/life.test.ts` prüft Erreichbarkeit, Texte, doppelte Namen und den Abgleich mit dem Server für alle Viertel.
+4. Eigenes Licht: `face` im Viertel, Farben in `FACE_GLSL` (`LifeField.ts`), Zeichen der Spur in `CodeTrail.ts`. Der Shader erkennt das Viertel am Ort, es braucht keinen neuen Wert.
+5. Was dort schon leuchtet und nichts vom Licht weiß, bekommt `lifeAt(...)` (so geschehen bei Bär, Laser, Zeltdach, Leipziger Platz).
+6. Absperrungen und Maschinen in `things()` (`Revival.ts`).
 
 ## 6. Risiken
 
