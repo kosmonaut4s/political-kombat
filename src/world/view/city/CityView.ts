@@ -10,8 +10,11 @@ import { MEMORIAL } from '../../city/format';
 import { toStill } from '../../city/places';
 import type { CityData } from '../../city/source';
 import { type Chunk, chunkOf, keyOf } from '../../core/chunk';
+import type { Flash } from '../../guide/headlines';
 import type { Stage } from '../../people/crowd';
+import type { Front } from '../../cinema/news';
 import type { View } from '../../WorldSession';
+import type { Aim } from '../press';
 import { Air } from './Air';
 import { Arenas } from './Arenas';
 import { baking } from './bake';
@@ -75,6 +78,7 @@ export class CityView implements View {
   cars!: Cars;
   rides!: Rides;
   sky!: Sky;
+  media!: Media;
   fx!: RideFx;
   props!: Props;
   arenas!: Arenas;
@@ -100,7 +104,7 @@ export class CityView implements View {
   private *raise(city: CityData): Generator<void, void> {
     const { gr, shared: s, layers } = this; this.mirror(gr.quality); yield;
     this.air = new Air(s); this.people = new People(s); yield; this.fireworks = new Fireworks(s); this.life = new Life(s); yield; this.cars = new Cars(s, city); this.cars.cab = this.life.taxi; yield; this.rides = new Rides(s, this.cars.relief); yield;
-    const make: (() => Layer)[] = [() => this.glow, () => this.sky = new Sky(s), () => this.streets = new Streets(s), () => new Buildings(s, city), () => new Signs(s), () => new Media(s), () => this.props = new Props(s), () => new Grass(s), () => new Landmarks(s), () => this.arenas = new Arenas(s), () => this.revival = new Revival(s), () => new Fountain(s), () => new RoofParties(s), () => new Entrances(s), () => new Hochbahn(s), () => new CityLights(s, city, SIGHT), () => this.fx = new RideFx(s), () => this.cars, () => this.rides, () => new Show(s), () => this.fireworks, () => this.life, () => this.people, () => this.air];
+    const make: (() => Layer)[] = [() => this.glow, () => this.sky = new Sky(s), () => this.streets = new Streets(s), () => new Buildings(s, city), () => new Signs(s), () => this.media = new Media(s), () => this.props = new Props(s), () => new Grass(s), () => new Landmarks(s), () => this.arenas = new Arenas(s), () => this.revival = new Revival(s), () => new Fountain(s), () => new RoofParties(s), () => new Entrances(s), () => new Hochbahn(s), () => new CityLights(s, city, SIGHT), () => this.fx = new RideFx(s), () => this.cars, () => this.rides, () => new Show(s), () => this.fireworks, () => this.life, () => this.people, () => this.air];
     for (const one of make) { layers.push(one()); yield; }
     for (const _ of this.levels(gr.quality)) yield;
   }
@@ -127,6 +131,8 @@ export class CityView implements View {
   under(glow: Color, dt: number) { this.air.under(glow, dt); }
   stage(at: Stage | null) { this.people.crowd.stage = this.life.fight = at; }
   celebrate(x: number, z: number) { this.fireworks.celebrate(x, z); }
+  get fronts(): readonly Front[] { return this.media.fronts; }
+  report(news: Flash, aim: (seconds: number) => Aim) { this.media.report(news, aim); }
 
   /**
    * Has the shaders of whatever has come made beside the pictures. Until they are there it is not drawn: otherwise the picture stops when something is seen for the first time, for up to two
@@ -224,6 +230,7 @@ export class CityView implements View {
     gr.beginFrame();
     // from high above the wet ground shows little, and what it shows hardly changes from one picture to the next
     if (shared.reflection && (up < FEW_MIRRORS || this.mirrors++ % 3 === 0)) shared.reflection.render(gr.gl, scene, lens, this.layers.flatMap((l) => l.hidden?.() ?? []));
+    const { press } = this.media; if (shared.rear) shared.rear.also = press.on; if (press.on) press.render(gr.gl, scene, floor, this.layers.flatMap((l) => l.behind?.() ?? []));
     shared.rear?.render(gr.gl, scene, floor, this.layers.flatMap((l) => l.behind?.() ?? []));
     // where nothing is alive the picture has less colour as well
     const { post: look } = this, bleak = 1 - (life.at(x, z, 'strom') + life.at(x, z, 'haus') + life.at(x, z, 'natur') + life.at(x, z, 'leute')) / 4; look.saturation = 1.14 - 0.6 * bleak; look.exposure = (1.14 + 0.16 * bleak) * (1 - 0.5 * life.dark(x, z)); look.vignette = 0.34 + 0.16 * bleak;

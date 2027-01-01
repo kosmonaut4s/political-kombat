@@ -6,6 +6,9 @@
 * **Gesetze, die man spürt:** Fünf erfundene Gesetze stehen reihum zur Wahl. Angenommen gelten sie zehn Minuten in ganz Berlin, auch für alle, die erst später kommen: höher springen, schneller laufen, tanzende Passanten, Feuerwerk oder Aktenstreifen vom Himmel. Gewinnt die Enthaltung, gelten sie zur Hälfte. Bei Gleichstand ist abgelehnt, wie im echten Bundestag. An ruhigen Orten bleibt es ruhig
 * **Kurzfilm dazu:** Beim ersten Besuch erzählt ein Film von 24 Sekunden, was Odysseus unter dem Widder mit dem Bundestag zu tun hat. Er spielt mit den echten Türen auf dem echten Platz
 * **Widder und Tür:** Der Widder ist der 3D-Scan einer antiken Skulptur (Three D Scans), von 4 Millionen auf 34.000 Dreiecke verringert und vergoldet. Die Türen sind ein Modell von Poly Haven. Zusammen höchstens 2,8 MB, geladen nur in der Nähe einer Abstimmung
+* **Eilmeldung!:** Was jemand in der Stadt tut, wird zur Staatsaffäre. Nach Kampf, Abstimmung, Stadtereignis, Auftrag, Akte oder Geheimnis brechen alle LED-Wände ihr Programm ab und berichten 16 Sekunden lang: roter Einbruch, Schlagzeile, Laufband, Ort und ein Live-Bild der eigenen Figur. Auch die Leuchtbänder der Hochhäuser melden mit. 21 Anlässe mit 25 erfundenen Meldungen, Kleinigkeiten wie Winken höchstens alle 100 Sekunden. Wer keine Wand sieht, liest die Meldung auf der Anzeige
+* **Pressekamera:** Ein zweiter Blick in die Stadt, der das Gesicht sucht, Hindernissen ausweicht und nur läuft, während eine Meldung zu sehen ist. Auf NIEDRIG ein einzelnes Foto. An Gedenkorten und Kirchen gibt es keine Presse. Mit reduzierter Bewegung ohne Aufblitzen und Zoom
+* **Film dazu:** Beim ersten Mal, vor der nächsten geeigneten Wand (213 der 352 Wände der Stadt haben einen freien Platz dafür). Auf der Wand läuft dabei kein vorbereitetes Bild, sondern die echte Meldung mit der Figur des Films
 
 ## 0.19.1 – in Arbeit
 

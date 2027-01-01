@@ -1,4 +1,5 @@
 import { BEAR_SIZE, CELLS, HEADS, INK, INK_GLSL, LOUDS, ROWS } from './MediaArt';
+import { NEWS } from './MediaNews';
 
 /**
  * What runs on the walls of lamps. Every wall has a small picture of its own with one point for each lamp, and one of these shows paints it anew all
@@ -276,7 +277,7 @@ void main() {
   gl_FragColor = vec4( c * ( 1.0 - 0.34 * min( c.r, min( c.g, c.b ) ) ), 1.0 );
 }`;
 /** The first shows are flat and full of writing, the others look into a depth. Two programs, because one with all of it takes the driver too long. */
-export const SHOWS = { flat: 8, all: 14 } as const, FLAT_F = SHARE + FLAT + MAIN, DEEP_F = SHARE + DEEP + MAIN;
+export const SHOWS = { flat: 8, all: 14 } as const, FLAT_F = SHARE + FLAT + MAIN, DEEP_F = SHARE + DEEP + MAIN, /** breaks into all of them */ NEWS_F = SHARE + NEWS + MAIN;
 /** Corner of the picture on the large one and its size in lamps | show, hue, size again | eye, time that goes before. */
 export const SHOW_V = /* glsl */`
 uniform vec2 uAll; flat varying vec4 vShow, vEye; varying vec2 vLamp;

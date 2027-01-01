@@ -45,7 +45,11 @@ import type { Boarding } from './view/city/Rides';
 import type { Shared } from './view/city/shared';
 import { Below } from './under/Below';
 import { across, doorNear, DOORS, type End, STANDS } from './under/doors';
+import type { Front } from './cinema/news';
+import type { Flash } from './guide/headlines';
 import { type Held, held, hold, lay, LOOKS, seatIn } from './play/cabin';
+import type { Newsdesk } from './view/Newsdesk';
+import type { Aim, Face } from './view/press';
 import { ashore, atDoor, beside, type Climb, climbOn, during, platform, sided } from './play/climb';
 import { type Adrift, type Cab, type CarRide, type DoorRide, type Driven, type Gates, type Host, type HullRide, hasDoor, isBoat, isCar, isHull, isShut, isSky, type KerbRide, type Pillion, type Lent, type Moved, type Moving, type Place, type Pose, type Ride, type SkyRide, type Seat, takesGuests } from './play/seat';
 
@@ -68,6 +72,9 @@ export interface View extends Keeper {
   stage?(at: Stage | null): void;
   /** somebody has won here */
   celebrate?(x: number, z: number): void;
+  /** the walls of lamps, and how they report something about the player, see guide/headlines.ts */
+  readonly fronts?: readonly Front[];
+  report?(news: Flash, aim: (seconds: number) => Aim): void;
   /** the arenas of the city: which of them is fought in, and the frames of that fight; null when it is over */
   readonly arenas?: { fight(id: string | null, pf: number): void };
   /** how far the districts have come back to life, and what stands there because of it */
@@ -210,6 +217,8 @@ export class WorldSession {
   brawl: Brawl | null = null;
   /** what happens in the city for everybody, see view/Fest.ts */
   fest: Fest | null = null;
+  /** tells the walls of lamps what the player has done */
+  press: Newsdesk | null = null;
   /** only there while the world is live: nobody who still waits for it, or is already somewhere else, loses a key to it */
   private input: WorldInput | null = null;
   /** The pointer of the mouse has been given free with the wheel. */
@@ -332,6 +341,8 @@ export class WorldSession {
   get now(): number { return this.ahead === null ? Date.now() / 1000 : performance.now() / 1000 + this.ahead; }
   /** From now on the city runs as it does for everybody: `now` is the time of the server in milliseconds. Null: alone, and it just goes on. The message that has come fastest is right. */
   sync(now: number | null) { this.ahead = now === null ? null : Math.max(this.ahead ?? -Infinity, (now - performance.now()) / 1000); this.view.together = now !== null; }
+  /** Where their head is, for the camera of the press. It keeps its distance from a car, and from what flies even more. */
+  get face(): Face { const { x, y, z, heading } = this.mover, sits = !!this.seated || !!this.along, rides = sits && this.seated !== 'bench'; return { x, y: y + (sits ? 1.15 : 1.6 * this.walker.view.body.anim.stature.scale), z, heading, far: this.aboard ? 4 : rides ? 2.6 : 1 }; }
   /** The own figure with its shadow. There is none any more when a film ends because the world has ended. */
   figure(visible: boolean) { const { parent } = this.walker.view.group; if (parent) parent.visible = visible; }
   /** Puts the player on the nearest free place there, once its ground is loaded; false if nobody waits for it any more. Fails where there is none; the player then stays where they are. */

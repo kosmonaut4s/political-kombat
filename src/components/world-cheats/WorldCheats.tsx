@@ -34,11 +34,12 @@ interface Props {
   /** to the board of a famous place, or to an arena */ onJump?(place: string): void;
   /** shows the whole change of a district */ onLife?(): void; /** and what one repair does */ onRepair?(): void;
   /** the event of the city begins at once, only for the admin */ onFest?(kind: Kind): void;
+  /** the walls of lamps report something at once, with the film about that or without it */ onNews?(film: boolean): void;
   /** begins a chapter of the story of the light, where it is played */ onTale?(n: number): void;
   onCall?(fighter: string): void; onClear?(): void;
 }
 /** The sections of the open world in the admin panel. What is not given is not offered. */
-export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet, onVisit, onLife, onRepair, onFest, onTale }: Props) {
+export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet, onVisit, onLife, onRepair, onFest, onNews, onTale }: Props) {
   const [find, setFind] = useState(''), t = useT(), { fly, speed, leap, reach, set } = useCheats(), fictional = useSettings((s) => s.game.fictional), story = useProgress((s) => s.story);
   if (tab === 'mail') return onVisit ? <IdeaBox onVisit={onVisit} /> : null;
   if (tab === 'people') return <>
@@ -69,6 +70,7 @@ export function WorldCheats({ tab, onGo, onBack, onJump, onCall, onClear, onMeet
     {onLife && onRepair && <LifeBox onFilm={onLife} onRepair={onRepair} />}
     {onTale && <><h3 className="label">{t('Geschichte vom Licht')}</h3><div className="seg">{CHAPTERS.map((c, n) => <button key={c.name} type="button" title={t(c.name)} aria-label={t(c.name)} data-testid={`tale-to-${n}`} onClick={() => onTale(n)}>{n + 1}</button>)}</div></>}
     {onFest && <><h3 className="label">{t('Stadtereignis')}</h3><div className="seg">{KINDS.map((k) => <button key={k} type="button" data-testid={`fest-${k}`} onClick={() => onFest(k)}>{t(FEST_TEXTS[k].start)}</button>)}</div></>}
+    {onNews && <><h3 className="label">{t('Eilmeldung')}</h3><div className="seg"><button type="button" data-testid="news-now" onClick={() => onNews(false)}>{t('Jetzt senden')}</button><button type="button" data-testid="news-film" onClick={() => onNews(true)}>{t('Mit Film')}</button></div></>}
     <h3 className="label">{t('Stadtfortschritt')}<span className="text-mute"> · {t('Vorschau, Dein Spielstand bleibt.')}</span></h3>
     <div className="seg" data-testid="reach-preview">{REACH.map(([n, name]) => <button key={name} type="button" aria-pressed={reach === n} onClick={() => set({ reach: n })}>{t(name)}</button>)}</div>
     <h3 className="label">Story<span className="text-mute"> · {story}/{STORY.length}</span></h3>
