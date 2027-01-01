@@ -2,18 +2,18 @@
 /* the font of the game itself: Windows answers "Arial Narrow" in these weights with the wide Arial Black */
 .mini .label, .map .label, .map .title { font-family: var(--font-cond); }
 .mini, .map { --cyan: #22cdf5; --pink: #ff3ea5; --night: #0b0718; --quiet: #b4b6bd; }
-/* The wide map lies at the lower right. Where thumbs play, the buttons are there, and it stays above, smaller. --mini-w is its width, --mini-h its height, --mini-top and --mini-head the room it takes from the head of the screen, across and down, --mini-foot the room above the lower edge that is taken on its side. */
-.mini-room { --mini-w: clamp(12rem, min(44vmin, 27vw), 23rem); --mini-h: calc(var(--mini-w) * 0.5625); --mini-top: 0rem; --mini-head: 0rem; --mini-foot: calc(var(--mini-h) + 2.9rem); }
-.mini-room[data-mini='none'] { --mini-w: 11rem; --mini-foot: 0rem; }
-.mini-room[data-mini='top'] { --mini-w: clamp(7rem, min(41vmin, 31vw), 16rem); --mini-h: calc(var(--mini-w) * 0.625); --mini-top: calc(var(--mini-w) + 0.75rem); --mini-head: calc(var(--mini-h) + 3.85rem); --mini-foot: 0rem; }
+/* The wide map lies at the lower left. Where thumbs play, the buttons are there, and it stays above, smaller. --mini-w is its width, --mini-h its height, --mini-top and --mini-head the room it takes from the head of the screen, across and down. */
+.mini-room { --mini-w: clamp(12rem, min(44vmin, 27vw), 23rem); --mini-h: calc(var(--mini-w) * 0.5625); --mini-top: 0rem; --mini-head: 0rem; }
+.mini-room[data-mini='none'] { --mini-w: 11rem; }
+.mini-room[data-mini='top'] { --mini-w: clamp(7rem, min(41vmin, 31vw), 16rem); --mini-h: calc(var(--mini-w) * 0.625); --mini-top: calc(var(--mini-w) + 0.75rem); --mini-head: calc(var(--mini-h) + 3.85rem); }
 /* the keys stay in the middle, and beside the map where there is less room */
 .key-hints { inset-inline: calc(var(--mini-w) + 1.5rem); }
 /* What is in the middle of the lower edge never lies over the map: a wide prompt moves aside, and the row of gestures gets more lines. */
-@media (max-width: 1500px) { [data-mini='corner'] .use-row { padding-right: calc(var(--mini-w) + 1.5rem); } }
+@media (max-width: 1500px) { [data-mini='corner'] .use-row { padding-left: calc(var(--mini-w) + 1.5rem); } }
 [data-mini='corner'] .emote-row { max-width: calc(100vw - 2 * var(--mini-w) - 3rem); }
-@media (max-width: 1100px) { .key-hints { left: 1rem; } }
-.mini { position: absolute; bottom: calc(var(--safe-b) + 0.75rem); right: calc(var(--safe-r) + 0.75rem); width: var(--mini-w); display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 0.35rem; pointer-events: none; }
-[data-mini='top'] .mini { top: calc(var(--safe-t) + 0.75rem); bottom: auto; flex-direction: column; }
+@media (max-width: 1100px) { .key-hints { right: 1rem; } }
+.mini { position: absolute; bottom: calc(var(--safe-b) + 0.75rem); left: calc(var(--safe-l) + 0.75rem); width: var(--mini-w); display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 0.35rem; pointer-events: none; }
+[data-mini='top'] .mini { top: calc(var(--safe-t) + 0.75rem); right: calc(var(--safe-r) + 0.75rem); bottom: auto; left: auto; flex-direction: column; align-items: flex-end; }
 .mini-map { position: relative; width: 100%; height: var(--mini-h); pointer-events: auto; touch-action: manipulation; }
 .mini-map canvas { position: relative; display: block; width: 100%; height: 100%; }
 .mini-map .key { position: absolute; right: 0.55rem; top: 0.55rem; font-size: 0.8rem; }
@@ -29,6 +29,7 @@
 /* below the city: the next trains, or where one's own stops */
 .mini-rail { width: max-content; max-width: min(19rem, 52vw); padding: 0.3rem 0.6rem; display: grid; gap: 0.2rem; font-family: var(--font-cond); font-weight: 600; font-size: clamp(0.85rem, 2.2vmin, 1.02rem); line-height: 1.2; color: #eaf7ff; background: rgb(11 7 24 / 0.86); border-right: 3px solid #ffc21a; }
 .mini-rail p { display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; white-space: nowrap; }
+[data-mini='corner'] .mini-rail { border-right: 0; border-left: 3px solid #ffc21a; } [data-mini='corner'] .mini-rail p { justify-content: flex-start; }
 .mini-rail b { padding: 0 0.32rem; border-radius: 2px; color: #fff; font-weight: 800; }
 .mini-rail i { min-width: 3.1em; font-style: normal; font-variant-numeric: tabular-nums; text-align: right; color: #ffb02e; }
 .mini-rail i[data-here] { color: #5dffa9; }
