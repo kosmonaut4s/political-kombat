@@ -141,6 +141,6 @@ export default defineConfig(({ command }) => ({
       },
     }),
   ],
-  // some tests let the computer play whole tournaments, which takes a while on a busy machine
-  test: { include: ['tests/unit/**/*.test.ts'], testTimeout: 30_000 },
+  // some tests let the computer play whole tournaments or walk the whole city; a slow machine at GitHub takes three times as long as a fast one
+  test: { include: ['tests/unit/**/*.test.ts'], testTimeout: 90_000 },
 }));

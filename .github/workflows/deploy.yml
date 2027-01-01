@@ -72,6 +72,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # some browser tests start the real relay from server/, which has packages of its own
+      - run: npm ci
+        working-directory: server
       - run: npx playwright install --with-deps chromium
       - uses: actions/download-artifact@v8
         with:
