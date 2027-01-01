@@ -1,6 +1,6 @@
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { serve } from './economy.kit';
-import { SLOW } from './helpers';
+import { SLOW, undrawn } from './helpers';
 
 interface Loose { kind: string; n: number; x: number; z: number }
 interface W { __world: {
@@ -28,7 +28,7 @@ const SMALL = { width: 480, height: 270 }, live = (page: Page) => expect(page.ge
 const two = async (browser: Browser, page: Page) => {
   if (!process.env.PICS) await page.setViewportSize(SMALL);
   const kit = await serve(), other = await (await browser.newContext(process.env.PICS ? {} : { viewport: SMALL })).newPage(), errors = [await kit.lead(page, await kit.join('Anna')), await kit.lead(other, await kit.join('Boris'))];
-  for (const p of [page, other]) { await p.goto('./?debug#/berlin'); await live(p); }
+  for (const p of [page, other]) { await p.goto('./?debug#/berlin'); await live(p); await undrawn(p); }
   return { kit, other, errors };
 };
 /** Pictures to look at: PICS is the folder. */
@@ -115,7 +115,7 @@ interface Ride { __world: { along: boolean; mate: { climb: object | null; held: 
 for (const kind of ['boat-taxi', 'tram'] as const) test(`Berlin: somebody rides along in a ${kind} of another player, on a seat of their own, and gets out again`, async ({ page }) => {
   test.setTimeout(120_000 * SLOW); const kit = await serve(), tram = kind === 'tram';
   try {
-    const errors = await kit.lead(page, await kit.join('Anna')); await page.goto('./?debug#/berlin'); await live(page);
+    const errors = await kit.lead(page, await kit.join('Anna')); await page.goto('./?debug#/berlin'); await live(page); await undrawn(page);
     if (!tram) await page.evaluate(() => (window as unknown as W).__world.jumpTo(400, -160, 0)); else await page.evaluate(() => { const { __world: w } = window as unknown as W, o = w.view.rides.others(w.day, []).find((v) => v.n === 0)!; return w.jumpTo(o.x + 8, o.z, 0); }); await live(page);
     // where it lies or stands, and where somebody waits for it: the tram wherever it is in front of a pavement
     const find = () => page.evaluate((tram) => { const { __world: w } = window as unknown as W & Ride, o = w.view.rides.others(w.day, []).find((v) => (tram ? v.n === 0 : (v as { kind: string }).kind === 'taxi')) as Loose & { yaw: number } | undefined; if (!o) return null; const at = tram ? { x: o.x, y: w.ground.height(o.x, o.z) ?? 0, z: o.z, yaw: o.yaw } : { x: 400, y: -2.59, z: -154.6, yaw: 1.1 }, by = tram ? w.stop(at) : w.river.shore(w.ground, at.x, at.z, 1.8, 30); if (by) Object.assign(w.mover, by, { vx: 0, vy: 0, vz: 0, grounded: true }); return by && { ...at, n: o.n, by }; }, tram);
