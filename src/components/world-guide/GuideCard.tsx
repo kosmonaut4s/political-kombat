@@ -28,7 +28,7 @@ export function GuideCard({ done, onWay, onTaxi, onLook, job, onClose }: Props) 
   const [parcel, setParcel] = useState(() => Math.floor(Date.now() / 60_000)), look = () => { onLook(); setSaid(`${t('Im Paket:')} ${t(PARCELS[parcel % PARCELS.length])}`); setParcel(parcel + 1); };
   const [said, setSaid] = useState('Bin gleich da. Nein, bin ich schon. Womit kann ich helfen? Auskunft kostet, so ist das bei Beratern.');
   // on a small screen the answer comes back into sight when a button below was pressed
-  const talks = useRef<HTMLParagraphElement>(null); useEffect(() => talks.current?.scrollIntoView({ block: 'nearest' }), [said]);
+  const talks = useRef<HTMLParagraphElement>(null); useEffect(() => { talks.current?.scrollIntoView({ block: 'nearest' }); }, [said]);
   /** the robot waits for the money; nobody pays twice meanwhile */
   const [busy, setBusy] = useState(false), sell = async (kind: 'tip' | 'energy', give: () => void) => { if (busy) return; setBusy(true); const why = await pay(kind, PRICE[kind]); setBusy(false); if (why) setSaid(why); else give(); };
   const tip = () => void sell('tip', () => { setSaid(HELP[tips % HELP.length]); mark({ tips: tips + 1 }); });

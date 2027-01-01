@@ -19,7 +19,7 @@ export function WorkerCard({ who, crew, onAct, onClose }: Props) {
   const t = useT(), keys = useDevice((s) => s.device !== 'touch'), { trade } = who.round, { name, office, hello } = CREW[trade], { found, mark } = useGuide(), now = useNow(500), { line } = crew;
   const have = TRADE_LIST.filter((k) => found.includes(stampOf(k))), [count, setCount] = useState(() => who.n + Math.floor(Date.now() / 60_000)), [said, setSaid] = useState(t(hello)), [asks, setAsks] = useState(trade === 'vote');
   // on a small screen the answer comes back into sight when a button below was pressed
-  const talks = useRef<HTMLParagraphElement>(null); useEffect(() => talks.current?.scrollIntoView({ block: 'nearest' }), [said, asks]);
+  const talks = useRef<HTMLParagraphElement>(null); useEffect(() => { talks.current?.scrollIntoView({ block: 'nearest' }); }, [said, asks]);
   // it has to go on: nobody keeps it for ever
   useEffect(() => { if (!who.held) onClose(); });
   /** `text` may be something that is only known when it has been done */
