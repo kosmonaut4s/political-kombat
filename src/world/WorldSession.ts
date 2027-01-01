@@ -662,7 +662,7 @@ export class WorldSession {
     const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 }, { mover: me } = this;
     // in a jump nothing is gathered, and nothing is lost
     if (!run || !this.goes || me.grounded || !this.light) this.light = glide(this.light, run && this.goes && me.grounded && !this.seat && !cheats.fly && !this.brawl?.active && onLine(this.ground.kerb(me.x, me.z)) && !calm(me.x, me.z) && (this.view.districts?.at(me.x, me.z, 'strom') ?? 1) > LIT);
-    if (run) wish.speed *= lifted(this.light);
+    if (run && !this.seat) wish.speed *= lifted(this.light);
     if (this.seat && (cheats.fly || this.brawl?.holds)) this.rise(true); if (this.sinks) { if (cheats.fly || this.brawl?.holds) this.sinks = null; else { this.sink(this.sinks); return; } }
     if (this.seat) { this.sits(this.seat, wish, { right, ahead, up, run }); return; }
     // nobody climbs stairs in the air: the picture is always where the body is
