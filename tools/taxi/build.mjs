@@ -16,10 +16,10 @@ const [, , FILE, LOOK] = process.argv, OUT = new URL('../../public/assets/taxi/'
 const KIND = { paint: 0, carbon: 1, glass: 2, black: 3, hide: 4, accent: 5, metal: 6, rim: 7, rimDark: 8, tyre: 9, tread: 10, works: 11, mat: 12, dash: 13, mirror: 14, lamp: 15, brake: 16, signal: 17, caliper: 18, disc: 19, line: 20, ribs: 21, pod: 22, sign: 23 };
 /** Materials of the model: what they become, and how often the pattern on them repeats. */
 const MATS = { 0: ['works', 4, 4], 1: ['glass'], 2: ['black'], 3: ['hide', 200, 400], 4: ['mat', 2, 3], 5: ['metal'], 6: ['accent', 200, 400], 7: ['ribs', 100, 100], 8: ['dash', 1, 1], 10: ['carbon', 30, 30], 11: ['paint', 30, 30], 12: ['signal'], 13: ['brake'], 14: ['lamp'], 15: ['mirror'], 16: ['caliper'], 17: ['disc', 20, 10], 18: ['tyre', 16, 16], 19: ['tread', 1, 4], 20: ['rim'], 21: ['rimDark'], 28: ['hide', 200, 400] };
-/** Logos, and what nobody ever sees. */
-const DROP = /License|Emblem|WheelFront|WheelRearR|Pedal|Engine|InteriorSteeringHandle/;
+/** Logos, what nobody ever sees, and wipers: nobody in it has to look out. */
+const DROP = /License|Emblem|WheelFront|WheelRearR|Pedal|Engine|InteriorSteeringHandle|Wiper/;
 /** How many millimetres a surface may move, near and for everybody else, and the share of its triangles that stays anyway: what mirrors needs more than its shape says. */
-const KEEP = [[/Wipers$/, [3, 8]], [/Under|Axles|InteriorFloor$|HoodInterior02/, [4, 14]], [/Rim$|^Tire$|Disc/, [0.9, 5]], [/BrakePad/, [1.5, 9]], [/BodyPillars/, [1, 2.5], [0.75, 0.36]], [/BodyHood$|BodyRearPanelsColor1/, [0.8, 2.5], [0.62, 0.2]], [/BodyPanelsColor2|BodyDoor.Color/, [0.8, 2.5], [0.42, 0.12]], [/HoodInterior|Gasket/, [1.5, 7]], [/Interior/, [1.6, 11]], [/Window$|Windows|window$|Windshield$|RoofPanel|Topgrill|Mirror$/, [0.8, 3], [0.42, 0.13]], [/./, [0.9, 3]]];
+const KEEP = [[/Under|Axles|InteriorFloor$|HoodInterior02/, [4, 14]], [/Rim$|^Tire$|Disc/, [0.9, 5]], [/BrakePad/, [1.5, 9]], [/BodyPillars/, [1, 2.5], [0.75, 0.36]], [/BodyHood$|BodyRearPanelsColor1/, [0.8, 2.5], [0.62, 0.2]], [/BodyPanelsColor2|BodyDoor.Color/, [0.8, 2.5], [0.42, 0.12]], [/HoodInterior|Gasket/, [1.5, 7]], [/Interior/, [1.6, 11]], [/Window$|Windows|window$|Windshield$|RoofPanel|Topgrill|Mirror$/, [0.8, 3], [0.42, 0.13]], [/./, [0.9, 3]]];
 /** The plates: which parts they are made of, and where these are cut, in metres (x to the left, y up, z ahead). */
 const side = (x) => (x > 0 ? 'L' : 'R'), PLATES = [
   [/BodyDoorL|InteriorDoorL/, {}, () => 'doorL'], [/BodyDoorR|InteriorDoorR/, {}, () => 'doorR'],
@@ -171,7 +171,7 @@ function file(name, levels) {
   }
   const size = Buffer.alloc(4); size.writeUInt32LE(text.length + (text.length % 2)); const all = Buffer.concat([size, text, Buffer.alloc(text.length % 2, 32), ...chunks]), zip = gzipSync(all, { level: 9 }); mkdirSync(OUT, { recursive: true }); writeFileSync(new URL(`${name}.bin`, OUT), zip); console.log(name, all.length, 'bytes, packed', zip.length);
 }
-const near = level(0), mid = level(1, /Wipers|Steering|Floormats|Handle|InteriorDoor.0[3-6]|BrakePad|BrakeDisc/); pod(near); pod(mid);
+const near = level(0), mid = level(1, /Steering|Floormats|Handle|InteriorDoor.0[3-6]|BrakePad|BrakeDisc/); pod(near); pod(mid);
 const packed = [pack(near, lines(0.0008)), pack(mid, lines(0.005))];
 for (const [i, p] of packed.entries()) console.log(['near', 'mid'][i], p.index.length / 3, 'triangles', p.rows.length, 'corners', 'glass', (p.index.length - p.solid) / 3);
 file('taxi', [{ name: 'mid', pack: packed[1] }]); file('taxi-near', [{ name: 'near', pack: packed[0] }]);

@@ -90,7 +90,7 @@ export function taxiLooks(s: Shared, d: Disposer, moves: DataTexture, letters: T
         float hot, d = coming( hot ); if ( d < 0.0 ) discard;
         float kind = floor( vKind + 0.5 ), front = gl_FrontFacing ? 1.0 : -1.0, morph = vRide.x, lift = vRide.z, taken = vRide.w, power = vSelf.z, run = 1.0 - uStill; vec3 n = normalize( vN ) * front, m = normalize( vM ), to = normalize( cameraPosition - vSpot ), L = vL, glow = vec3( 0.0 ), albedo = vec3( 0.1 ), gloss = vec3( 0.05, 3.0, 0.5 );
         float ao = mix( 0.25, 1.0, vMore.x ), high = vAt.y - vGround.y, metal = 0.0, side = smoothstep( 0.5, 0.75, abs( m.x ) ), ahead = smoothstep( 0.3, 0.6, m.z ), behind = smoothstep( 0.3, 0.6, - m.z ); vec2 px = fwidth( L.zy ) + 1e-5;
-        float fine = 1.0 - smoothstep( 0.004, 0.02, max( px.x, px.y ) );
+        float fine = 1.0 - smoothstep( 0.004, 0.02, max( px.x, px.y ) ), close = 1.0 - smoothstep( 0.0005, 0.0016, max( px.x, px.y ) );
         if ( kind == LINE ) {
           // light runs along every gap; white while it unfolds, amber with somebody in it
           bool wheel = vPart.z >= 0.0 && abs( L.x ) < 0.2 && length( L.yz ) < 0.31 && length( L.yz ) > 0.19 && abs( m.x ) > 0.99;
@@ -101,16 +101,16 @@ export function taxiLooks(s: Shared, d: Disposer, moves: DataTexture, letters: T
           return;
         }
         if ( kind == PAINT ) {
-          albedo = mix( vec3( 0.74, 0.77, 0.83 ), vec3( 0.66, 0.7, 0.92 ), pow( 1.0 - abs( dot( n, to ) ), 2.0 ) ); gloss = vec3( 0.06, 2.0, 0.55 );
+          albedo = mix( vec3( 0.5, 0.52, 0.56 ), vec3( 0.34, 0.36, 0.62 ), pow( 1.0 - abs( dot( n, to ) ), 2.0 ) ) * mix( 0.5, 1.0, smoothstep( 0.18, 0.62, L.y ) ); gloss = vec3( 0.42, 3.4, 0.4 ); metal = 0.5;
           // a band of squares as every taxi has it; towards its ends it falls apart into single ones, and light runs through it
           vec2 q = vec2( L.z, L.y - 0.545 ) / 0.037, id = floor( q ); float band = step( 0.0, q.y ) * step( q.y, 2.0 ) * side, whole_ = step( dice( vec3( id, 3.0 ) ), smoothstep( 1.0, 0.45, abs( L.z - 0.1 ) ) ), odd = mod( id.x + id.y, 2.0 ), far = smoothstep( 0.25, 0.9, max( px.x, px.y ) / 0.037 );
           float tile = band * mix( odd * whole_, 0.5 * smoothstep( 1.0, 0.45, abs( L.z - 0.1 ) ), far ), wave = pow( 0.5 + 0.5 * sin( id.x * 0.3 - uTime * 2.4 * run ), 6.0 );
           albedo = mix( albedo, vec3( 0.95, 0.27, 0.02 ), tile ); glow += AMBER * tile * ( 0.1 + 0.55 * wave * run ) * power;
           // what is written on the door
-          vec2 u = vec2( ( L.x > 0.0 ? 0.3 - L.z : L.z + 0.4 ) / 0.7, ( L.y - 0.645 ) / 0.064 ); float word = letter( IN_DOOR, u ) * side; albedo = mix( albedo, vec3( 0.035, 0.04, 0.05 ), word );
+          vec2 u = vec2( ( L.x > 0.0 ? 0.3 - L.z : L.z + 0.4 ) / 0.7, ( L.y - 0.645 ) / 0.064 ); float word = letter( IN_DOOR, u ) * side; albedo = mix( albedo, vec3( 0.02, 0.022, 0.03 ), word ); gloss.x *= 1.0 - 0.85 * word;
           if ( ahead > 0.0 && L.z > 2.0 ) {
             // its face: dark glass between the lamps, with the eyes, and one line of light from lamp to lamp
-            float pane = box( vec2( L.x, L.y - 0.465 ), vec2( 0.4, 0.088 ), 0.05 ), in_ = ink( pane, px.y ) * ahead; albedo = mix( albedo, vec3( 0.008, 0.01, 0.016 ), in_ ); gloss = mix( gloss, vec3( 0.09, 0.4, 0.95 ), in_ );
+            float pane = box( vec2( L.x, L.y - 0.465 ), vec2( 0.4, 0.088 ), 0.05 ), in_ = ink( pane, px.y ) * ahead; albedo = mix( albedo, vec3( 0.008, 0.01, 0.016 ), in_ ); gloss = mix( gloss, vec3( 0.09, 0.4, 0.95 ), in_ ); metal *= 1.0 - in_;
             vec2 grid = abs( fract( L.xy / 0.0125 ) - 0.5 ); float led = mix( 1.0, smoothstep( 0.48, 0.3, max( grid.x, grid.y ) ), fine );
             glow += ( eyes( vec2( L.x, L.y - 0.465 ), 0.062 ) * led + CYAN * 0.03 * led ) * in_ * power; glow += CYAN * 0.9 * ink( abs( pane ) - 0.0025, px.y ) * ahead * power;
             float bar = abs( L.y - 0.625 ), long_ = smoothstep( 0.52, 0.47, abs( L.x ) ); glow += ( WHITE * 1.3 * ink( bar - 0.005, px.y ) + CYAN * 0.35 * exp( - bar * 60.0 ) ) * long_ * ahead * power;
@@ -118,16 +118,16 @@ export function taxiLooks(s: Shared, d: Disposer, moves: DataTexture, letters: T
           if ( behind > 0.0 && L.z < -1.7 ) {
             // one red line from side to side, what the taxi is, and its number
             float bar = abs( L.y - 0.745 ), long_ = smoothstep( 0.96, 0.9, abs( L.x ) ), seg = mix( 1.0, 0.55 + 0.45 * step( 0.18, fract( L.x / 0.03 ) ), fine ); glow += ( RED * ( 1.2 + vSelf.w ) * seg * ink( bar - 0.011, px.y ) + RED * 0.22 * exp( - bar * 38.0 ) ) * long_ * behind * power; albedo *= 1.0 - 0.9 * ink( bar - 0.02, px.y ) * long_ * behind;
-            float pane = box( vec2( L.x, L.y - 0.64 ), vec2( 0.36, 0.055 ), 0.02 ), in_ = ink( pane, px.y ) * behind; albedo = mix( albedo, vec3( 0.008, 0.01, 0.014 ), in_ ); gloss = mix( gloss, vec3( 0.08, 0.6, 0.9 ), in_ );
-            vec2 w = vec2( ( 0.33 - L.x ) / 0.66, ( L.y - 0.592 ) / 0.096 ), dots = abs( fract( L.xy / 0.0085 ) - 0.5 ); float led = mix( 1.0, smoothstep( 0.5, 0.28, max( dots.x, dots.y ) ), fine ), says = mix( letter( IN_FREE, w ), letter( IN_TAKEN, w ), step( 0.5, taken ) );
+            float pane = box( vec2( L.x, L.y - 0.666 ), vec2( 0.36, 0.05 ), 0.02 ), in_ = ink( pane, px.y ) * behind; albedo = mix( albedo, vec3( 0.008, 0.01, 0.014 ), in_ ); gloss = mix( gloss, vec3( 0.08, 0.6, 0.9 ), in_ ); metal *= 1.0 - in_;
+            vec2 w = vec2( ( 0.33 - L.x ) / 0.66, ( L.y - 0.622 ) / 0.088 ), dots = abs( fract( L.xy / 0.0085 ) - 0.5 ); float led = mix( 1.0, smoothstep( 0.5, 0.28, max( dots.x, dots.y ) ), fine ), says = mix( letter( IN_FREE, w ), letter( IN_TAKEN, w ), step( 0.5, taken ) );
             glow += mix( vec3( 0.12, 2.5, 0.95 ), AMBER, step( 0.5, taken ) ) * says * led * in_ * power * 0.9;
-            float sheet = box( vec2( L.x, L.y - 0.47 ), vec2( 0.26, 0.055 ), 0.012 ), on = ink( sheet, px.y ) * behind, sign_ = letter( IN_PLATE, vec2( ( 0.24 - L.x ) / 0.48, ( L.y - 0.42 ) / 0.1 ) ); albedo = mix( albedo, mix( vec3( 0.82 ), vec3( 0.02 ), max( sign_, ink( abs( sheet + 0.006 ) - 0.002, px.y ) ) ), on ); glow += vec3( 0.75, 0.9, 1.1 ) * ( 1.0 - sign_ ) * on * 0.3 * power * smoothstep( 0.4, 0.54, L.y );
+            float sheet = box( vec2( L.x, L.y - 0.552 ), vec2( 0.24, 0.05 ), 0.012 ), on = ink( sheet, px.y ) * behind, sign_ = letter( IN_PLATE, vec2( ( 0.22 - L.x ) / 0.44, ( L.y - 0.506 ) / 0.092 ) ); albedo = mix( albedo, mix( vec3( 0.82 ), vec3( 0.02 ), max( sign_, ink( abs( sheet + 0.006 ) - 0.002, px.y ) ) ), on ); gloss.x *= 1.0 - 0.8 * on; metal *= 1.0 - on; glow += vec3( 0.75, 0.9, 1.1 ) * ( 1.0 - sign_ ) * on * 0.16 * power * smoothstep( 0.48, 0.61, L.y );
           }
           // bare metal with its circuits comes first; the paint runs over it from front to back when all plates are there
           float flow = ( morph - 0.62 ) / 0.3 * 5.6 - ( 2.5 - L.z ) + 0.12 * sin( L.x * 9.0 + L.y * 13.0 ), paint = smoothstep( -0.02, 0.02, flow );
           if ( morph < 1.0 ) {
             vec2 hex = L.zy * 14.0 + L.x * vec2( 9.0, 5.0 ), cell = abs( fract( hex ) - 0.5 ); float wire = ink( 0.47 - max( cell.x, cell.y ), 0.03 ) * step( 0.55, dice( vec3( floor( hex ), 1.0 ) ) ); glow *= paint;
-            albedo = mix( vec3( 0.13, 0.135, 0.16 ), albedo, paint ); gloss = mix( vec3( 0.16, 3.0, 0.5 ), gloss, paint ); glow += CYAN * wire * 0.5 * ( 1.0 - paint ) + ( AMBER + CYAN ) * 0.8 * exp( - abs( flow ) * 16.0 ) * ( 1.0 - 0.7 * uStill );
+            albedo = mix( vec3( 0.13, 0.135, 0.16 ), albedo, paint ); gloss = mix( vec3( 0.16, 3.0, 0.5 ), gloss, paint ); metal *= paint; glow += CYAN * wire * 0.5 * ( 1.0 - paint ) + ( AMBER + CYAN ) * 0.8 * exp( - abs( flow ) * 16.0 ) * ( 1.0 - 0.7 * uStill );
           }
         } else if ( kind == CARBON ) {
           vec2 w = ( abs( m.y ) > 0.6 ? L.xz : L.zy ) * 105.0; float weave = mix( 0.5, 0.5 + 0.5 * sin( w.x * 3.14159 ) * sin( w.y * 3.14159 ) * ( mod( floor( w.x ) + floor( w.y ), 2.0 ) * 2.0 - 1.0 ), fine );
@@ -136,7 +136,7 @@ export function taxiLooks(s: Shared, d: Disposer, moves: DataTexture, letters: T
           glow += CYAN * 0.16 * exp( - max( L.y - 0.118, 0.0 ) * 16.0 ) * step( 0.9, abs( L.x ) ) * power;
         }
         else if ( kind == BLACK || kind == POD ) { albedo = vec3( 0.014 ); gloss = vec3( 0.07, 1.2, 0.85 ); if ( kind == POD ) glow += AMBER * 0.5 * ink( abs( L.z + 0.2 ) - 0.012, 0.004 ) * power; }
-        else if ( kind == HIDE ) { float pore = mix( 0.5, dice( vec3( floor( L * 420.0 ) ) ), fine ); albedo = vec3( 0.34, 0.33, 0.34 ) * ( 0.85 + 0.3 * pore ); gloss = vec3( 0.015, 4.0, 0.14 ); }
+        else if ( kind == HIDE ) { float pore = mix( 0.5, dice( vec3( floor( L * 420.0 ) ) ), close ); albedo = vec3( 0.34, 0.33, 0.34 ) * ( 0.85 + 0.3 * pore ); gloss = vec3( 0.015, 4.0, 0.14 ); }
         else if ( kind == ACCENT ) { albedo = vec3( 0.85, 0.24, 0.02 ); gloss = vec3( 0.02, 4.0, 0.18 ); }
         else if ( kind == RIBS ) { albedo = vec3( 0.075, 0.08, 0.095 ) * ( 0.8 + 0.4 * mix( 0.5, 0.5 + 0.5 * sin( vUv.x * 6.2832 ), fine ) ); gloss = vec3( 0.02, 4.0, 0.2 ); }
         else if ( kind == MAT ) albedo = vec3( 0.045 );
@@ -159,8 +159,8 @@ export function taxiLooks(s: Shared, d: Disposer, moves: DataTexture, letters: T
         glow += albedo * ( CYAN * 0.28 * exp( - abs( L.y - 0.3 ) * 3.5 ) + vec3( 1.5, 0.75, 0.35 ) * 0.45 * smoothstep( 0.5, 1.1, L.y ) ) * inside * power;
         float rim = pow( clamp( 1.0 - dot( n, to ), 0.0, 1.0 ), 4.0 ); vec3 g = glowAt( vAt.xz + n.xz * 0.8 ), r = reflect( - to, n ), dark = mix( g * 0.55 + uHaze * 0.5, vec3( 0.05, 0.04, 0.13 ) + uHaze * 0.7, smoothstep( -0.1, 0.5, r.y ) );
         vec4 city = cityIn( vSpot, r, gloss.y ); vec3 seen = mix( dark, city.rgb, city.a ), c = albedo * dusk( n, g, max( high, 0.0 ), ao ) * 1.15 * ( 1.0 - 0.7 * metal ) + seen * mix( vec3( 1.0 ), albedo * 2.0, metal ) * ( gloss.x + gloss.z * rim ) * ao;
-        if ( kind == PAINT || kind == CARBON ) { vec4 coat = cityIn( vSpot, r, 0.3 ); c += mix( dark, coat.rgb, coat.a ) * ( 0.035 + 0.5 * rim ) * 0.6; }
-        c += vec3( 0.6, 0.7, 1.0 ) * ( gloss.x + 0.02 ) * 5.0 * pow( max( dot( r, MOON ), 0.0 ), 60.0 ) * ao;
+        if ( kind == PAINT || kind == CARBON ) { vec4 coat = cityIn( vSpot, r, 0.3 ); c += mix( dark, coat.rgb, coat.a ) * ( kind == PAINT ? 0.1 + 0.75 * rim : 0.03 + 0.3 * rim ) * ao; }
+        c += vec3( 0.6, 0.7, 1.0 ) * ( min( gloss.x, 0.09 ) + 0.02 ) * 5.0 * pow( max( dot( r, MOON ), 0.0 ), 60.0 ) * ao;
         // its own light comes back from the ground below it
         c += albedo * mix( CYAN, AMBER * 0.6, taken ) * 0.22 * smoothstep( 0.25, 1.0, - n.y ) * smoothstep( 0.7, 0.1, L.y ) * power;
         // a flash as it snaps home, and light that runs over all of it once at the end
@@ -181,7 +181,7 @@ export function taxiLooks(s: Shared, d: Disposer, moves: DataTexture, letters: T
         vec4 city = cityIn( vSpot, r, 0.2 ); vec3 seen = mix( mix( g * 0.5 + uHaze * 0.5, vec3( 0.05, 0.04, 0.13 ) + uHaze * 0.7, smoothstep( -0.1, 0.5, r.y ) ), city.rgb, city.a );
         // dark for whoever rides in it: nobody sees who is on the way to whom
         vec2 hex = vL.xz * 34.0 + vL.y * 21.0, cell = abs( fract( hex ) - 0.5 ); float wire = ink( 0.46 - max( cell.x, cell.y ), 0.04 ) * ( 1.0 - smoothstep( 0.01, 0.05, max( fwidth( vL.x ), fwidth( vL.z ) ) ) ), a = mix( 0.34, 0.93, taken );
-        vec3 c = vec3( 0.006, 0.01, 0.018 ) * a + seen * ( 0.075 + 0.9 * rim ) + CYAN * 0.02 * wire * ( 0.4 + taken ) + WHITE * ( vPart.y * 0.25 + hot * 1.4 ) + vec3( 0.6, 0.7, 1.0 ) * 0.6 * pow( max( dot( r, vec3( -0.465, 0.788, 0.404 ) ), 0.0 ), 90.0 );
+        vec3 c = vec3( 0.006, 0.01, 0.018 ) * a + seen * ( 0.13 + 0.87 * rim ) + CYAN * 0.02 * wire * ( 0.4 + taken ) + WHITE * ( vPart.y * 0.25 + hot * 1.4 ) + vec3( 0.6, 0.7, 1.0 ) * 0.6 * pow( max( dot( r, vec3( -0.465, 0.788, 0.404 ) ), 0.0 ), 90.0 );
         float clear = exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ); a = max( a, clamp( rim, 0.0, 1.0 ) * 0.8 ); gl_FragColor = vec4( mix( fogColor * a, c, clear ), a );
       }`,
   }));
@@ -250,7 +250,7 @@ function lightLook(given: Record<string, { value: unknown }>, parts: number): Sh
         } else if ( type == ${LIGHT.sign}.0 ) {
           // letters of light, one behind the other
           float k = letter( IN_TAXI, vU ), back = vL.z < 0.025 ? 1.0 : 0.0, rows = 0.72 + 0.28 * sin( gl_FragCoord.y * 1.7 - uTime * 6.0 * run ), on = morph < 1.0 ? step( 0.35, dice( vec3( floor( uTime * 24.0 ), 1.0, 2.0 ) ) ) : 1.0 - 0.25 * run * step( 0.985, dice( vec3( floor( uTime * 9.0 ), 5.0, 2.0 ) ) );
-          c = mix( AMBER * 1.15 + vec3( 0.5, 0.35, 0.1 ), AMBER * 0.3, back ) * k * rows * mix( on, 1.0, uStill );
+          c = mix( AMBER * 0.72 + vec3( 0.16, 0.12, 0.03 ), AMBER * 0.3, back ) * k * rows * mix( on, 1.0, uStill );
         } else if ( type == ${LIGHT.news}.0 ) {
           float k = letter( IN_NEWS, vU ); c = ( gl_FrontFacing ? CYAN * 0.95 : CYAN * 0.16 ) * k + CYAN * 0.05 * ( ink( abs( vU.y - 0.5 ) - 0.49, 0.02 ) + 3.0 * exp( - min( vU.y, 1.0 - vU.y ) * 40.0 ) );
         } else if ( type == ${LIGHT.fan}.0 ) c = mix( AMBER, CYAN, 0.35 ) * 0.055 * pow( max( 1.0 - vU.y, 0.0 ), 1.3 ) * smoothstep( 1.0, 0.55, abs( vU.x ) ) * ( 0.8 + 0.2 * sin( vU.x * 60.0 + uTime * 2.0 * run ) );

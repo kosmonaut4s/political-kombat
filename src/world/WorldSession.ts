@@ -31,7 +31,7 @@ import type { Keeper } from './stream/Chunks';
 import type { Brawl } from './fight/Brawl';
 import type { Fest } from './view/Fest';
 import { OVER as ROOF, Passenger } from './guide/Passenger';
-import type { Taxi } from './guide/Taxi';
+import { Kerb, type Taxi } from './guide/Taxi';
 import type { Ghost, Row } from './online/creatures';
 import type { Robots } from './view/city/LifeRobots';
 import { calm } from './fight/passerby';
@@ -701,7 +701,7 @@ export class WorldSession {
       if (crowd) for (const p of crowd.people) { const dx = p.x - m.x, dz = p.z - m.z, l = dx * s + dz * c; if (l > -d.long && l < far && Math.abs(dx * c - dz * s) < d.wide + 0.9) crowd.startle(p, m.x, m.z); }
     }
   }
-  private bumped = 0; private honks = 0; private rang = false; private warned = 0;
+  private readonly kerb = new Kerb(); private bumped = 0; private honks = 0; private rang = false; private warned = 0;
   /** A car comes down to the player, who then sits in it. */
   private comes(dt: number) {
     const { wheel: w, mover: m, view } = this, a = w?.comes; if (w?.climb && climbOn(w.climb, w.kind, dt)) { const { out } = w.climb; w.climb = null; if (out) this.rise(); } if (!w || !a) return;
@@ -750,7 +750,7 @@ export class WorldSession {
     if (this.camera.up) turned.yaw = turned.pitch = 0;
     this.camera.turn(turned.yaw, turned.pitch);
     this.acc += dt / STEP_SECONDS;
-    this.obstacles(); this.comes(dt); this.view.people?.crowd.block([STANDS, ...[this.view.revival, ...this.extras].flatMap((e) => (e?.stands ? [e.stands] : []))]);
+    this.obstacles(); this.comes(dt); const { people, life } = this.view; people?.crowd.block([STANDS, this.kerb.clear(life ? [...(life.taxi.phase === 'none' ? [] : [life.taxi]), ...life.cabs] : [], people.crowd, (x, z) => this.ground.top(x, z)), ...[this.view.revival, ...this.extras].flatMap((e) => (e?.stands ? [e.stands] : []))]);
     // a device that is far too slow loses time instead of falling further and further behind
     for (let n = 0; this.acc >= 1; n++) { this.moment = this.day + dt - (this.acc - 1) * STEP_SECONDS; if (n < 6 && !this.aboard) this.step(input); this.acc--; }
     this.follow(dt, !!(turned.yaw || turned.pitch));
