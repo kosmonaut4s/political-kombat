@@ -250,7 +250,7 @@ export class Others implements Extra {
     // what was said before the server had let one in, nobody has heard
     this.told = ''; this.onCount?.(m.people.length, m.shard);
   }
-  private park(cabs: readonly Cab[]) { if (this.view?.cars) this.view.cars.cabs = cabs; if (this.view?.life) this.view.life.cabs = cabs; }
+  private park(cabs: readonly Cab[]) { if (this.view?.life) this.view.life.cabs = cabs; }
   /** The player goes below the city or comes back. Only those are seen who are on the same side. */
   dive(root: Object3D) { this.root = root; for (const o of this.all.values()) { if (o.bout) this.part(o); o.walker?.addTo(root); if (o.sign) root.add(o.sign); } this.children = -1; }
   private alone() { this.park([]); if (this.view?.props) this.view.props.onMove = null; if (this.view?.cars) this.view.cars.taken.onMove = null; if (this.view?.rides) this.view.rides.onMove = null; if (this.view?.sky) this.view.sky.taken.onMove = null; this.hulls = false; if (this.view?.life) this.view.life.others = []; }

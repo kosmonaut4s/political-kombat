@@ -11,7 +11,6 @@ import { CHUNK, type Chunk, chunkOf, keyOf } from '../../core/chunk';
 import { Ground } from '../../core/Ground';
 import { FILES } from '../../guide/guide';
 import { Taxi } from '../../guide/Taxi';
-import { CABS, makeTaxi } from './LifeTaxi';
 import { toMemorial } from './BuildingsShape';
 import { Fox, makeFox, type Woods } from './LifeFox';
 import { Flocks, makePigeons, type Terrain } from './LifePigeons';
@@ -23,6 +22,7 @@ import { CLEAR, type Robot, Robots } from './LifeRobots';
 import { type Copies, EACH } from './LifeShape';
 import { SPRITE, Sprites } from './LifeSprites';
 import { HUES, makeStalls, showStalls, type Stalls } from './LifeStalls';
+import { CABS, DUST, loadTaxis, type RoboTaxis } from './RoboTaxi';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 
 /** For each level: metres up to which a stall is drawn, flocks, birds in each of them, and robots. */
@@ -84,7 +84,7 @@ export class Life implements Layer {
   /** the robots, as soon as their model is there, and how each of them moves on its wheels */
   private carts: Carts | null = null; private readonly poses = new Poses();
   private flocks!: Flocks; readonly robots = new Robots(0);
-  readonly taxi = new Taxi(this.robots, this.haunts); private cab!: ReturnType<typeof makeTaxi>;
+  readonly taxi = new Taxi(this.robots, this.haunts); /** how those who are a taxi now are drawn, once their model is there */ private taxis: RoboTaxis | null = null;
   /** secret files that nobody has found yet, one mesh for each */
   private files = new Group();
   found: readonly string[] = [];
@@ -98,9 +98,9 @@ export class Life implements Layer {
     if (this.level === q.id) return;
     this.level = q.id; this.clear();
     const d = this.d = new Disposer(), fine = q.density > 0.5, [, flocks, birds, robots] = LEVEL[q.id];
-    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + (GUESTS.robots + robots) * 8 + CABS * 3); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
+    this.stalls = makeStalls(d, s, fine); this.sprites = new Sprites(d, s, 220 + GUESTS.birds + (GUESTS.robots + robots) * 8 + CABS * (3 + DUST)); this.flocks = new Flocks(flocks, birds); this.robots.resize(robots);
     this.birds = makePigeons(d, s, fine, flocks * birds + GUESTS.birds); this.hide = makeFox(d, s, fine);
-    this.files = files(d); this.cab = makeTaxi(d); root.add(this.files, this.cab.group);
+    this.files = files(d); root.add(this.files);
     root.add(this.stalls.solid.mesh, this.stalls.light.mesh, this.birds.mesh, this.hide.mesh, this.sprites.all.mesh);
     // the ground is too rough in the grass, and what is soft would only cost time in the mirror
     this.unseen = [this.stalls.light.mesh, this.hide.mesh, this.sprites.all.mesh];
@@ -114,6 +114,7 @@ export class Life implements Layer {
     stage.add(carts.near.mesh); carts.near.mesh.visible = true; gl.setRenderTarget(target); const ready = s.gr.prepare(stage, new PerspectiveCamera(), top instanceof Scene ? top : undefined); gl.setRenderTarget(old); target.dispose(); await ready;
     carts.near.mesh.visible = false; if (gone()) { carts.near.mesh.geometry.dispose(); carts.far.mesh.geometry.dispose(); return; }
     root.add(carts.near.mesh, carts.far.mesh); this.carts = carts;
+    const taxis = await loadTaxis(s, d, gone); if (!taxis) return; root.add(taxis.root); this.unseen.push(...taxis.unseen); this.taxis = taxis;
   }
 
   add(c: Chunk) { this.haunts.add(c); pour(this.s, c); }
@@ -167,7 +168,7 @@ export class Life implements Layer {
     for (const f of flocks.flocks) if (f.there && f.air < 0) for (const b of f.birds) sprites.put(SPRITE.shade, b.x, b.y + 0.02, b.z, 0.62, 0, 0, 0.42);
     const seen = robots.seen; this.eye = lens.position; poses.update(dt, seen, (u, v) => haunts.height(u, v), time, x, z);
     if (carts) { poses.show(seen, carts.near, carts.far, this.eye, CLOSE[s.q.id][0]); for (const b of seen) if (b.there) this.shine(b, time, fine); }
-    const cabs = [this.taxi, ...this.cabs].slice(0, CABS); this.cab.show(cabs, time);
+    const cabs = [this.taxi, ...this.cabs].slice(0, CABS); this.taxis?.update(cabs, time, dt, this.eye, (u, v) => haunts.height(u, v), sprites);
     for (const taxi of cabs) if (taxi.morph > 0) {
       const y = haunts.height(taxi.x, taxi.z) ?? taxi.y, k = Math.sin(Math.PI * taxi.morph), low = Math.max(0, 1 - (taxi.y - y) / 8);
       sprites.put(SPRITE.shade, taxi.x, y + 0.03, taxi.z, 0.9 * taxi.solid * low, 0, 0, 3.4); sprites.put(SPRITE.burst, taxi.x, taxi.y + 0.7, taxi.z, 0.03 * k, 0.2 * k, 0.26 * k, 3 + 2 * k); sprites.put(SPRITE.glow, taxi.x, taxi.y - 0.1, taxi.z, 0.02, 0.22 * taxi.solid, 0.3 * taxi.solid, 4.5);
@@ -219,7 +220,7 @@ export class Life implements Layer {
   }
   hidden() { return this.unseen; }
   /** Every kind of copy has a geometry of its own around the shared shape, and nobody else puts that one away. */
-  private clear() { for (const o of this.root.children) (o as { geometry?: { dispose(): void } }).geometry?.dispose(); this.root.clear(); this.d.dispose(); this.carts = null; }
+  private clear() { for (const o of this.root.children) (o as { geometry?: { dispose(): void } }).geometry?.dispose(); this.root.clear(); this.d.dispose(); this.carts = this.taxis = null; }
   dispose() { this.root.removeFromParent(); this.clear(); this.d = new Disposer(); }
 }
 

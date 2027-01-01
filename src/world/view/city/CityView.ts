@@ -99,7 +99,7 @@ export class CityView implements View {
   /** One layer after the other. */
   private *raise(city: CityData): Generator<void, void> {
     const { gr, shared: s, layers } = this; this.mirror(gr.quality); yield;
-    this.air = new Air(s); this.people = new People(s); yield; this.fireworks = new Fireworks(s); this.life = new Life(s); yield; this.cars = new Cars(s, city); this.cars.cab = this.life.taxi; yield; this.rides = new Rides(s, this.cars.relief); yield;
+    this.air = new Air(s); this.people = new People(s); yield; this.fireworks = new Fireworks(s); this.life = new Life(s); yield; this.cars = new Cars(s, city); yield; this.rides = new Rides(s, this.cars.relief); yield;
     const make: (() => Layer)[] = [() => this.glow, () => this.sky = new Sky(s), () => this.streets = new Streets(s), () => new Buildings(s, city), () => new Signs(s), () => new Media(s), () => this.props = new Props(s), () => new Grass(s), () => new Landmarks(s), () => this.arenas = new Arenas(s), () => this.revival = new Revival(s), () => new Fountain(s), () => new RoofParties(s), () => new Entrances(s), () => new Hochbahn(s), () => new CityLights(s, city, SIGHT), () => this.fx = new RideFx(s), () => this.cars, () => this.rides, () => new Show(s), () => this.fireworks, () => this.life, () => this.people, () => this.air];
     for (const one of make) { layers.push(one()); yield; }
     for (const _ of this.levels(gr.quality)) yield;
