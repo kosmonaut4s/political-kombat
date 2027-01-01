@@ -31,7 +31,7 @@ export const cabinet = (k: Kit): Moves => {
     const sign = s < 0 ? k.screen(0.46, 0.42, 256, warning, 0, { to: hinge, bright: 0.9 }) : k.screen(0.66, 0.42, 384, (c, w, h) => { c.fillStyle = '#e9e3d3'; c.fillRect(0, 0, w, h); write(c, 'STROM FÜR', w / 2, h * 0.26, h * 0.24, w * 0.88, '#1d2a4a'); write(c, 'GANZ BERLIN', w / 2, h * 0.54, h * 0.28, w * 0.9, '#c4142b', 900); write(c, 'Nicht anlehnen', w / 2, h * 0.82, h * 0.16, w * 0.88, '#1d2a4a', 600); }, 0, { to: hinge, bright: 0.8 });
     sign.mesh.position.set(out * 0.46, 1.4, 0.032); return { hinge, s };
   });
-  const slit = k.halo('#ff9a3c', 2.6, 0, 1.1, 0.55), inside = k.halo('#ff8a3c', 2.2, 0, 0.8, -0.1), burst = k.halo('#fff0c8', 7, 0, 1.1, 0.7), sparks = k.beads(k.fine ? 26 : 12, egg(0.02, 0.02, 0.05, 0, 0, 0, 6, 4), ['#ffe9b0', '#ffb14a', '#8fe8ff'], 3), n = sparks.mesh.count; let last = 0, since = -1;
+  const slit = k.glare('#ff9a3c', 2.6, 0, 1.1, 0.62), inside = k.halo('#ff8a3c', 2.2, 0, 0.8, -0.1), burst = k.glare('#fff0c8', 7, 0, 1.1, 0.7), sparks = k.beads(k.fine ? 26 : 12, egg(0.02, 0.02, 0.05, 0, 0, 0, 6, 4), ['#ffe9b0', '#ffb14a', '#8fe8ff'], 3), n = sparks.mesh.count; let last = 0, since = -1;
   return ({ time, open, near }) => {
     const dt = Math.min(0.1, Math.max(0, time - last)); if (open <= 0) since = -1; else if (since < 0) since = last ? 0 : 9; else since += dt; last = time;
     // it shakes in fits, the harder the nearer somebody comes
