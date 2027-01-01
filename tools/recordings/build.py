@@ -97,9 +97,8 @@ if __name__ == '__main__':
                 print(tell(key, x))
                 if out:
                     with wave.open(os.path.join(out, key.replace('/', '_').replace(':', '_') + '.wav'), 'wb') as w: w.setparams((x.shape[1], 2, R, 0, 'NONE', '')); w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
-        made, jobs = {}, [(group, k) for p in packs for k in table()[p]['sounds']]; ready = ex.map(one, jobs)
+        jobs = [(group, k) for p in packs for k in table()[p]['sounds']]; ready = ex.map(one, jobs)
         for p in packs:
-            done = [next(ready) for _ in table()[p]['sounds']]; quality, rate = getattr(g, 'QUALITY', {}).get(p, (5, R)); made[p], size, seconds = write(p, done, quality, rate)
+            done = [next(ready) for _ in table()[p]['sounds']]; quality, rate = getattr(g, 'QUALITY', {}).get(p, (5, R)); made, size, seconds = write(p, done, quality, rate); enter({p: made})  # file and table together, even if the next one fails
             for key, x, _ in done: print(tell(key, x))
             print(f'{p}.mp3: {len(done)} sounds, {seconds:.1f} s, {size / 1024:.0f} KB')
-        if made: enter(made)

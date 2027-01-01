@@ -263,7 +263,7 @@ def steady(x):
 
 def loop(x, seconds, over=1.):
     """Goes round without a seam: what comes after the end lies over the beginning, both at the same power."""
-    n, o = int(seconds * R), int(over * R)
+    n, o = round(seconds * R), int(over * R)
     if len(x) < n + o: raise ValueError(f'{len(x) / R:.1f} s are too short for {seconds} + {over}')
     y = x[:n].copy(); t = np.linspace(0, np.pi / 2, o, dtype='f4')[:, None]; y[:o] = y[:o] * np.sin(t) + x[n:n + o] * np.cos(t)
     return y
