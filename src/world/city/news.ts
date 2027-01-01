@@ -17,6 +17,21 @@ export const NEWS: readonly News[] = [
     ],
   },
   {
+    version: '0.20.0', title: 'Kopfstein, Metall und Lichtlauf zum Hören',
+    points: [
+      'Deine Schritte klingen nach dem, worauf Du läufst: altes Kopfsteinpflaster in kleinen Straßen, hohle Metallplatten auf Plätzen und am Bordstein.',
+      'Rennst Du auf der Lichtlinie am Bordstein, lädst Du Dich hörbar auf: Das Summen wird lauter und höher, je mehr Licht Du sammelst.',
+      'Die Drohnen sind zu hören: Jede summt dort, wo sie fliegt, und wird leiser, je weiter weg sie ist. Ein Schwarm rauscht als Ganzes am Himmel.',
+      'Kehrroboter bürsten hörbar, die anderen Roboter surren beim Fahren, und die Platten des Robotertaxis rasten mit einem Klicken ein.',
+    ],
+    places: [
+      { id: 'klang-kopfstein', x: 339, z: 205, heading: 3.14, title: 'Schritte auf Kopfstein', text: 'Lauf geradeaus über das alte Pflaster und danach über den Gehweg. Hörst Du den Unterschied?' },
+      { id: 'klang-metall', x: 318, z: 267, heading: 1.57, title: 'Schritte auf Metall', text: 'Lauf geradeaus: Nach ein paar Schritten kommt eine große Metallplatte mit Licht darunter. Klingt sie hohl?' },
+      { id: 'klang-lichtlauf', x: 300, z: 276.5, heading: 1.67, title: 'Lichtlauf hören', text: 'Renn geradeaus auf der leuchtenden Linie, am PC mit Umschalt. Das Summen sollte ansteigen und abklingen, sobald Du stehen bleibst.' },
+      { id: 'klang-drohnen', x: 1952.05, z: 60.45, heading: -0.5, title: 'Drohnen hören', text: 'Geh ans Pult, drück E und bestell ein Wahlgeschenk. Kommt das Summen aus der Richtung der Drohne, und wird es lauter, je näher sie ist? Ruf danach ein Lichtbild: Rauscht der Schwarm über Dir?' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Amt, Stromkasten und Hauptschalter',
     points: [
       'Die Schalter vom Amt für Licht sind neu gebaut: Eiche, Messing, Linoleum, eine Wand voller Aktenschubladen, Telefon, Klingel, Stempelkissen und der Antrag auf Licht in dreifacher Ausführung. Die Tafel über dem Schalter zeigt Dir, wer gerade offen hat.',

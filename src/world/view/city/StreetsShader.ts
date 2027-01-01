@@ -5,6 +5,7 @@ import { WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import { TENT_GLSL } from './LandmarksTent';
 import { GLOW_GLSL } from './shared';
 import { WAY, WAY_GAP } from './StreetsLine';
+import { DICE } from './StreetsDice';
 import { STEPS } from './StreetsSteps';
 import { FINE, TRACE_REACH } from './StreetsTexture';
 
@@ -36,6 +37,7 @@ float cover( float d, float f ) { return clamp( d / f + 0.5, 0.0, 1.0 ); }
 /** a line of half the width w; thinner than a pixel it gets darker instead of breaking up */
 float line( float d, float w, float f ) { return clamp( ( w - abs( d ) ) / f + 0.5, 0.0, 1.0 ) * min( 1.0, 2.0 * w / f ); }
 vec2 hash2( vec2 c ) { return fract( sin( vec2( dot( c, vec2( 127.1, 311.7 ) ), dot( c, vec2( 269.5, 183.3 ) ) ) ) * 43758.5453 ); }
+${DICE}
 /** 0 up to 60 metres around the memorial and at the graves of the Soviet one, where nothing shines that has no reason to */
 float loud( vec2 p ) { return smoothstep( 60.0, 95.0, length( max( max( vec2( ${MEMORIAL.x0}.0, ${MEMORIAL.z0}.0 ) - p, p - vec2( ${MEMORIAL.x1}.0, ${MEMORIAL.z1}.0 ) ), 0.0 ) ) ) * smoothstep( 40.0, ${WAR_PLAN.quiet}.0, distance( p, vec2( ${WAR_MEMORIAL.x}, ${WAR_MEMORIAL.z} ) ) ); }
 /** lights that run along something, u in metres */
@@ -287,10 +289,10 @@ void ground() {
     #endif
     vec3 alb = mix( vec3( 0.044, 0.044, 0.05 ), vec3( 0.074, 0.069, 0.07 ), slab ) * ( 0.25 + a.b ) * ( 0.7 + 0.5 * big.g ); float rough = mix( 0.52, 0.34, big.r ) + 0.12 * ( a.b - 0.5 ); vec3 emit = vec3( 0.0 );
     alb *= mix( 1.0, 0.5, open * cover( 0.3 - band, pix ) );
-    // Modules: one field in seven of a square is a floor of metal, and along the kerb there is a piece of it every 24 metres, which has the colour of the line.
-    vec2 lot = hash2( floor( r / 8.0 ) + 3.0 ); float metal = free * open * step( 0.86, lot.x ) * cover( band - 0.34, pix ), rimmed = line( band - 0.36, 0.012, pix ) * step( 0.01, metal ); vec3 below = mix( CYAN, PINK, step( 0.6, lot.y ) );
+    // Modules: one field in seven of a square is a floor of metal, and along the kerb there is a piece of it every 24 metres, which has the colour of the line. Steps on them sound hollow: sound/underfoot.ts works with the same numbers.
+    vec2 lot = dice( floor( r / 8.0 ) + 3.0 ); float metal = free * open * step( 0.86, lot.x ) * cover( band - 0.34, pix ), rimmed = line( band - 0.36, 0.012, pix ) * step( 0.01, metal ); vec3 below = mix( CYAN, PINK, step( 0.6, lot.y ) );
     #if LEVEL > 0
-    float unitAt = mod( stoneAt, 24.0 ) - 12.0, unit = free * firm * step( 0.3, hash2( vec2( floor( stoneAt / 24.0 ), step( 0.5, hue ) ) ).y ) * cover( 1.2 - abs( unitAt ), pix ) * cover( 0.6 - abs( d.r + 0.95 ), f.r );
+    float unitAt = mod( stoneAt, 24.0 ) - 12.0, unit = free * firm * step( 0.3, dice( vec2( floor( stoneAt / 24.0 ), step( 0.5, hue ) ) ).y ) * cover( 1.2 - abs( unitAt ), pix ) * cover( 0.6 - abs( d.r + 0.95 ), f.r );
     if ( unit > 0.0 ) { metal = unit; rimmed = line( max( abs( unitAt ) - 1.2, abs( d.r + 0.95 ) - 0.6 ) + 0.035, 0.011, max( pix, f.r ) ); below = side; }
     vec2 tip2 = vec2( 0.0 );
     if ( close > 0.0 ) {
