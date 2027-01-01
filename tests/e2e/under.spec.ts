@@ -1,13 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 import { serve } from './economy.kit';
-import { open, SLOW, worldLive } from './helpers';
+import { open, SLOW, undrawn, worldLive } from './helpers';
 
 interface World { walker: { view: { group: { position: { x: number; z: number } } } }; day: number; time: number; seated: string | null; trace: { reset(): void }; move(down: boolean): void; extras: { all?: Map<number, { walker: { view: { group: { position: { x: number; z: number } } } } | null }> }[]; mover: { x: number; y: number; z: number; heading: number }; camera: { yaw: number }; under: { folk: { list: { speed: number }[] }; on: boolean; light: number; load(): Promise<void>; rider: { aboard: { line: string; car: number } | null } }; jumpTo(x: number, z: number, h: number): Promise<boolean> }
 const me = (page: Page) => page.evaluate(() => { const { mover: { y }, under } = (window as unknown as { __world: World }).__world; return { y, on: under.on }; });
 
 test('the stairs of a station lead from the street down to the platform and up again', async ({ page }) => {
   test.setTimeout(150_000 * SLOW);
-  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page);
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page); await undrawn(page);
   // three metres before the stairs of Friedrichstraße, looking down them
   await page.evaluate(() => (window as unknown as { __world: World }).__world.jumpTo(661.9, -74, 3.272));
   await page.keyboard.down('KeyW'); await expect.poll(async () => (await me(page)).on, { timeout: 60_000 * SLOW }).toBe(true);
@@ -29,7 +29,7 @@ const aboard = (page: Page) => page.evaluate(() => (window as unknown as { __wor
 
 test('one rests on a bench of the platform, and the kiosk offers something', async ({ page }) => {
   test.setTimeout(120_000 * SLOW);
-  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), use = page.getByTestId('world-use'), seated = () => page.evaluate(() => (window as unknown as { __world: World }).__world.seated); await worldLive(page);
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), use = page.getByTestId('world-use'), seated = () => page.evaluate(() => (window as unknown as { __world: World }).__world.seated); await worldLive(page); await undrawn(page);
   // beside the second bench of Friedrichstraße, on the side of the train to Hallesches Tor
   await put(page, { x: 646.08, y: CAR.y, z: -86.87 }, { x: 647.17, z: -86.97 }); await expect(use).toContainText(/Hinsetzen/i, { timeout: 30_000 * SLOW });
   // somebody else may sit there just now, for as long as it takes until their train comes
@@ -44,7 +44,7 @@ test('one rests on a bench of the platform, and the kiosk offers something', asy
 
 test('whoever knocks at the back of the right machine gets to a platform that is on no map, once for credits, and back again', async ({ page }) => {
   test.setTimeout(120_000 * SLOW);
-  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), use = page.getByTestId('world-use'); await worldLive(page);
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), use = page.getByTestId('world-use'); await worldLive(page); await undrawn(page);
   for (const credits of ['130', '130']) {
     await put(page, { x: 647.81, y: CAR.y, z: -95.05 }, { x: 646.5, z: -94.9 }); await expect(use).toContainText(/Dreimal klopfen/i, { timeout: 30_000 * SLOW }); await page.keyboard.press('KeyE');
     await expect.poll(async () => (await me(page)).y, { timeout: 20_000 * SLOW }).toBeLessThan(-24.5); await expect(page.getByTestId('world-where')).toHaveText('Abstellgleis', { timeout: 20_000 * SLOW }); await expect(page.getByTestId('world-credits')).toContainText(credits);
@@ -55,7 +55,7 @@ test('whoever knocks at the back of the right machine gets to a platform that is
 
 test('a train comes, takes somebody to the next station and tells where it stops', async ({ page }) => {
   test.setTimeout(150_000 * SLOW);
-  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page); const rail = page.getByTestId('world-rail');
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }); await worldLive(page); await undrawn(page); const rail = page.getByTestId('world-rail');
   await put(page, inCar(2.4, 0), inCar(0, 0)); await page.evaluate((t) => { (window as unknown as { __world: World }).__world.day = t; }, FIRST - 6);
   await expect(rail).toContainText('Hallesches Tor'); await expect(rail).toContainText('steht da', { timeout: 40_000 * SLOW }); await page.waitForTimeout(2500);
   await page.keyboard.down('KeyW'); await expect.poll(() => aboard(page), { timeout: 20_000 * SLOW }).toEqual(expect.objectContaining({ line: 'U6', car: 1 })); await page.keyboard.up('KeyW');
@@ -70,7 +70,7 @@ test('two in the same car see each other stand still in it while it goes', async
   test.setTimeout(240_000 * SLOW); const small = { width: 480, height: 270 }; await page.setViewportSize(small);
   const kit = await serve(), other = await (await browser.newContext({ viewport: small })).newPage(), pages = [page, other];
   try {
-    await kit.lead(page, await kit.join('Anna')); await kit.lead(other, await kit.join('Boris')); for (const p of pages) { await p.goto('./?debug#/berlin'); await worldLive(p); }
+    await kit.lead(page, await kit.join('Anna')); await kit.lead(other, await kit.join('Boris')); for (const p of pages) { await p.goto('./?debug#/berlin'); await worldLive(p); await undrawn(p); }
     for (const [i, p] of pages.entries()) await put(p, inCar(3.4, i * 3), inCar(0, i * 3));
     // both get in at the same stop; nobody can turn the clock when everybody has the same
     const stands = () => page.evaluate(() => document.querySelector('[data-testid=world-rail]')?.textContent?.match(/Hallesches Tor(steht da)?/)?.[1] ?? ''); await expect.poll(stands, { timeout: 90_000 * SLOW, intervals: [100] }).toBe('steht da'); await page.waitForTimeout(2200);
