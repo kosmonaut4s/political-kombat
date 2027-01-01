@@ -4,6 +4,7 @@
 
 * **Der Brunnen am Alexanderplatz ist zu hören:** Aufnahmen von drei echten Springbrunnen, lauter, je näher man kommt, bis etwa 45 Meter vom Rand. Er klingt nur, solange Wasser läuft, also erst nach der Reparatur
 * **Schritte auf Gras:** Auf Wiesen klingen die eigenen Schritte nach nassem Gras, in sechs Fassungen. Wo ein Grünstreifen über einer Metallplatte am Bordstein liegt, klingt es jetzt nach Gras, wie man es sieht, und nicht mehr nach Metall
+* **Karte: Nichts liegt mehr aufeinander:** Die Kreise der Viertel, die Stellen zum Reparieren und das Stadtereignis bekommen ihren Platz jetzt zusammen mit allen anderen Zeichen. Vorher berührten sich bei mittlerer Größe bis zu 47. Der Kreis eines Viertels rückt unter den Platz, wenn er sonst den eigenen Pfeil verdeckt
 * **Behoben:** Beim Fliegen blitzten schwarze Dreiecke über den Dächern auf. An 6.340 Ecken steiler Dächer teilte die Zeichnung durch null
 
 ## 0.20.0 – 1. Januar 2027

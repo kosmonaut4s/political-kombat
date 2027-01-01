@@ -93,6 +93,7 @@
 
 /* a district that is being brought back to life: how far it is; and what is broken there, seen from near only */
 .map-part { position: absolute; z-index: 2; top: -104px; left: -60px; width: 120px; display: grid; justify-items: center; cursor: pointer; font-family: var(--font-cond); }
+.map-part[data-below] { top: 26px; }
 .map-part b { pointer-events: auto; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; font-size: 1.05rem; color: #ffe9b0; background: radial-gradient(#14081f 58%, transparent 60%), conic-gradient(#ffd76a var(--share), #ffffff33 0); box-shadow: 0 0 16px rgb(255 176 46 / 0.5); }
 .map-part span { pointer-events: auto; font-weight: 600; color: #ffd76a; text-shadow: 0 0 4px #0b0718, 0 1px 3px #0b0718; }
 :is(.map-mend, .map-fest) { position: absolute; top: -14px; left: -14px; width: 28px; height: 28px; display: grid; place-items: center; pointer-events: auto; cursor: pointer; border-radius: 50%; background: #3d2205; border: 2px solid #ffb02e; }
