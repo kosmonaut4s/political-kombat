@@ -7,6 +7,15 @@
 * **Große Show alle fünf Minuten**, für alle zur gleichen Zeit: Countdown, 13 Wahrzeichen, Strahlen aus allen Feldern, Windrose über den Platz. Zur vollen Stunde die Stadt, in der ein neuer Tag beginnt, in der Silvesternacht mit Jahreszahl und Feuerwerk. Mit reduzierter Bewegung eine ruhige Fassung
 * **Weltzeituhr fragen** mit E an der Säule: Stadt für Stadt mit Uhrzeit
 * **Uhrwerk aufziehen** weckt alles: Vorher steht die Uhr auf fünf vor zwölf, und das Hologramm stottert
+* **Deine Lichtspur (zuerst nur am Alexanderplatz):** Wo jemand läuft, fährt oder tiefer als 40 m fliegt, geht die Stadt rechts und links von selbst ins Licht und bleibt es. Kostenlos, endlos, jeder mit eigenem Stand. Der Stand steht als kleines Raster von 12,5 m im Spielstand (höchstens 200 Zeichen je Viertel) und wird zwischen Geräten zusammengeführt
+* **Spur aus Code:** Zeichen, Leiterbahnen und Raster laufen vom Weg aus über den Boden und klettern an allem hoch, was dort steht. Erst das Muster, dann das fertige Objekt mit Licht. Gerechnet in einem Durchgang über dem fertigen Bild, nur solange eine Spur zu sehen ist
+* **Es steigert sich:** Fünf Stufen, je länger jemand am Stück auf neuem Boden unterwegs ist. Reichweite, Tempo, Farben, Klang und Lichtstöße wachsen mit, auf der höchsten Stufe mit Suchscheinwerfern und Feuerwerk
+* **Lichtshows:** Weltzeituhr, Brunnen, Bühne, Arena und Markt bekommen ihre Show zurück, wenn jemand dort ankommt. Ist das Viertel zu 90 % erkundet, kommt der Rest von selbst, und der ganze Platz feiert
+* **Zweites Viertel: Potsdamer Platz und Leipziger Platz.** Dunkel, weil Rot, Gelb und Grün in der Ampel über den Haushalt streiten. 14 Stellen, fünf Lichtshows, dieselben sieben Bereiche, eigene Farben (Rot, Gelb, Grün) für Spur, Wellen, Funken und Strahlen, eigene Zeichen in der Spur (§ % €, JEIN, HAUSHALT). Bär, Laser, Zeltdach, Lichtbrunnen und Bodenlinien schlafen, bis sie geweckt werden. Das Mahnmal im Norden liegt außerhalb und bleibt hell und ruhig. Wer den Alexanderplatz schon hell hat, behält ihn. Die Geschichte vom Licht führt am Ende dorthin. Einmal 100 Credits, geprüft vom Server
+* **Die erste Ampel Berlins** ist neu in Blender gebaut (`tools/signal`): Granitsockel, genietetes Blech, Tür, fünf Uhren mit gehenden Zeigern, Kabine mit drei Hebeln, 15 Lichter mit Blenden, Kupferdach. Kaputt reden die drei Farben durcheinander und die Uhren stehen auf fünf vor zwölf, repariert schaltet sie im Takt. 1,8 MB, geladen nur in der Nähe. Man läuft auch nicht mehr durch sie hindurch
+* **Höhepunkt am Potsdamer Platz:** Bei 14 von 14 steigt eine 58 m hohe Ampel aus Licht über den Turm, geht von Rot über Gelb auf Grün, zerspringt und regnet herab, während der Code über das ganze Viertel läuft. Mit reduzierter Bewegung langsam und ohne Zerspringen
+* **Anzeige:** Karte, Minikarte, „Dein Licht“ und „Dein Berlin“ zeigen, was erkundet ist
+* **Ruhig, wo es ruhig sein soll:** An Orten der Stille keine Muster und keine Show. Mit reduzierter Bewegung nur ein warmer Schimmer ohne Wackeln
 
 ## 0.19.0 – 1. Januar 2027
 

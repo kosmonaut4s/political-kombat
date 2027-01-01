@@ -1,6 +1,7 @@
 import { AdditiveBlending, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import type { QualityProfile } from '@/game/rendering/quality';
+import { LIFE_GLSL, uLife } from './LifeField';
 import type { Shared } from './shared';
 import { CLEAR_GLSL } from './ShowBear';
 
@@ -37,8 +38,8 @@ export class ShowLasers {
     shape.setAttribute('position', new Float32BufferAttribute(Array.from({ length: (PIECES + 1) * 2 }, (_, i) => [(Math.floor(i / 2) / PIECES) ** 1.6, (i % 2) * 2 - 1, 0]).flat(), 3)); shape.setIndex(Array.from({ length: PIECES }, (_, i) => [0, 2, 1, 1, 2, 3].map((v) => v + i * 2)).flat());
     for (const [name, list, size] of [['aFrom', from, 4], ['aAim', aim, 4], ['aFan', fan, 2], ['aHue', hue, 3]] as const) shape.setAttribute(name, new InstancedBufferAttribute(new Float32Array(list), size));
     const mat = d.add(new ShaderMaterial({
-      uniforms: { uTime, uCalm }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
-      vertexShader: /* glsl */`attribute vec4 aFrom, aAim; attribute vec2 aFan; attribute vec3 aHue; uniform float uTime, uCalm; varying vec2 vAt; varying vec3 vC; varying float vSheet, vLong, vSeed; ${CLEAR_GLSL}
+      uniforms: { uTime, uCalm, uLife }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+      vertexShader: /* glsl */`attribute vec4 aFrom, aAim; attribute vec2 aFan; attribute vec3 aHue; uniform float uTime, uCalm; varying vec2 vAt; varying vec3 vC; varying float vSheet, vLong, vSeed; ${CLEAR_GLSL}${LIFE_GLSL}
         void main() {
           float n = aFan.y, t = uTime * ( 0.16 + 0.013 * n ) + n * 2.4, open = 0.35 + 0.65 * smoothstep( -0.7, 0.6, sin( t * 0.83 + n ) );
           float to = aAim.x + aAim.z * sin( t ), up = aAim.y * ( 1.0 + 0.4 * sin( t * 0.71 + 1.0 ) ), roll = 0.55 * sin( t * 0.57 + n * 1.7 );
@@ -48,7 +49,7 @@ export class ShowLasers {
           // haze throws light forward: a beam that comes towards the eye is much brighter
           vC = aHue * ( 0.62 + 2.6 * pow( max( dot( dir, eye ), 0.0 ), 5.0 ) ) * ( 0.7 + 0.3 * sin( t * 1.9 + aFan.x * 2.0 ) );
           if ( vSheet < 0.5 ) { float thin = 0.16 + vLong * 0.0011, wide = max( thin, d * 0.0019 ); at += normalize( cross( dir, eye ) + vec3( 0.0, 1e-5, 0.0 ) ) * position.y * wide * 3.0; vC *= mix( 1.0, thin / wide, 0.45 ); }
-          vC *= clearAt( d ) * smoothstep( 2.0, 16.0, d ) * ( 1.0 - uCalm );
+          vC *= clearAt( d ) * smoothstep( 2.0, 16.0, d ) * ( 1.0 - uCalm ) * lifeAt( aFrom.xz ).r;
           gl_Position = projectionMatrix * viewMatrix * vec4( at, 1.0 );
         }`,
       fragmentShader: /* glsl */`uniform float uTime; varying vec2 vAt; varying vec3 vC; varying float vSheet, vLong, vSeed;

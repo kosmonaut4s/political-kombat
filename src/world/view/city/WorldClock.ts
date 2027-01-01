@@ -93,7 +93,7 @@ export class WorldClock implements Layer {
   update({ dt, x, z, time, lens }: Frame) {
     const near = this.here.has(`${chunkOf(CLOCK.x)},${chunkOf(CLOCK.z)}`) && Math.hypot(x - CLOCK.x, z - CLOCK.z) < SIGHT, first = this.drawn < 3, { own } = this; if (first) this.drawn++;
     if (near) {
-      const now = this.now(), still = uStill.value ? 0.3 : 1, on = life.at(CLOCK.x, CLOCK.z, 'klang') > 0.4, m = moment(now); this.woke = this.woke < 0 ? (on ? 99 : 0) : on ? Math.min(99, this.woke + dt) : Math.max(0, Math.min(this.woke, 12) - dt * 4);
+      const now = this.now(), still = uStill.value ? 0.3 : 1, on = life.at(CLOCK.x, CLOCK.z, 'klang', true) > 0.4, m = moment(now); this.woke = this.woke < 0 ? (on ? 99 : 0) : on ? Math.min(99, this.woke + dt) : Math.max(0, Math.min(this.woke, 12) - dt * 4);
       // the ring runs to the right time, forwards, the faster the further it has to go; the planets start slowly
       const right = local(now, 'Europe/Berlin').hour, goal = this.woke > 0 ? right : STOPPED, way = (((goal - this.hour) % 24) + 24) % 24, late = this.woke < 1.2 && this.woke > 0; this.hour = this.woke > 98 || way < 0.02 || (way > 23.9 && this.woke > 0) ? goal : late ? this.hour : (this.hour + Math.min(way, dt * (0.4 + way * 0.9))) % 24;
       const turn = ringTurn(now) + ((this.hour - right) * Math.PI) / 12; this.parts[1].matrix.makeRotationY(-turn).setPosition(this.foot); this.planets += dt * (Math.PI / 30) * Math.min(1, this.woke / 6) * (m.stage === 'burst' ? 3 : 1); this.parts[2].matrix.makeRotationY(this.planets).setPosition(this.foot); for (const p of this.parts) p.matrixWorldNeedsUpdate = true;

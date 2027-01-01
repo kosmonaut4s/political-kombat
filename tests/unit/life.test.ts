@@ -3,18 +3,21 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- the server has no types
 import * as server from '../../server/src/revival.js';
+// @ts-expect-error -- the server has no types
+import { ONCE } from '../../server/src/catalog.js';
 import { translate } from '@/i18n';
 import { AWAKENING, AWAKENING_SPOT, awakening } from '@/world/cinema/awakening';
 import { ARENAS } from '@/world/city/arenas';
 import { readCity } from '@/world/city/City';
 import { SURF } from '@/world/city/format';
-import { ALIVE, CAT_NAMES, CATS, DISTRICTS, type Light, lightKey, litReach, meanOf, ownLife, parseLife, PREVIEW, SENT, SITE, roundOf, SITES, STAGES, stageOf, tally, within } from '@/world/city/life';
-import { BOARDS, placesIn } from '@/world/city/places';
+import { ALIVE, CAT_NAMES, CATS, DISTRICTS, inDistrict, type Light, lightKey, lightPrize, litReach, meanOf, ownLife, parseLife, PREVIEW, SENT, SIGNAL_TOWER, SITE, roundOf, SITES, STAGES, stageOf, tally, within } from '@/world/city/life';
+import { BOARDS, placesIn, STILL } from '@/world/city/places';
 import { STALLS } from '@/world/city/stalls';
 import { CHUNK, type Chunk, chunkOf, keyOf } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
 import { calm } from '@/world/fight/passerby';
 import { LifeField } from '@/world/view/city/LifeField';
+import { signal } from '@/world/view/city/Shows';
 import { LightRun, type Moment } from '@/world/view/LightRun';
 import { openSpots } from '@/world/view/Repairs';
 import type { WorldSession } from '@/world/WorldSession';
@@ -30,6 +33,8 @@ describe('how far a district is', () => {
     for (const d of DISTRICTS) { const k = server.DISTRICTS[d.id]; expect([k.x, k.z, k.r]).toEqual([d.x, d.z, d.r]); expect(k.spots).toEqual(Object.fromEntries(d.spots.map((s) => [s.id, [s.cat, s.x, s.z]]))); }
     for (let n = 0; n <= 100; n++) { const points = SENT.map((_, i) => (n * (i + 3)) % 101); expect(parseLife([told(points)])[0].stage).toBe(server.Revival.stage(points)); }
     PREVIEW.forEach((l, i) => expect(stageOf(l)).toBe(i)); expect(meanOf(ALIVE)).toBe(1);
+    // a deed is known by its place alone, a show is started by its name, and the reward has to be known
+    for (const of of [DISTRICTS.flatMap((d) => d.spots), DISTRICTS.flatMap((d) => d.shows)]) expect(new Set(of.map((e) => e.id)).size).toBe(of.length); expect(ONCE.set).toEqual(expect.arrayContaining(DISTRICTS.map((d) => lightPrize(d.id))));
   });
   it('believes nothing that is not whole', () => {
     for (const bad of [null, {}, 'x', [null], [told([1])], [told([0, 0, 0, 0, 0, 0, 101])], [told([0, 0, 0, 0, 0, 0, NaN])], [{ ...told(SENT.map(() => 0)), id: '__proto__' }]]) expect(parseLife(bad)).toEqual([]);
@@ -69,18 +74,18 @@ describe('how far a district is', () => {
     const g = new LifeField(); expect(g.set(D.id, dark, true, { [a.id]: 2 })).toEqual([]); expect(g.at(a.x, a.z, 'leute')).toBe(1); expect(g.set(D.id, dark, true, {})).toEqual([]); expect(g.at(a.x, a.z, 'leute')).toBe(0);
   });
   it('has a text for everything, in English too', () => {
-    for (const s of [D.name === 'Alexanderplatz' ? D.why : D.name, ...Object.values(CAT_NAMES), ...STAGES.flatMap((s) => [s.name, s.text]), ...D.spots.flatMap((s) => [s.title, s.act, s.done]), ...AWAKENING.text]) expect(translate(s, 'en'), s).not.toBe(s);
+    for (const s of [...Object.values(CAT_NAMES), ...STAGES.flatMap((s) => [s.name, s.text]), ...DISTRICTS.flatMap((d) => [d.why, ...d.spots.flatMap((s) => [s.title, s.act, s.done]), ...d.shows.map((s) => s.title)]), ...AWAKENING.text]) expect(translate(s, 'en'), s).not.toBe(s);
     for (const n of [1, 2, 3]) expect(AWAKENING.text).toContain(awakening(n).text[0]);
   });
 });
 
-describe('what stands on the square', () => {
+describe('what stands in the districts', () => {
   const DIR = 'public/assets/world/', { chunks } = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string> }, ground = new Ground(), city = new Map<string, Chunk>();
-  for (let cx = chunkOf(D.x - D.r); cx <= chunkOf(D.x + D.r); cx++) for (let cz = chunkOf(D.z - D.r); cz <= chunkOf(D.z + D.r); cz++) { const k = keyOf(cx, cz); if (chunks[k]) { const c = readCity(new Uint8Array(gunzipSync(readFileSync(DIR + chunks[k]))).buffer, placesIn); city.set(k, c); ground.add(c); } }
+  for (const D of DISTRICTS) for (let cx = chunkOf(D.x - D.r); cx <= chunkOf(D.x + D.r); cx++) for (let cz = chunkOf(D.z - D.r); cz <= chunkOf(D.z + D.r); cz++) { const k = keyOf(cx, cz); if (chunks[k]) { const c = readCity(new Uint8Array(gunzipSync(readFileSync(DIR + chunks[k]))).buffer, placesIn); city.set(k, c); ground.add(c); } }
   const road = (x: number, z: number) => { const c = city.get(keyOf(chunkOf(x), chunkOf(z)))!; return c.city!.a.surf[Math.round((z - c.cz * CHUNK) * 2) * SURF + Math.round((x - c.cx * CHUNK) * 2)]; };
   /** the way from a place to somebody who comes from any of eight sides */
   const free = (x: number, z: number, r: number) => [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => { const a = (i * Math.PI) / 4; return ground.sweep(x, ground.height(x, z)! + 1, z, Math.sin(a), 0, Math.cos(a), r, 0.3) >= r; }).length;
-  it.each(D.spots.map((s) => [s.id, s] as const))('%s can be reached, belongs to the district and is nobody’s calm place', (_, s) => {
+  it.each(DISTRICTS.flatMap((D) => D.spots.map((s) => [s.id, s, D] as const)))('%s can be reached, belongs to the district and is nobody’s calm place', (_, s, D) => {
     expect(ground.height(s.x, s.z)).not.toBeNull(); expect(within(D, s.x, s.z)).toBeGreaterThan(0.9); expect(calm(s.x, s.z)).toBe(false); expect(free(s.x, s.z, 4), 'sides it can be reached from').toBeGreaterThanOrEqual(3);
   });
   it('stands in nobody’s way: not in the road, an arena, a stall or each other', () => {
@@ -89,6 +94,15 @@ describe('what stands on the square', () => {
       for (const a of ARENAS) expect(Math.hypot(a.x - s.x, a.z - s.z)).toBeGreaterThan(13 + r); for (const o of [...STALLS, ...BOARDS]) expect(Math.hypot(o.x - s.x, o.z - s.z)).toBeGreaterThan(2.5 + r);
       for (const o of SITES) if (o !== s && o.kind !== 'valve' && s.kind !== 'valve') expect(Math.hypot(o.x - s.x, o.z - s.z), `${s.kind} ${o.kind}`).toBeGreaterThan(Math.max(...SITE[o.kind].slice(0, 2)) + Math.max(w, d));
     }
+  });
+  it('has a signal tower that nobody walks through, and it shows one colour after the other', () => {
+    const { x, z } = SIGNAL_TOWER, y = ground.height(x - 6, z)! + 1; expect(ground.sweep(x - 6, y, z, 1, 0, 0, 12, 0.3)).toBeLessThan(6); expect(ground.sweep(x - 6, y, z + 5, 1, 0, 0, 12, 0.3)).toBe(12);
+    expect([0, 4.9, 5, 6.9, 7, 12.9, 13, 18].map(signal)).toEqual([0, 0, 1, 1, 2, 2, 0, 1]);
+  });
+  it('leaves the calm places alone', () => {
+    // the memorial in the north of Potsdamer Platz and the church in its west
+    for (const [x, z] of [[-65, 565], [-65, 645], [-200, 645], [70, 645], [-780, 1180]]) expect(inDistrict(x, z)).toBe(false);
+    for (const d of DISTRICTS) for (const s of STILL) expect(within(d, s.x, s.z)).toBe(0);
   });
   it('is filmed from the height it has', () => expect(ground.height(AWAKENING_SPOT.x + 4, AWAKENING_SPOT.z + 4)).toBeCloseTo(AWAKENING_SPOT.y, 1));
 });

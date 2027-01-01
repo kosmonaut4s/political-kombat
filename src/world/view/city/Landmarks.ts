@@ -28,6 +28,7 @@ import { MAST, mast, tent, tentLook } from './LandmarksTent';
 import { Figures } from './LandmarksFigures';
 import { lantern, twin } from './LandmarksTwins';
 import type { Frame, Layer, Shared } from './shared';
+import { SignalTower } from './SignalTower';
 
 const at = ({ x, z, turn }: Place, a: number, y: number, b: number): [number, number, number] => [x + Math.cos(turn) * a + Math.sin(turn) * b, y, z - Math.sin(turn) * a + Math.cos(turn) * b];
 const within = ({ cx, cz }: Chunk, p: { x: number; z: number }) => chunkOf(p.x) === cx && chunkOf(p.z) === cz;
@@ -62,6 +63,7 @@ export class Landmarks implements Layer {
   private readonly sails;
   private readonly horizon: Mesh; private readonly parliament: Mesh;
   private readonly figures: Figures;
+  private readonly signal: SignalTower;
   /** what is loaded, and how to get rid of it */
   private readonly there = new Map<string, { c: Chunk; group: Group; d: Disposer }>();
   /** Models that were made once. Their place on the graphics chip goes with their piece of the city, the numbers stay: making them takes longer than a picture may. */
@@ -73,7 +75,7 @@ export class Landmarks implements Layer {
     const { d, root } = this;
     root.userData.layer = true; s.world.add(root);
     this.fine = s.q.id !== 'LOW';
-    const stone = weather(d); this.figures = new Figures(d, s, root); this.figures.sharp = this.fine; this.festival = new Festival(d, s); this.show = new ColumnShow(d, s); this.art = columnArt(this.fine, s.q.anisotropy, later); this.column = columnLook(d, this.art, stone, this.show); root.add(this.festival.flying, this.show.flying);
+    const stone = weather(d); this.signal = new SignalTower(s, root); this.figures = new Figures(d, s, root); this.figures.sharp = this.fine; this.festival = new Festival(d, s); this.show = new ColumnShow(d, s); this.art = columnArt(this.fine, s.q.anisotropy, later); this.column = columnLook(d, this.art, stone, this.show); root.add(this.festival.flying, this.show.flying);
     this.look = landmarkLook(d, s, stone); this.shown = { gate: landmarkLook(d, s, stone, this.festival), house: parliamentLook(d, s, stone, this.festival) }; this.square = squareLook(d, s, stone); this.concert = squareLook(d, s, stone, true); this.dome = { frame: domeLook(d, s), glass: paneLook(d, s), guests: guestLook(d, s) }; this.cloth = flagLook(d, s); this.warm = spillLook(d, this.festival); this.sails = tentLook(d, s); this.sharpen();
     const speck = d.add(new Shape().slab(0.01, 0.01, -60, -59.99).done()), column = new Mesh(speck, this.column); this.first = new Mesh(speck, this.square); this.first.add(column, ...this.figures.trial(speck)); this.first.receiveShadow = column.receiveShadow = true; this.first.frustumCulled = column.frustumCulled = false; this.root.add(this.first);
     this.horizon = new Mesh(this.model('far', far), farLook(d, s, this.eye, this.show)); this.horizon.frustumCulled = false; root.add(this.horizon);
@@ -125,7 +127,7 @@ export class Landmarks implements Layer {
       const map = canvasTexture(d, 1024, 64, (x, w, h) => { x.fillStyle = '#000'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; x.font = '700 46px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('K O N Z E R T H A U S   B E R L I N', w / 2, h / 2 + 2, w - 40); });
       put(new PlaneGeometry(15, 0.94).rotateY(Math.PI / 2).translate(32.3, 18.15, -0.25), d.add(new MeshBasicMaterial({ map, color: '#ffc27a', transparent: true, depthWrite: false, blending: AdditiveBlending })), HALL);
     }
-    if (within(c, SIGNAL_TOWER)) put(this.model('signal tower', signalTower), this.look, SIGNAL_TOWER, 0, true);
+    if (within(c, SIGNAL_TOWER)) this.signal.stand(put(this.model('signal tower', signalTower), this.look, SIGNAL_TOWER, 0, true), groundAt(c, SIGNAL_TOWER.x, SIGNAL_TOWER.z));
     if (within(c, MAST)) { put(this.model('tent', tent), this.sails, MAST, 0); put(this.model('mast', mast), this.look, MAST); }
     for (const b of BOARDS) if (within(c, b)) {
       const quiet = isQuiet(b), y = groundAt(c, b.x, b.z);
@@ -137,17 +139,17 @@ export class Landmarks implements Layer {
     const t = this.there.get(key); if (!t) return;
     t.d.dispose(); t.group.removeFromParent(); this.there.delete(key);
     if (within(t.c, GATE)) this.spilt = []; if (within(t.c, REICHSTAG)) this.parliament.visible = true;
-    if (within(t.c, COLUMN)) this.show.uniforms.uNear.value = 0;
+    if (within(t.c, COLUMN)) this.show.uniforms.uNear.value = 0; if (within(t.c, SIGNAL_TOWER)) this.signal.stand(null);
   }
   update(f: Frame) {
     if (this.first.parent && ++this.seen > 3) this.first.removeFromParent();
-    this.queue.shift()?.(); this.eye.value.copy(f.lens.position); this.figures.update(f.lens.position); this.festival.update(f); this.show.update(f);
+    this.queue.shift()?.(); this.eye.value.copy(f.lens.position); this.figures.update(f.lens.position); this.festival.update(f); this.show.update(f); this.signal.update(f);
   }
   /** The light on the ground lies in the mirror itself. */
   hidden() { return this.spilt; }
   dispose() {
     for (const key of [...this.there.keys()]) this.remove(key);
     for (const g of this.models.values()) g.dispose(); for (const p of Object.values(this.art)) p.value.dispose();
-    this.figures.dispose(); this.d.dispose(); this.root.removeFromParent();
+    this.figures.dispose(); this.signal.dispose(); this.d.dispose(); this.root.removeFromParent();
   }
 }
