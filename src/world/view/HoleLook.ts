@@ -125,13 +125,14 @@ export function barLook(d: Disposer, { uniforms: { uTime, uGlow, uHaze }, around
       #include <fog_pars_fragment>
       ${RAGGED} ${THROUGH} ${NOISE} ${GLOW_GLSL} ${DUSK_GLSL} ${AROUND_GLSL} ${RELIEF} ${HUE}
       void main() {
-        opening(); vec3 m = texture2D( tStamp, vUv ).rgb, n = normalize( vN ), to = normalize( cameraPosition - modelMatrix[ 3 ].xyz - vSpot ); n = relief( vSpot - uHole.xyz, vUv, n, ( m.rg * 2.0 - 1.0 ) * vec2( 1.6, -1.6 ) );
+        opening(); vec3 m = texture2D( tStamp, vUv ).rgb, n = normalize( vN ), to = normalize( cameraPosition - modelMatrix[ 3 ].xyz - vSpot ); n = relief( vSpot - uHole.xyz, vUv, n, ( m.rg * 2.0 - 1.0 ) * vec2( 1.15, -1.15 ) );
         // it was cast: no face of it is quite even, and that is what makes metal of it
         vec3 q = vP * 7.0; n = normalize( n + 0.2 * ( vec3( noise( q ), noise( q + 19.0 ), noise( q + 41.0 ) ) - 0.5 ) + 0.07 * ( vec3( noise( q * 5.0 ), noise( q * 5.0 + 19.0 ), noise( q * 5.0 + 41.0 ) ) - 0.5 ) ); vec3 r = reflect( - to, n ), g = glowAt( vSpot.xz + n.xz * 0.8 ), tint = vec3( 1.0, 0.6, 0.15 );
         float rim = pow( clamp( 1.0 - dot( n, to ), 0.0, 1.0 ), 4.0 ), line = ( r.y - 0.14 ) * 4.5, low = max( 0.0, uHole.y - vSpot.y ); vec4 city = cityIn( vSpot + modelMatrix[ 3 ].xyz, r, 2.4 ); vec3 seen = mix( mix( g * 0.6 + uHaze * 0.5, vec3( 0.07, 0.06, 0.15 ) + uHaze * 0.7, smoothstep( -0.1, 0.5, r.y ) ), city.rgb, city.a );
         vec3 c = vec3( 0.3, 0.14, 0.02 ) * dusk( n, g, 0.3, 0.9 ) * 2.0 + tint * ( seen * mix( 0.9, 1.15, rim ) + 0.8 * exp( - line * line * 2.0 ) * ( 0.3 + 0.7 * smoothstep( 0.2, 0.9, sin( atan( r.z, r.x ) * 5.0 ) ) ) + 0.5 * smoothstep( 0.72, 0.95, r.y ) + 0.05 * smoothstep( -0.2, 0.9, r.y ) ) + tint * vec3( 0.8, 0.85, 1.0 ) * 2.4 * pow( max( dot( r, vec3( -0.465, 0.788, 0.404 ) ), 0.0 ), 70.0 );
         // now and then a glint runs over it, so that nobody misses it
-        float run = fract( uNowT * 0.33 + vSpot.x * 0.13 ) * 5.0 - 1.0; c += tint * ( 0.05 + 1.7 * exp( - 90.0 * pow( abs( vP.x + vP.y * 0.5 - run ), 2.0 ) ) * ( 1.0 - uStill ) ) * vOwn; c += tint * GOLD * uLit.x * 0.3 * ( low > 0.0 ? 1.0 : 0.0 ) * ( 0.6 - 0.4 * n.y );
+        // dust and soot stay in the stamp, and what stands out is rubbed bright
+        c *= mix( 0.34, 1.12, smoothstep( 0.1, 0.85, m.b ) ); float run = fract( uNowT * 0.33 + vSpot.x * 0.13 ) * 5.0 - 1.0; c += tint * ( 0.05 + 1.7 * exp( - 90.0 * pow( abs( vP.x + vP.y * 0.5 - run ), 2.0 ) ) * ( 1.0 - uStill ) ) * vOwn; c += tint * GOLD * uLit.x * 0.3 * ( low > 0.0 ? 1.0 : 0.0 ) * ( 0.6 - 0.4 * n.y );
         gl_FragColor = vec4( c, 1.0 );
         #include <fog_fragment>
       }`,
