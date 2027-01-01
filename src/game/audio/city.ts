@@ -7,7 +7,8 @@ export type CityId =
   | 'wind' | 'draught' | 'rain' | 'leaves' | 'roof' | 'traffic' | 'crowd' | 'water' | 'crickets' | 'neon' | 'vent' | 'stall' | 'rotor'
   | 'moto' | 'bike' | 'scooter' | 'tyres' | 'taxi' | 'rails' | 'boat' | 'patrol' | 'start' | 'brake'
   | 'car' | 'bus' | 'flyer' | 'sbahn' | 'siren' | 'tram' | 'station' | 'clock' | 'pigeons' | 'beep' | 'sayM' | 'sayF' | 'laughM' | 'laughF' | 'boom' | 'crackle'
-  | 'holo' | 'factory' | 'throng' | 'grid' | 'advert' | 'clank' | 'hall' | 'metro' | 'steps' | 'whine' | 'doors' | 'warn' | 'horn' | 'squeal';
+  | 'holo' | 'factory' | 'throng' | 'grid' | 'advert' | 'clank' | 'hall' | 'metro' | 'steps' | 'whine' | 'doors' | 'warn' | 'horn' | 'squeal'
+  | 'cobble' | 'plate' | 'glide';
 
 interface Recipe {
   /** of a loop without the overlap for its seam */
@@ -468,6 +469,31 @@ export const CITY: Record<CityId, Recipe> = {
     seconds: 3.4, variants: 2, level: 0.2, rate: 22050, room: 'hall', build(b, _, variant) {
       const f = variant ? 0.88 : 1; for (const [hz, gain] of [[2210, 0.2], [2950, 0.1], [4120, 0.05]] as const) b.tone({ f: [[0, hz * f * 1.03], [2, hz * f], [2.9, hz * f * 0.93]], dur: 2.9, gain, shape: 'swell', attack: 1.5, vib: [11, 14], wet: 0.4 });
       b.noise({ colour: 'pink', dur: 3, gain: 0.3, shape: 'swell', attack: 1.4, bp: [[0, 900], [3, 380]], q: 0.8, wet: 0.3 });
+    },
+  },
+  // ------------------------------------------------ below the own feet
+  // a shoe on old round stones, wet from the rain: the heel finds one of them, the tread slips off the next
+  cobble: {
+    seconds: 0.3, variants: 6, level: 0.2, rate: 32000, build(b) {
+      const r = b.rng, k = r.range(0.88, 1.14), late = r.range(0.055, 0.09);
+      b.tone({ type: 'triangle', f: sweep(240 * k, 110 * k, 0.02), dur: 0.06, gain: 0.9, attack: 0.0008 }); b.noise({ dur: 0.02, gain: 0.8, bp: sweep(1500 * k, 800 * k, 0.014), q: 1.6, attack: 0.0004 });
+      b.tone({ type: 'triangle', at: late, f: sweep(330 * k, 190 * k, 0.014), dur: 0.035, gain: 0.45, attack: 0.001 }); b.noise({ colour: 'pink', at: late, dur: 0.05, gain: 0.5, bp: 900 * k, q: 1.2, attack: 0.002 });
+      taps(b, 0.26, { count: 8, gain: 0.25, low: 1400, high: 5200, long: 0.012, q: 2, from: 0.03, late: 1.6 });
+    },
+  },
+  // on a plate of metal with nothing below it: it gives a little and rings
+  plate: {
+    seconds: 0.5, variants: 6, level: 0.2, rate: 32000, build(b) {
+      const k = b.rng.range(0.94, 1.07); b.tone({ type: 'triangle', f: sweep(190 * k, 120 * k, 0.03), dur: 0.11, gain: 0.9, attack: 0.001 }); b.noise({ dur: 0.016, gain: 0.7, bp: 1900 * k, q: 1.3, attack: 0.0004 });
+      for (const [f, dur, gain] of [[352, 0.34, 0.3], [571, 0.26, 0.2], [883, 0.18, 0.12], [1460, 0.1, 0.07]] as const) b.tone({ f: f * k * b.rng.range(0.99, 1.01), dur, gain, attack: 0.001 });
+    },
+  },
+  // the light of the kerb in whoever runs along it. The game turns it up and higher while it gathers
+  glide: {
+    seconds: 6.3, variants: 1, level: 0.03, rate: 32000, loop: true, build(b, dur) {
+      hum(b, dur, [[220, 0.2], [220.6, 0.18], [330, 0.1]], { type: 'sawtooth', lp: 1500, am: [beat(7, dur), 0.3] }); hum(b, dur, [[440, 0.1], [660.5, 0.06], [1320, 0.025]]);
+      b.noise({ colour: 'pink', dur, gain: 0.12, shape: 'hold', attack: 0.01, bp: 3600, q: 4 });
+      taps(b, dur, { count: 90, gain: 0.3, low: 2600, high: 8200, long: 0.014, q: 3 });
     },
   },
 };

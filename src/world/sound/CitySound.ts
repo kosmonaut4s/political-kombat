@@ -9,6 +9,7 @@ import { type Cab, isCar, isHull, isSky, type KerbRide, type Ride, type SkyRide 
 import { drift, type Mood, moodAt } from './quarters';
 import { heard, LoopMusic } from './roofMusic';
 import { type Body, near, Surroundings } from './Surroundings';
+import { onCobbles } from './underfoot';
 
 /** Voices at once, all together: usually, and on a weak device. So many of them are kept for what comes and goes. */
 const MOST = 14, LEAN = 9, SPARE = 5;
@@ -78,6 +79,8 @@ export interface CitySoundOptions {
   vehicles?(): readonly Vehicle[];
   /** how much of the city sounds there, from 0 to 1: a district that sleeps has wind and rain only */
   lively?(x: number, z: number): number;
+  /** the light that the player has gathered on the line in the kerb, 0 to 1 */
+  light?(): number;
   /** how high up the listener is, and the time of the city: for the parties on the roofs */
   at?(): { y: number; time: number };
   /** where somebody plays the same music down in the street */
@@ -151,10 +154,17 @@ export class CitySound {
     this.want('traffic', busy * mood.traffic * (0.45 + 0.45 * road.level) * sway(5)); this.want('crowd', busy * 0.9 * crowd.level);
     this.want('throng', busy * 0.8 * mood.throng * (1 - 0.7 * crowd.level) * sway(6)); this.want('factory', busy * 0.75 * mood.factory * sway(7)); this.want('grid', busy * 0.6 * mood.grid * sway(8));
     this.want('neon', busy * 0.6 * mood.light * neon.level, neon); this.want('holo', busy * 0.6 * mood.light * screen.level, screen); this.want('water', busy * water.level, water); this.want('stall', busy * 0.9 * stall.level, stall); this.want('vent', busy * 0.6 * vent.level, vent);
+    const light = this.o.light?.() ?? 0; this.want('glide', busy * 0.6 * light, undefined, 0.65 + 0.55 * light, true);
     const moved = Math.hypot(x - this.x, z - this.z) / s; this.x = x; this.z = z;
     this.ride(desk, s); this.motors(desk, s); this.others(desk, s); this.fly(desk, s); this.settle(desk);
     // nobody drives past, rings or calls at a memorial
     if (busy > 0.5) { this.drive(desk, s); this.rare(desk, s, moved); this.people(desk, s); }
+  }
+
+  /** A foot of the player comes down at a height of `y`. false where the ground has no sound of its own, or that is still on its way. */
+  tread(x: number, y: number, z: number, gain: number, pan: number, rate: number): boolean {
+    const desk = this.open(), { ground } = this.o; if (!desk || Math.abs(y - (ground.height(x, z) ?? Infinity)) > 0.4 || !onCobbles(ground, x, z)) return false;
+    return this.shot(desk, 'cobble', { gain, pan, rate, first: true });
   }
 
   /** The bell of the tram that the player drives. */

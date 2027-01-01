@@ -13,6 +13,7 @@ import { type Body, Surroundings } from '@/world/sound/Surroundings';
 import { CitySound, type CitySoundOptions, type Vehicle } from '@/world/sound/CitySound';
 import { CAST } from '@/world/people/cast';
 import { drift, type Mood, moodAt, QUARTERS } from '@/world/sound/quarters';
+import { onCobbles } from '@/world/sound/underfoot';
 import type { Cab } from '@/world/play/seat';
 
 const DIR = 'public/assets/world/', list = (JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string> }).chunks;
@@ -120,6 +121,18 @@ describe('the sounds of the city', () => {
     expect(cars[0].begin + PASS / cars[0].playbackRate.value).toBeGreaterThan(5.8); expect(cars[0].begin + PASS / cars[0].playbackRate.value).toBeLessThan(6.2);
     // it comes from the west; whoever looks south has that on the right
     const pan = (cars[0].to as Node).to!.pan.calls; expect(pan[0][1]).toBeGreaterThan(0.4); expect(pan.at(-1)![1]).toBeLessThan(-0.4);
+  });
+  it('hum in whoever gathers light on the kerb, louder and higher the more there is, and never at the memorial', async () => {
+    let light = 0; const o = open({ light: () => light }), hum = () => o.c.on().find((m) => m.id === 'glide'); await stay(o, 2, () => [120, 300]); expect(hum()).toBeUndefined();
+    light = 0.4; await stay(o, 1, () => [120, 300]); const { level } = hum()!, rate = hum()!.playbackRate.calls.at(-1)?.[1] ?? hum()!.playbackRate.value; expect(level).toBeGreaterThan(0);
+    light = 1; await stay(o, 1, () => [120, 300]); expect(hum()!.level).toBeGreaterThan(level); expect(hum()!.playbackRate.calls.at(-1)![1]).toBeGreaterThan(rate);
+    light = 0; await stay(o, 1, () => [120, 300]); expect(hum()?.level ?? 0).toBe(0);
+    const q = open({ light: () => 1 }); await stay(q, 5, () => [-60, 560]); expect(names(q.c.made)).not.toContain('glide');
+  });
+  it('have old stones below the feet in some side streets only, and only for who stands on them', async () => {
+    const [x, z] = [143, -521], y = ground.height(x, z)!, o = open(); expect(onCobbles(ground, x, z)).toBe(true); expect(onCobbles(ground, 120, 300)).toBe(false); expect(onCobbles(ground, ...START)).toBe(false);
+    await stay(o, 1, () => [x, z]); expect(o.s.tread(x, y, z, 0.7, 0, 1)).toBe(false); await Promise.resolve(); await Promise.resolve(); // the first step fetches it
+    expect(o.s.tread(x, y, z, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('cobble'); expect(o.s.tread(x, y + 3, z, 0.7, 0, 1)).toBe(false); expect(o.s.tread(120, ground.height(120, 300)!, 300, 0.7, 0, 1)).toBe(false);
   });
   it('let the nearest of the others be heard walking, as fast as they do', async () => {
     const p = { x: 0, z: 334 }, o = open({ people: () => [p] }); await stay(o, 10, () => [0, 330], (t) => { p.x = Math.sin(t / 3) * 4; });
