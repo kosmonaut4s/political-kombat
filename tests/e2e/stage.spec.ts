@@ -96,8 +96,14 @@ test('selection: whoever is chosen shows themselves first, and nobody has to wai
   await confirm.click(); await expect(stamps).toHaveCount(1);
   await expect.poll(() => seen(page, 1), up).toBe(true);
   // the second one is on their way out of this screen: that can be taken back, waited for or cut short
-  await confirm.click(); await expect(stamps).toHaveCount(2); expect(await hash()).toBe('#/auswahl');
-  await page.keyboard.press('Escape'); await expect(stamps).toHaveCount(1);
+  // all of it inside the page: without a graphics card the way there and back takes longer than the figure shows itself
+  expect(await confirm.evaluate(async (button: HTMLElement) => {
+    const tick = () => new Promise((yes) => { setTimeout(yes, 0); }), now = () => `${[...document.querySelectorAll('.card-stamp')].length} ${location.hash}`;
+    button.click(); await tick(); const going = now();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); await tick();
+    return [going, now()];
+  })).toEqual(['2 #/auswahl', '1 #/auswahl']);
+  await expect(stamps).toHaveCount(1);
   await page.waitForTimeout(1600); expect(await hash()).toBe('#/auswahl');
   await confirm.click(); await expect.poll(hash).toBe('#/ort');
   await page.keyboard.press('Escape'); await expect.poll(() => seen(page, 0), up).toBe(true);

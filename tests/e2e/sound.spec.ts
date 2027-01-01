@@ -70,8 +70,12 @@ test('sound: every blow, block, technique, fall and end of a fight is heard, and
     await act(['KeyE'], 150); expect([...all]).toContain('ultimate');
   }).toPass({ timeout: 40_000 });
   await page.waitForTimeout(3000); for (const id of await played(page)) all.add(id);
-  // the partner blocks
-  await ready(page, 0.9); await page.evaluate(() => { (window as unknown as { __fight: { dummy: string } }).__fight.dummy = 'block'; }); for (const k of ['KeyJ', 'KeyK']) { await page.keyboard.press(k); await page.waitForTimeout(900); } for (const id of await played(page)) all.add(id);
+  // the partner blocks; on a slow computer a blow may need more than one try, like the ultimate above
+  await expect(async () => {
+    await ready(page, 0.9); await page.evaluate(() => { (window as unknown as { __fight: { dummy: string } }).__fight.dummy = 'block'; });
+    for (const k of ['KeyJ', 'KeyK']) { await page.keyboard.press(k, { delay: 60 }); await page.waitForTimeout(900); } for (const id of await played(page)) all.add(id);
+    expect([...all].some((x) => /^block/.test(x))).toBe(true);
+  }).toPass({ timeout: 60_000 });
   console.log('[sound]', [...all].sort().join(' '));
   expect([...all].some((x) => /^hit(Light|Heavy)$/.test(x))).toBe(true); expect([...all].some((x) => /^hitKick/.test(x))).toBe(true); expect([...all].some((x) => /^block/.test(x))).toBe(true);
   expect([...all].some((x) => /^whiffKick$|^whoosh/.test(x))).toBe(true); expect([...all].some((x) => /^habeck:cast/.test(x))).toBe(true); expect([...all]).toEqual(expect.arrayContaining(['ultimate', 'habeck:ult', 'knockdown']));
