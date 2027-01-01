@@ -101,6 +101,8 @@
 * **Höhepunkt am Potsdamer Platz:** Bei 14 von 14 steigt eine 58 m hohe Ampel aus Licht über den Turm, geht von Rot über Gelb auf Grün, zerspringt und regnet herab, während der Code über das ganze Viertel läuft. Mit reduzierter Bewegung langsam und ohne Zerspringen
 * **Anzeige:** Karte, Minikarte, „Dein Licht“ und „Dein Berlin“ zeigen, was erkundet ist
 * **Ruhig, wo es ruhig sein soll:** An Orten der Stille keine Muster und keine Show. Mit reduzierter Bewegung nur ein warmer Schimmer ohne Wackeln
+* **Offline-Spielen nach dem ersten Besuch:** Auch die Figuren, die das bewegte Hauptmenü beim allerersten Besuch lädt, bleiben jetzt für das Spielen ohne Verbindung auf dem Gerät
+* **Hinweise und Quellen:** Die Lizenztexte der Passanten und der Heldenteile öffnen sich auch im fertigen Spiel, der Lizenztext der Schrift Barlow und die Quelle des goldenen Widders sind ergänzt
 
 ## 0.19.0 – 1. Januar 2027
 

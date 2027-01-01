@@ -26,6 +26,9 @@ export function reloadOnce(): boolean {
   return true;
 }
 
+/** What the page has loaded before its first worker was there is asked for again, so that it is kept as well. It still lies with the browser and hardly comes over the line twice. One after the other and each to its end: a worker with an answer that nobody reads never makes way for the next version. The same files as `runtimeCaching` in vite.config.ts. */
+const keep = async () => { for (const { name } of performance.getEntriesByType('resource')) if (/\/assets\/((characters|story|textures|audio)\/|i18n\.|[^/]*-(latin-ext|cyrillic)-)/.test(name)) await fetch(name).then((r) => r.blob()).catch(() => undefined); };
+
 /** Registers the service worker of the production build. Embedded pages must not install one. */
 export function startPwa() {
   // a page that has been open since before an update may ask for a part of the game that is not on the server any more
@@ -36,7 +39,7 @@ export function startPwa() {
   sw.addEventListener('message', (e) => { if (e.data === 'pk:who') e.ports[0]?.postMessage('me'); });
   sw.startMessages();
   // the first worker of all takes over a page that is just as new; every later one brings another version, maybe at the wish of another tab
-  sw.addEventListener('controllerchange', () => { if (applying) location.reload(); else if (returning) offer(() => { reloadOnce(); }); });
+  sw.addEventListener('controllerchange', () => { if (applying) location.reload(); else if (returning) offer(() => { reloadOnce(); }); else void keep(); });
 
   const register = async () => {
     // updateViaCache 'none': the worker script itself is always fetched fresh,
