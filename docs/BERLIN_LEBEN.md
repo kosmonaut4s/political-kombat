@@ -101,3 +101,14 @@ Gemessen am 30.12.2026 auf einer RTX 2070 SUPER, 1920 × 1080, Blick über den P
 | während der Verwandlung | 3,6 bis 5,4 ms | 1,9 bis 2,3 ms |
 
 Beim Laden eines Stücks der Stadt kostet die Lichtkarte einmalig 12 bis 18 ms. Nicht gemessen: Handys und schwächere Grafikkarten.
+
+**Zweites Viertel, gemessen am 1.1.2027** (RTX 5070 Ti, 1600 × 900, Arbeitszeit der Grafikkarte je Bild, Mitte aus 200 Bildern, `EXT_disjoint_timer_query_webgl2`):
+
+| Ort | vorher NIEDRIG / MITTEL / HOCH | dunkel | hell |
+|---|---|---|---|
+| Alte Ampel | 3,8 / 5,8 / 5,4 ms | 3,8 / 3,9 / 4,8 ms | 3,7 / 3,5 / 6,8 ms |
+| Potsdamer Platz, Süden | 3,7 / 6,4 / 6,3 ms | 3,9 / 3,7 / 4,8 ms | 3,6 / 3,7 / 6,2 ms |
+| Leipziger Platz | 4,0 / 5,1 / 6,6 ms | 4,2 / 4,0 / 6,5 ms | 4,2 / 4,0 / 6,1 ms |
+| Alexanderplatz (unverändert, zum Vergleich) | 4,1 / 5,5 / 5,6 ms | – | 3,9 / 3,8 / 6,8 ms |
+
+Während des Höhepunkts am Leipziger Platz: 4,1 / 4,1 / 6,4 ms. Auf der Karte liefen gleichzeitig andere Programme. Auch der unveränderte Alexanderplatz schwankt deshalb um bis zu 1,7 ms; kleinere Unterschiede sagen nichts aus. Ein Mehraufwand ist nicht zu erkennen. Nicht gemessen: Handys und schwächere Grafikkarten.
