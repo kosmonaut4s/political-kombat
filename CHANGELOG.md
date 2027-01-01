@@ -2,6 +2,7 @@
 
 ## 0.20.0 – in Arbeit
 
+* **Baustelle (nur beim Entwickeln):** sechs Felder mit Zahlen (offen, geplant, im Bau, fertig, jetzt testen, abgenommen), Suche und Bereiche, eine Testrunde von Ort zu Ort und Meldungen mit Bild, Stelle und Grafikstufe. Die Antworten gehen an den Entwicklungsserver statt an den Spielserver, der nur zehn in der Stunde annimmt. Ob etwas schon im Spiel ist, stellt die Tafel selbst am Commit fest.
 * **Die Lichtlinie am Bordstein hat drei Aufgaben:** Sie zeigt den Weg (grün, mit Lichtern, die zum Ziel laufen; ohne Ziel zur nächsten Stelle, die noch dunkel ist, bis 320 m), sie pocht rot im Umkreis von 34 m um einen Gegner, den man noch nicht besiegt hat, und sie macht Läufer schneller: nach einer Sekunde auf der Linie bis zu 45 %. Nur zu Fuß, nur wo die Stadt Strom hat, nicht an Orten der Stille
 * **Neuer Boden:** Asphalt, Mosaik, Großsteinpflaster, Abrieb und Metallplatten aus fünf freien Fotomaterialien (CC0, 2,9 MB auf HOCH und ULTRA, sonst 1,1 MB), berechnet wie bisher, wenn ein Bild fehlt. Kopfsteinpflaster in kleinen Straßen und unter aufgebrochenem Asphalt
 * **Technik im Boden:** Metallmodule mit Licht von unten, Leuchtsteine im Bordstein, Lichtpunkte in den Fahrbahnstrichen (ab MITTEL)
