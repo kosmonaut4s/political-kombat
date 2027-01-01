@@ -2,6 +2,8 @@
 
 ## 0.21.0 – in Arbeit
 
+* **Nasse Hauswände, die spiegeln:** Putz, Ziegel, Steinplatten und Blech zeigen die Lichter der Straße aus dem Umgebungsbild, das bisher nur die Fenster benutzten: schwach von vorn, stark im flachen Winkel, schärfer, wo Wasser herunterläuft. Die Wasserspuren sind dunkler. Glatte Steinplatten glänzen auch trocken, Körner unter Pixelgröße glätten sich, damit nichts glitzert. An Gedenkorten bleibt der Glanz schwach. Das Spiegelbild der Straße gibt es auf HOCH und ULTRA; auf MITTEL glänzt die Wand mit Himmel und Straßenlicht, NIEDRIG bleibt unverändert
+* **Schwarzes Glas über den Läden, Beton unter den Balkonen:** Das Band über den Schaufenstern spiegelt. Unter Balkonen lag bisher eine einfarbige Leuchtfläche, jetzt Beton mit Flecken und Lampen darin
 * **Der Brunnen am Alexanderplatz ist zu hören:** Aufnahmen von drei echten Springbrunnen, lauter, je näher man kommt, bis etwa 45 Meter vom Rand. Er klingt nur, solange Wasser läuft, also erst nach der Reparatur
 * **Schritte auf Gras:** Auf Wiesen klingen die eigenen Schritte nach nassem Gras, in sechs Fassungen. Wo ein Grünstreifen über einer Metallplatte am Bordstein liegt, klingt es jetzt nach Gras, wie man es sieht, und nicht mehr nach Metall
 * **Karte: Nichts liegt mehr aufeinander:** Die Kreise der Viertel, die Stellen zum Reparieren und das Stadtereignis bekommen ihren Platz jetzt zusammen mit allen anderen Zeichen. Vorher berührten sich bei mittlerer Größe bis zu 47. Der Kreis eines Viertels rückt unter den Platz, wenn er sonst den eigenen Pfeil verdeckt

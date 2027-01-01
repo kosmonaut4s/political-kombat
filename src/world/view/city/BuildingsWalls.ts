@@ -110,6 +110,8 @@ vec3 wlTrim( vec3 base ) {
   int which = wlLook(); float lum = dot( vTone, vec3( 0.3, 0.5, 0.2 ) );
   return which == ${LOOK.old} || which == ${LOOK.baroque} ? ( lum > 0.21 ? base * 0.6 : mix( vec3( 0.27, 0.255, 0.22 ), base * 1.6, 0.35 ) ) : which == ${LOOK.brick} ? ( lum > 0.15 ? vec3( 0.16, 0.08, 0.065 ) : base * 1.18 ) : base * 1.1;
 }
+/** Rain on the wall, from 0 to 1, and which way its surface leans below that; wlWall leaves both for wlWet. */
+float wlDamp = 0.0, wlGloss = 0.0; vec2 wlBump = vec2( 0.0 );
 /** What the wall is made of: gets the colour of the house and gives back that of the pixel, before the windows are cut into it. */
 vec3 wlWall( PkWall F, vec3 base ) {
   int look = F.look, which = wlLook(), layer = int( vForm.w + 0.5 ); vec4 made = uWlMade[ which * 4 ], rel = uWlMade[ which * 4 + 1 ], crown = uWlMade[ which * 4 + 2 ];
@@ -215,6 +217,12 @@ vec3 wlWall( PkWall F, vec3 base ) {
     base *= ( 0.9 + 0.2 * hash( vec3( floor( q ), seed ) ) ) * ( 1.0 - 0.5 * max( within( e.x, 0.01, w.x ), within( e.y, 0.01, w.y ) ) );
   }
   base = wlStuff( layer, at, pkDx, pkDy, base ); gloss = max( gloss, wlShine + polish ); base *= lit * wlLight( lean + wlLean, y );
+  #ifndef PLAIN
+  // the rain comes at a slant: it reaches a wall in patches, runs down it in tracks and splashes up from the pavement. Below the eaves and below what stands forward the wall stays dry. Wet stone is darker, glazed tiles and metal are not
+  wlBump = lean + wlLean; wlGloss = min( gloss, 1.0 ); float runs = texture2D( uGrain, vec2( at.x * 0.43 + seed * 0.37, y * 0.021 + vRnd.y ) ).b;
+  wlDamp = blind ? 0.0 : clamp( smoothstep( 0.38, 0.7, 0.62 * runs + 0.38 * far4.b + 0.16 * exp( - y * 0.3 ) ) * 0.8 + 0.2 * smoothstep( 0.3, 0.7, g.r ), 0.0, 1.0 ) * smoothstep( 0.4, 3.2, eaves - y ) * smoothstep( 0.35, 0.95, lit );
+  base *= 1.0 - 0.45 * wlDamp * ( 1.0 - wlGloss );
+  #endif
   // the light of the street does not reach far up, and bricks keep their red there
   base *= cloud * mix( vec3( 1.06, 1.0, 0.94 ), look == ${LOOK.brick} ? vec3( 0.9, 0.8, 0.82 ) : vec3( 0.62, 0.62, 0.74 ), smoothstep( 2.0, 26.0, y ) );
   // what is glazed or of metal shows the sky where the look glances along it, but not where the city is quiet
@@ -243,6 +251,17 @@ vec3 wlAge( PkWall F, float hole, vec3 base ) {
   return base;
 }
 vec3 wlNight( float y ) { return wlNightOn( vOut, y ); }
+#ifndef PLAIN
+/** The film of water on the wall shows the lights of the street, most of them where the look glances along it. Each grain of the wall turns it a little, so the picture breaks and runs down. hole is how much of the pixel is a window. */
+void wlWet( PkWall F, float hole, inout vec3 glow ) {
+  float sheen = max( wlDamp, wlGloss ), film = mix( 0.22, 1.0, sheen ) * ( 1.0 - hole ) * ( has( ${QUIET} ) ? 0.35 : 1.0 ); vec3 n = normalize( vOut + ( F.T * wlBump.x + vec3( 0.0, wlBump.y, 0.0 ) ) * 0.26 * ( 1.0 - smoothstep( 0.003, 0.02, F.px ) ) ); // grains that are finer than a pixel would glitter with each step
+  float flat1 = 1.0 - clamp( - dot( F.V, n ), 0.0, 1.0 ), fr = 0.24 + 0.76 * flat1 * flat1 * flat1; vec3 c = mirrored( vRay + cameraPosition, reflect( F.V, n ), mix( 3.6, 0.6, sheen ) + 1.2 * smoothstep( 0.0, 0.3, dot( wlBump, wlBump ) ), F.street );
+  // lamps and signs stand out of it far more than the dark walls across the street, as they do on the wet ground
+  // the sides of kiosks and containers are of dull metal
+  if ( vHouse.w == ${LOOK.canopy}.0 ) film *= 0.3;
+  glow += film * fr * min( c * ( 0.5 + 1.7 * smoothstep( 0.05, 0.7, max( c.r, max( c.g, c.b ) ) ) ), vec3( 1.1 ) );
+}
+#endif
 /** A house door that is closed, d from its middle: leaves of wood with panels, and light in the fan above them. Where somebody stands close the model stands in front of it. */
 void wlLeaf( vec2 d, vec2 size, vec2 w, vec4 door, float power, inout vec3 base, inout vec3 glow, float hole ) {
   float up = ( d.y + size.y ) / ( 2.0 * size.y ), fan = step( 1.0 - door.z, up ) * step( 0.01, door.z ), x = door.x > 1.0 ? abs( d.x ) - size.x * 0.5 : d.x, half1 = door.x > 1.0 ? size.x * 0.5 : size.x;

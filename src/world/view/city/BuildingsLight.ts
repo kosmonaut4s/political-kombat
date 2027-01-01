@@ -80,7 +80,7 @@ void ltParts( int matter, vec2 at, vec2 w, vec3 base, inout vec3 glow ) {
   // ledges of state and culture stand in the light that their wall has from below
   if ( matter != ${MATTER.balcony} && ( vHouse.w == ${LOOK.state}.0 || vHouse.w == ${LOOK.modern}.0 ) ) { float up = 0.8 * exp( - at.y / 13.0 ) * ( vOut.y < -0.5 ? 1.8 : vOut.y > 0.5 ? 0.2 : 1.0 ); glow += base * up * ( has( ${QUIET} ) ? vec3( 1.0, 0.66, 0.36 ) * 0.35 : own.z > 0.25 ? hue.rgb * hue.a * 1.7 * ( 0.45 + 0.55 * own.z ) : vec3( 0.0 ) ); }
   if ( vOut.y > -0.5 || has( ${QUIET} ) ) return; float kind = ltKind( own.x );
-  if ( matter == ${MATTER.balcony} ? own.z < 0.62 : at.y > 7.0 && ( kind == 1.0 || kind == 4.0 ) ) glow += hue.rgb * hue.a * ( matter == ${MATTER.balcony} ? vec3( 0.55 ) : 0.12 + 1.6 * base );
+  if ( matter == ${MATTER.balcony} ? own.z < 0.62 : at.y > 7.0 && ( kind == 1.0 || kind == 4.0 ) ) glow += hue.rgb * hue.a * ( matter == ${MATTER.balcony} ? base * ( 0.5 + 5.0 * exp( - 9.0 * ( fract( at.x / 1.5 ) - 0.5 ) * ( fract( at.x / 1.5 ) - 0.5 ) ) ) : 0.12 + 1.6 * base ); // lamps in the floor of concrete
 }
 /** A part that ltExtra.dress has put in front of a wall with a matter from OWN.light on: at is along it and up from the foot of the house, w the size of the pixel. Here: the crown on the roof of a tower, fins of light, the canopy over an entrance. */
 void ltPart( int matter, vec2 at, vec2 w, inout vec3 base, inout vec3 glow ) {

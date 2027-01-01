@@ -7,13 +7,17 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
-    version: '0.21.0', title: 'Brunnen und Gras zum Hören',
+    version: '0.21.0', title: 'Nasse Häuser, die spiegeln',
     points: [
+      'Nasse Hauswände spiegeln jetzt: Leuchtschilder, Lampen und Schaufenster von gegenüber liegen als Glanz auf Putz, Ziegeln und Steinplatten, am stärksten, wenn Du an der Wand entlangschaust. Regen läuft in dunklen Spuren herunter. Das Spiegelbild gibt es auf HOCH und ULTRA, auf MITTEL glänzt die Wand ohne Bild.',
+      'Das Band über den Läden ist jetzt schwarzes Glas. Unter den Balkonen siehst Du Beton mit Lampen darin statt einer einfarbigen Fläche.',
       'Der Brunnen der Völkerfreundschaft am Alexanderplatz rauscht und plätschert. Je näher Du kommst, desto lauter wird er. Solange er kaputt ist, bleibt er still: Bring ihm zuerst das Licht zurück.',
       'Auf Wiesen klingen Deine Schritte weich und nass. Auf den Wegen daneben bleiben sie hart.',
+      'Auf der Karte liegt kein Zeichen mehr auf einem anderen. Viertel, Reparaturen und das Stadtereignis bekommen jedes seinen eigenen Platz.',
       'Am Himmel blitzen keine schwarzen Dreiecke mehr auf, wenn Du über die Dächer fliegst.',
     ],
     places: [
+      { id: 'nasse-haeuser', x: 2444, z: 881, heading: 2.63, title: 'Nasse Wände', text: 'Stell Dich nah an eine Hauswand und schau an ihr entlang die Straße hinunter. Siehst Du die Lichter von gegenüber im Glanz? Schau dann hoch zu den Balkonen.' },
       { id: 'klang-brunnen', x: 2387, z: -259, heading: -1.57, title: 'Brunnen hören', text: 'Geh auf den Brunnen zu und wieder weg. Wird das Wasser lauter und leiser? Bleibt es still, ist er noch nicht repariert.' },
       { id: 'klang-gras', x: -34, z: 328, heading: 1.57, title: 'Schritte auf Gras', text: 'Lauf geradeaus vom Weg auf die Wiese. Hörst Du, wie die Schritte weich werden?' },
     ],
