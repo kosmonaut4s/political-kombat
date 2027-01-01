@@ -1,3 +1,4 @@
+import { locale } from '@/i18n';
 import { type CSSProperties, type ReactNode, useRef, useState } from 'react';
 import { audio } from '@/game/audio/AudioManager';
 import { useT } from '@/hooks/useT';
@@ -41,7 +42,7 @@ export function Look({ item }: { item: string }) {
   return <span className="grid size-12 shrink-0 place-items-center border border-edge bg-ink/70 text-2xl" style={typeof look === 'string' ? undefined : look} aria-hidden="true">{typeof look === 'string' ? look : ''}</span>;
 }
 export const nameOf = (items: readonly Item[], id: string): string => items.find((i) => i.id === id)?.name ?? id;
-export const day = (ms: number): string => new Date(ms).toLocaleString([], { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+export const day = (ms: number): string => new Date(ms).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 export const Stars = ({ of }: { of: Reputation | null | undefined }) => { const t = useT(); return <span className="text-gold">{of?.stars ? `★ ${of.stars.toFixed(1)} (${of.n})` : t('noch ohne Bewertung')}</span>; };
 export const Bar = ({ share }: { share: number }) => <span className="mt-1 block h-2 bg-paper/15" aria-hidden="true"><i className="block h-full bg-gold" style={{ width: `${Math.max(0, Math.min(1, share)) * 100}%` }} /></span>;
 export const Row = ({ children, testid }: { children: ReactNode; testid?: string }) => <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-edge py-2" data-testid={testid}>{children}</li>;

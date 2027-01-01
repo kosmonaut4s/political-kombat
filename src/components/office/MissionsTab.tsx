@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/hooks/useT';
+import { seconds } from '@/i18n';
 import { type Mission, type MissionType, type Reply, wrong } from '@/services/economy';
 import { loadMissions, NEW_DRAFT, read, send, useEconomy } from '@/store/economy';
 import { dutyOf, goalOf } from '@/world/guide/duties';
@@ -19,7 +20,7 @@ function MissionCard({ m, city, desk, children }: { m: Mission; city?: City; des
       <p className="text-[1.08rem] leading-tight font-semibold wrap-anywhere">{m.title}</p>
       {m.text && <p className="mt-1 text-[0.95rem] whitespace-pre-wrap wrap-anywhere">{m.text}</p>}
       <p className="mt-1 text-[0.9rem]"><b className="text-gold">{t('{n} Credits', { n: m.reward })}</b> · {t('{n} von {all} Plätzen frei', { n: m.left, all: m.slots })} · {t('{n} Minuten Zeit', { n: m.minutes })}{m.seconds ? ` · ${t('Strecke in {n} s', { n: m.seconds })}` : ''}{m.wins ? ` · ${t('Siege: {n}', { n: m.wins })}` : ''}{m.winners ? ` · ${t('Bezahlte Plätze: {n}', { n: m.winners })}` : ''}{m.state === 'PUBLISHED' ? ` · ${t('bis {until}', { until: day(m.until) })}` : ''}{goal && here ? ` · ${t('{n} m entfernt', { n: Math.round(Math.hypot(goal.x - here.x, goal.z - here.z)) })}` : ''}</p>
-      {part && !m.mine && <p className="mt-1 text-[0.9rem] text-gold" data-testid="mission-seen">{t('Orte: {n} von {all}', { n: part.seen.filter(Boolean).length, all: part.seen.length })}{part.time !== null && ` · ${(part.time / 1000).toFixed(1)} s`}{['ACCEPTED', 'IN_PROGRESS'].includes(part.state) && ` · ${t('bis {until}', { until: day(part.until) })}`}</p>}
+      {part && !m.mine && <p className="mt-1 text-[0.9rem] text-gold" data-testid="mission-seen">{t('Orte: {n} von {all}', { n: part.seen.filter(Boolean).length, all: part.seen.length })}{part.time !== null && ` · ${seconds((part.time / 1000).toFixed(1))}`}{['ACCEPTED', 'IN_PROGRESS'].includes(part.state) && ` · ${t('bis {until}', { until: day(part.until) })}`}</p>}
       {m.note && <p className="mt-1 text-[0.9rem] text-signal">{t('Vom Admin entfernt. Die Credits sind zurück.')}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-2">{children}{!m.mine && m.state !== 'DRAFT' && <button type="button" className={SMALL} aria-label={`${t('Melden')}: ${m.title}`} onClick={() => setReport(!report)}>{t('Melden')}</button>}</div>
       {report && <div className="mt-2"><ReportForm what={{ what: 'mission', id: m.id }} desk={desk} onDone={() => setReport(false)} /></div>}
@@ -73,7 +74,7 @@ export function MissionsTab({ desk, city }: { desk: Desk; city?: City }) {
             {m.state === 'DRAFT' && <><button type="button" className={`${SMALL} btn-red`} onClick={() => useEconomy.setState({ draft: { ...NEW_DRAFT, id: m.id, type: m.type, title: m.title, text: m.text, points: m.points ?? [], slots: m.slots, reward: m.reward, minutes: m.minutes, days: m.days, seconds: m.seconds ?? NEW_DRAFT.seconds, wins: m.wins ?? 1, winners: m.winners ?? 1 } })}>{t('Bearbeiten')}</button><button type="button" className={SMALL} onClick={() => void act('/missions/cancel', { id: m.id }, 'Verworfen.')}>{t('Verwerfen')}</button></>}
             {m.state === 'PUBLISHED' && <button type="button" className={SMALL} onClick={() => void act('/missions/cancel', { id: m.id }, 'Beendet. Was niemand mehr verdienen kann, ist zurück auf Deinem Konto.')}>{t('Beenden')}</button>}
             {!!m.people?.length && <ul className="w-full text-[0.92rem]">{m.people.map((p) => (
-              <li key={p.nick} className="flex flex-wrap items-center gap-2 border-t border-edge py-1.5"><span className="min-w-0 flex-1 wrap-anywhere">{p.nick} · {t(STATES[p.state] ?? p.state)}{p.time !== null && ` · ${(p.time / 1000).toFixed(1)} s`}</span>
+              <li key={p.nick} className="flex flex-wrap items-center gap-2 border-t border-edge py-1.5"><span className="min-w-0 flex-1 wrap-anywhere">{p.nick} · {t(STATES[p.state] ?? p.state)}{p.time !== null && ` · ${seconds((p.time / 1000).toFixed(1))}`}</span>
                 {m.type === 'fight' && p.state === 'COMPLETED' && <><button type="button" className={`${SMALL} btn-red`} data-testid="decide-yes" onClick={() => void act('/missions/decide', { id: m.id, nick: p.nick, ok: true }, 'Anerkannt und bezahlt.')}>{t('Stimmt, bezahlen')}</button><button type="button" className={SMALL} onClick={() => void act('/missions/decide', { id: m.id, nick: p.nick, ok: false }, 'Abgelehnt.')}>{t('Stimmt nicht')}</button></>}</li>
             ))}</ul>}
           </MissionCard>

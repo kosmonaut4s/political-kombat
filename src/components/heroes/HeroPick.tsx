@@ -22,12 +22,12 @@ interface PickProps { /** the id of a hero, none for the figure of one's own mak
 export function HeroPick({ value, onChange, onAgree }: PickProps) {
   const t = useT(), { avatar, picture } = useStoryAvatar(), again = useRef(false), me = avatarConfig({ ...avatar, hero: undefined });
   const all = [
-    ...HEROES.map((h) => ({ id: h.id as string | undefined, kind: h.circus ? t('Zirkus') : h.fantasy ? 'Fantasy' : 'Cyber', face: heroUrl(h.id), title: h.name, line: t(h.tagline), c: heroConfig(h) })),
-    { id: undefined, kind: '', face: picture?.url ?? standInUrl(), title: t('Eigene Figur'), line: me.name, c: { ...me, description: 'Gesicht, Frisur und Kleidung bestimmst du selbst: im Story-Modus unter „Figur bearbeiten“.' } },
+    ...HEROES.map((h) => ({ id: h.id as string | undefined, kind: h.circus ? t('Zirkus') : t(h.fantasy ? 'Fantasy' : 'Cyber'), face: heroUrl(h.id), title: t(h.name), line: t(h.tagline), c: heroConfig(h) })),
+    { id: undefined, kind: '', face: picture?.url ?? standInUrl(), title: t('Eigene Figur'), line: me.name, c: { ...me, description: 'Gesicht, Frisur und Kleidung bestimmst Du selbst: im Story-Modus unter „Figur bearbeiten“.' } },
   ];
   const { c } = all.find((e) => e.id === value)!;
   return <>
-    <div className="heroes-row" role="group" aria-label={t('Wer bist du?')}>
+    <div className="heroes-row" role="group" aria-label={t('Wer bist Du?')}>
       {all.map((e) => (
         <button key={e.title} type="button" className="hero" data-hero={e.id ?? 'own'} aria-pressed={e.id === value} data-autofocus={e.id === value && (onAgree || value) ? '' : undefined} style={accent(e.c.accent)}
           onFocus={(ev) => { if (onAgree && e.id !== value && marked(ev.currentTarget)) onChange(e.id); }} onPointerDown={() => { again.current = e.id === value; }}
@@ -68,9 +68,9 @@ export function HeroDialog({ onChoose, onBack }: { onChoose(hero?: string): Prom
   }, []);
   const choose = (hero?: string) => { if (state === 'busy') return; audio.play('uiLegend'); setWho(hero); setState('busy'); onChoose(hero).then(() => setState('open'), () => setState('failed')); };
   return (
-    <div className="heroes-over" data-modal="" data-testid="hero-pick" role="dialog" aria-modal="true" aria-label={t('Wer bist du?')}>
+    <div className="heroes-over" data-modal="" data-testid="hero-pick" role="dialog" aria-modal="true" aria-label={t('Wer bist Du?')}>
       <section ref={box} className="sheet rise heroes-sheet">
-        <header className="heroes-head"><button type="button" className="icon-btn" data-sound="back" aria-label={t('Zurück')} onClick={onBack}><Icon name="back" /></button><h2 className="title metal">{t('Wer bist du?')}</h2></header>
+        <header className="heroes-head"><button type="button" className="icon-btn" data-sound="back" aria-label={t('Zurück')} onClick={onBack}><Icon name="back" /></button><h2 className="title metal">{t('Wer bist Du?')}</h2></header>
         <HeroPick value={who} onChange={(hero) => { if (state !== 'busy') { setWho(hero); setState('open'); } }} onAgree={choose} />
         <footer className="heroes-foot">
           <p className="label" role="status">{state === 'busy' ? t('Figur wird geladen …') : state === 'failed' ? t('Diese Figur ließ sich nicht laden.') : ''}</p>

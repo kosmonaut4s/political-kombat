@@ -36,8 +36,8 @@ function middle(): { solids: Solid[]; things: Thing[] } {
   const signs: [string, number, number, string, string][] = [
     ['start', 128, 142, 'Testfläche', 'Hier entsteht die World Engine. Diese Umgebung ist erfunden, Berlin folgt in einem späteren Schritt.'],
     ['stairs', 156, 123, 'Treppe', 'Stufen bis 40 Zentimeter gehen ohne Sprung.'],
-    ['boxes', 102, 133, 'Kisten', 'Mit der Sprungtaste kommst du von einer zur nächsten.'],
-    ['alley', 144, 191, 'Gassen', 'Durch die linke passt du durch, durch die rechte nicht. Die Kamera bleibt vor der Wand.'],
+    ['boxes', 102, 133, 'Kisten', 'Mit der Sprungtaste kommst Du von einer zur nächsten.'],
+    ['alley', 144, 191, 'Gassen', 'Durch die linke passt Du durch, durch die rechte nicht. Die Kamera bleibt vor der Wand.'],
   ];
   for (const [, x, z] of signs) solids.push(box(x, z, 0.5, 0.14, 1.35, 0, 3));
   return { solids, things: signs.map(([id, x, z, title, text]) => ({ id: `test-${id}`, x, y: 0, z, title, text })) };

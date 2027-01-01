@@ -10,11 +10,11 @@ type Labels = Readonly<Record<Device, string>>;
 interface Tip { id: string; says: string; keys: Labels }
 /** What there is to learn in the city, one after the other. */
 export const TIPS: readonly Tip[] = [
-  { id: 'walk', says: 'Bewege dich', keys: { keyboard: 'W A S D', gamepad: 'L', touch: 'Links ziehen' } },
-  { id: 'look', says: 'Sieh dich um', keys: { keyboard: 'Maus', gamepad: 'R', touch: 'Rechts ziehen' } },
+  { id: 'walk', says: 'Bewege Dich', keys: { keyboard: 'W A S D', gamepad: 'L', touch: 'Links ziehen' } },
+  { id: 'look', says: 'Sieh Dich um', keys: { keyboard: 'Maus', gamepad: 'R', touch: 'Rechts ziehen' } },
   { id: 'run', says: 'Renne ein Stück', keys: { keyboard: 'Umschalt', gamepad: 'RT', touch: 'Rennen' } },
   { id: 'jump', says: 'Spring einmal', keys: { keyboard: 'Leertaste', gamepad: 'A / ✕', touch: 'Springen' } },
-  { id: 'strike', says: 'Schlag zu, wen du willst', keys: { keyboard: 'F / Klick', gamepad: 'B / ○', touch: 'Schlagen' } },
+  { id: 'strike', says: 'Schlag zu, wen Du willst', keys: { keyboard: 'F / Klick', gamepad: 'B / ○', touch: 'Schlagen' } },
   { id: 'view', says: 'Wechsle die Perspektive', keys: { keyboard: 'V', gamepad: 'Y / △', touch: 'Perspektive' } },
   { id: 'map', says: 'Sieh die Stadt von oben', keys: { keyboard: 'M', gamepad: 'View / Share', touch: 'Pfeil an der Karte' } },
 ];

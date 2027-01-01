@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { metres } from '@/i18n';
 import { useDevice } from '@/app/device';
 import { HintButton } from '@/components/ui/HintBar';
 import { Card } from '@/components/world-fight/Card';
@@ -69,12 +70,12 @@ export function FileCard({ title, text, win, onClose }: { title: string; text: s
 /** How far it still is, while a robot shows the way. */
 export function WayChip({ title = 'Folge dem Roboter', name, far }: { title?: string; name: string; far(): number }) {
   const t = useT(); useNow(400);
-  return <p className="label border-l-4 border-[#4fe3ff] bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="guide-way" role="status">{t(title)}<span className="block text-[0.86rem] text-paper/80">{t(name)} · <span className="tabular-nums">{far()} m</span></span></p>;
+  return <p className="label border-l-4 border-[#4fe3ff] bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="guide-way" role="status">{t(title)}<span className="block text-[0.86rem] text-paper/80">{t(name)} · <span className="tabular-nums">{metres(far())}</span></span></p>;
 }
 
 /** What somebody on a job has to know now, besides the time. */
 function hint(t: ReturnType<typeof useT>, job: Job, d: number): string {
-  const { kind, wish, left, all } = job, far = `${Math.round(d)} m`, done = all > 1 ? `${all - left.length}/${all} · ` : '';
+  const { kind, wish, left, all } = job, far = metres(d), done = all > 1 ? `${all - left.length}/${all} · ` : '';
   if (job.waits) return t('Nimm ein Fahrzeug, dann läuft die Uhr.');
   // for a moment it is still there after its last stop
   if (!left.length && kind !== 'drift' && kind !== 'deal') return done;

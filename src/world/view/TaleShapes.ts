@@ -1,5 +1,6 @@
 import { AdditiveBlending, CircleGeometry, CylinderGeometry, Mesh, MeshBasicMaterial, PlaneGeometry, RingGeometry, type Vector3 } from 'three';
 import { canvasTexture } from '@/game/arenas/kit';
+import { tr } from '@/i18n';
 import { STAND } from '../guide/tale';
 import { type Shared, uStill } from './city/shared';
 import { egg } from './city/LifeShape';
@@ -62,7 +63,7 @@ const STAYS = 0.75, LIFT = 1.22, BOX = 2.4;
 /** A counter of the office under the open sky. Behind its shutter waits Herr Lampe with a very large stamp, as soon as he has come. */
 export const desk = (k: Kit, { bones, rest, state }: Puppet, s: Shared, i: number, seat: { rig: ClerkRig | null }): Moves => {
   k.shade(3.2, 2.2); state.uTint.value.set(...rgb(FRONTS[i % FRONTS.length])); state.uCut.value = BOX;
-  const sign = k.screen(1.7, 0.335, 800, (c, w, h, on) => { c.fillStyle = on ? '#031009' : '#100304'; c.fillRect(0, 0, w, h); write(c, `SCHALTER ${i + 1}`, w * 0.27, h * 0.54, h * 0.74, w * 0.44, on ? '#8dffb4' : '#ff8f7a', 900); write(c, on ? 'GEÖFFNET' : 'GESCHLOSSEN', w * 0.76, h * 0.54, h * 0.54, w * 0.38, on ? '#d8ffe2' : '#ffb3a0', 700); lamps(c, w, h); }, 0, { bright: 1.9 }); sign.mesh.position.set(0, 2.63, 0.335);
+  const sign = k.screen(1.7, 0.335, 800, (c, w, h, on) => { c.fillStyle = on ? '#031009' : '#100304'; c.fillRect(0, 0, w, h); write(c, tr('SCHALTER {n}', { n: i + 1 }), w * 0.27, h * 0.54, h * 0.74, w * 0.44, on ? '#8dffb4' : '#ff8f7a', 900); write(c, on ? 'GEÖFFNET' : 'GESCHLOSSEN', w * 0.76, h * 0.54, h * 0.54, w * 0.38, on ? '#d8ffe2' : '#ffb3a0', 700); lamps(c, w, h); }, 0, { bright: 1.9 }); sign.mesh.position.set(0, 2.63, 0.335);
   const clerk = k.joint(0, 1.09, -0.12); clerk.scale.setScalar(1.3);
   const shut = plate(k.d, s, state, 1.1, 0.3, 640, (c, w, h) => { c.fillStyle = PAPER; c.fillRect(0, 0, w, h); write(c, ['BIN GLEICH ZURÜCK', 'MITTAGSPAUSE', 'NUR MIT TERMIN', 'SYSTEMUMSTELLUNG', 'BETRIEBSAUSFLUG', 'FALSCHER SCHALTER'][i % 6], w / 2, h * 0.54, h * 0.5, w * 0.9, RED, 900); c.fillStyle = 'rgba(214,190,120,0.75)'; for (const x of [0.03, 0.89]) c.fillRect(w * x, 0, w * 0.08, h * 0.2); }, 0.9); shut.position.set(0, 0.63, 0.036); shut.rotation.z = i % 2 ? 0.05 : -0.04; bones.shutter.add(shut);
   // the time that is left runs out along the counter, and a column of light shows from far away who is open; one stands in the ring

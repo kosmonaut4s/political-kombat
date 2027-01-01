@@ -61,7 +61,7 @@ export function PlaceCard({ at, me, onClose }: { at: Located; me: { x: number; z
         </div><button type="button" className="btn" disabled={busy} aria-label={`${t('Löschen')}: ${i.text}`} onClick={() => void send(dropIdea(token, i.id))}>×</button></li>
       ))}</ul>}
     </div>}>
-      <p className="mt-1 leading-snug" role="status" data-testid="place-said">{t(said || (!token ? 'Mit einem Profil kannst du Orte bewerten und Ideen hinterlassen. Ein Nickname reicht.' : at.calm ? 'Hier ist ein Ort der Stille, darum gibt es keine Reaktionen. Eine Idee kannst du trotzdem hinterlassen.' : 'Wie findest du diesen Ort? Eine Reaktion je Ort, du kannst sie jederzeit ändern.'))}</p>
+      <p className="mt-1 leading-snug" role="status" data-testid="place-said">{t(said || (!token ? 'Mit einem Profil kannst Du Orte bewerten und Ideen hinterlassen. Ein Nickname reicht.' : at.calm ? 'Hier ist ein Ort der Stille, darum gibt es keine Reaktionen. Eine Idee kannst Du trotzdem hinterlassen.' : 'Wie findest Du diesen Ort? Eine Reaktion je Ort, Du kannst sie jederzeit ändern.'))}</p>
       {all > 0 && !at.calm && <p className="mt-1 text-[0.92rem] text-gold">{t('Reaktionen bisher: {n}', { n: all })}</p>}
     </Card>
   );

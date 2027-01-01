@@ -1,3 +1,4 @@
+import { longestWord, roomFor } from '@/app/letters';
 import { useCallback, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { marked } from '@/app/menuNav';
@@ -28,7 +29,7 @@ export function ArenaSelect({ browse = false }: { browse?: boolean }) {
   const back = useCallback(() => void go(browse ? '/menue' : '/auswahl'), [go, browse]);
   const card = (id: ArenaChoice, name: string, i: number) => (
     <button
-      key={id} type="button" className="arena-card slide" data-sound="none" style={{ '--i': i } as React.CSSProperties} aria-pressed={cur === id} data-arena={id} data-autofocus={cur === id ? '' : undefined}
+      key={id} type="button" className="arena-card slide" data-sound="none" style={{ '--i': i, '--room': roomFor(longestWord(t(name)), '88cqw') } as React.CSSProperties} aria-pressed={cur === id} data-arena={id} data-autofocus={cur === id ? '' : undefined}
       onFocus={(e) => { if (marked(e.currentTarget)) look(id); }}
       onClick={(e) => { if (cur === id && (e.detail === 0 || e.detail > 1)) confirm(); else look(id); }}
     >
@@ -36,6 +37,7 @@ export function ArenaSelect({ browse = false }: { browse?: boolean }) {
       <span className="title">{t(name)}</span>
     </button>
   );
+  const name = t(shown?.name ?? 'Losverfahren');
   return (
     <Screen title={browse ? 'Arena Select' : 'Tagungsort'} sub={browse ? 'Sechs Orte, sechs Stimmungen' : 'Wo wird debattiert?'} onBack={back}>
       <div className="absolute inset-0 -z-10 overflow-hidden bg-ink" aria-hidden="true">
@@ -44,7 +46,7 @@ export function ArenaSelect({ browse = false }: { browse?: boolean }) {
       </div>
       <div className="scroll flex min-h-0 flex-1 flex-col justify-end gap-3 px-4 pb-4 sm:px-8" data-testid="arena-select">
         <div className="mt-auto max-w-2xl">
-          <h2 className="title text-[clamp(1.6rem,min(9vh,9.4vw),4.4rem)] text-white drop-shadow-[0_3px_12px_#000]">{shown ? t(shown.name) : t('Losverfahren')}</h2>
+          <h2 className="title text-white drop-shadow-[0_3px_12px_#000]" style={{ fontSize: `min(clamp(1.6rem, min(9vh, 9.4vw), 4.4rem), ${roomFor(longestWord(name), '100vw - 2rem')})` }}>{name}</h2>
           <p className="label text-[1rem]" style={{ color: shown?.accent ?? '#dba945' }}>{shown ? `${t(shown.place)} · ${t(shown.light)}` : t('Der Zufall entscheidet')}</p>
           <p className="max-w-xl leading-snug text-paper/90">{shown ? t(shown.description) : t('Einer der sechs Orte wird gezogen, sobald der Kampf beginnt.')}</p>
         </div>

@@ -19,6 +19,15 @@ export const NEWS: readonly News[] = [
     ],
   },
   {
+    version: '0.20.0', title: 'Litauisch und Russisch',
+    points: [
+      'Das Spiel spricht jetzt auch Litauisch und Russisch, Litauisch so, wie junge Gamer reden. Die Sprache wählst Du in den Einstellungen.',
+      'Die ganze Stadt spricht mit: Leuchtschilder, Plakate, Anzeigen, Aufträge und Gespräche. Straßennamen und die Schilder der U-Bahnhöfe bleiben deutsch, wie in echt.',
+      'Auf Englisch klingt vieles jetzt natürlicher. Und in der Geschichte vom Licht sprechen auch Schalter, Zettel und Zurufe Deine Sprache.',
+    ],
+    places: [],
+  },
+  {
     version: '0.20.0', title: 'Politik zum Anfassen',
     points: [
       'Der große Hammelsprung: Wenn im Bundestag niemand weiß, wer gewonnen hat, gehen alle durch drei Türen. Jetzt steigen die drei Türen auf neun Plätzen aus dem Boden. Etwa alle acht Minuten passiert etwas in der Stadt, und jedes fünfte Mal ist es eine Abstimmung. Hol Dir in der Lobby eine Meinung und lauf mit ihr durch Ja, Nein oder Enthaltung.',
@@ -287,7 +296,7 @@ export const NEWS: readonly News[] = [
       { id: 'tiergarten-wald', x: -503, z: 460, heading: 0.6, title: 'Wald im Tiergarten', text: 'Bäume, Rinde, Büsche und Gras aus der Nähe: Sieht irgendwo ein Baum aus wie sein Nachbar?' },
       { id: 'tiergarten-wiese', x: -330, z: 420, heading: 2.2, title: 'Große Wiese', text: 'Durch das Gras laufen: Weichen die Halme aus, und läuft der Wind als Welle darüber?' },
       { id: 'linden-kuebel', x: 47, z: 265, heading: -2.4, title: 'Pflanzkübel Unter den Linden', text: 'Linden, Kübel und Hecken: Steht etwas im Weg oder schwebt?' },
-      { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },
+      { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst Du den Gegner in die Lichtwand, fliegt er zurück?' },
       { id: 'arena-kolonnade', x: 1400.5, z: 211.0, heading: -2.75, title: 'Kolonnade der Zuschüsse', text: 'Neben der Museumsinsel: Fühlt man, dass Treffer hier heilen?' },
       { id: 'arena-sparpaket', x: -29.5, z: 1011.0, heading: -2.75, title: 'Das Sparpaket', text: 'Auf dem Leipziger Platz: Wird es am Ende richtig eng?' },
       { id: 'arena-aktenregen', x: 943.5, z: 624.0, heading: -2.75, title: 'Aktenregen', text: 'Mitten auf dem Gendarmenmarkt: Sieht man den Kreis am Boden früh genug?' },
@@ -332,7 +341,7 @@ export const NEWS: readonly News[] = [
     ],
   },
   { version: '0.17.0', title: 'Emojis in 3D', points: ['Vor jedem bewerteten Gebäude schwebt das Emoji, das dort gerade vorn liegt, mit eigener Lichtshow.', 'Die rechte Maustaste öffnet kein Menü des Browsers mehr.'], places: [] },
-  { version: '0.16.0', title: 'Ein Berlin für alle', points: ['Alle sehen dieselben Passanten und Fahrzeuge, auch Taxis.', 'Orte bewerten und Ideen hinterlassen, mit B oder dem Knopf 👍💡.', 'Kämpfe der anderen sehen und zuschauen.'], places: [] },
+  { version: '0.16.0', title: 'Ein Berlin für alle', points: ['Alle sehen dieselben Passanten und Fahrzeuge, auch Taxis.', 'Orte bewerten und Ideen hinterlassen, mit B oder dem Knopf 👍💡.', 'Bei den Kämpfen der anderen zuschauen.'], places: [] },
 ];
 /** The places of the updates that are described, for the map of the admin, who also gets the hidden things there. */
 export const NEW_PLACES: readonly NewPlace[] = [...NEWS.flatMap((n) => n.places), ...EGGS.map(({ id, x, z, turn, title, riddle }) => ({ id: `geheim-${id}`, x: x + Math.sin(turn) * 2.3, z: z + Math.cos(turn) * 2.3, heading: turn + Math.PI, title, text: riddle }))];

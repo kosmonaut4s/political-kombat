@@ -6,7 +6,7 @@ import { shelves } from './SignsArt';
  * What is written on the walls of lamps: every text on one canvas with a single channel, how much of a point is covered. The shows put it in its
  * place and give it colours. One point is about one lamp, so it need not be large.
  */
-export const INK = { w: 2048, h: 768 };
+export const INK = { w: 2048, h: 896 };
 type Font = 'heavy' | 'slant' | 'plain';
 const FONT: Record<Font, string> = { heavy: '900 100px "Arial Black", Roboto, "Helvetica Neue", sans-serif', slant: 'italic 800 100px "Barlow Condensed", "Arial Narrow", "Roboto Condensed", Arial, sans-serif', plain: '600 100px "Barlow Condensed", "Arial Narrow", "Roboto Condensed", Arial, sans-serif' };
 /** Name in the shader, font, width in points, lines. All lines of a text are drawn equally wide, as on a poster. */

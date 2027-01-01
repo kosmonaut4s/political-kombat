@@ -1,3 +1,4 @@
+import { tr } from '@/i18n';
 import { asObject, asOneOf } from '@/services/storage';
 import { STREET } from '@/game/audio/voice';
 import { HEROES, heroConfig } from './heroes';
@@ -49,7 +50,7 @@ export function sanitizeAvatar(value: unknown): StoryAvatar {
   };
 }
 const heroOf = (a: StoryAvatar) => HEROES.find((h) => h.id === a.hero);
-export const avatarName = (a: StoryAvatar) => heroOf(a)?.name ?? (a.name.replace(JOINER, '').trim() ? a.name.trim() : DEFAULT_AVATAR.name);
+export const avatarName = (a: StoryAvatar) => tr(heroOf(a)?.name ?? '') || (a.name.replace(JOINER, '').trim() ? a.name.trim() : DEFAULT_AVATAR.name);
 export const appearance = (a: StoryAvatar) => a.hero ? `hero:${a.hero}` : [a.body, a.face, a.hair, a.hairColor, a.skin, a.cut, a.outfitColor].join(':');
 
 export function avatarConfig(a: StoryAvatar): CharacterConfig {
