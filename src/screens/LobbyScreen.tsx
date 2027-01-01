@@ -28,7 +28,7 @@ export function LobbyScreen() {
   const go = useNavigate(), t = useT(), avatar = useStoryAvatar((s) => s.avatar), calm = useSettings((s) => s.graphics.reducedMotion);
   const viewport = useRef<HTMLDivElement>(null), view = useRef<StoryPreview | null>(null), drag = useRef<{ id: number; x: number } | null>(null), [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const look = appearance(avatar), charge = useEnergy(), now = Math.max(useNow(), charge.at), energy = Math.floor(energyAt(charge, now));
-  const beaten = useScenes((s) => s.beaten.length), credits = useWallet((s) => s.credits), found = useGuide((s) => s.found.length), shown = useGuide((s) => s.shown.length), chapters = Math.min(STORY.length, useProgress((s) => s.story));
+  const beaten = useScenes((s) => s.beaten.length), credits = useWallet((s) => s.credits), found = useGuide((s) => FILES.filter((f) => s.found.includes(f.id)).length), shown = useGuide((s) => s.shown.length), chapters = Math.min(STORY.length, useProgress((s) => s.story));
   useMusic('story');
 
   useEffect(() => {

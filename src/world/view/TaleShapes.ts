@@ -5,9 +5,10 @@ import { uStill } from './city/shared';
 import { box, egg } from './city/LifeShape';
 import { cyl, ring } from './EggShapes';
 import { block, form, hill, type Kit, part, ramp, rgb, write } from './EggKit';
+import type { ClerkRig } from './TalePose';
 
-/** What stands at the places of the story, each with its front to +z. In every picture it is told how it is: `open` from 0 to 1, `left` of the time that it stays so, metres to the player, and how many stamps there are. */
-export type Moves = (o: { time: number; open: number; left: number; near: number; nth: number }) => void;
+/** What stands at the places of the story, each with its front to +z. In every picture it is told how it is: `open` from 0 to 1, `left` of the time that it stays so, metres to the player, how many stamps there are, and how far to its left the player is. */
+export type Moves = (o: { time: number; open: number; left: number; near: number; nth: number; side: number }) => void;
 
 const STEEL = rgb('#8d949f'), DARK = rgb('#1b1e25'), GREY = rgb('#5b6b69'), DEEP = rgb('#33413f'), COPPER = rgb('#c9743a'), CERAMIC = rgb('#e9e3d3'), RED = rgb('#c8202f'), WOOD = rgb('#7a4a26'), GOLD = rgb('#f2b632'), WHITE = rgb('#ece8dd');
 const TAU = Math.PI * 2;
@@ -31,7 +32,7 @@ export const cabinet = (k: Kit): Moves => {
     const sign = s < 0 ? k.screen(0.46, 0.42, 256, warning, 0, { to: hinge, bright: 0.9 }) : k.screen(0.66, 0.42, 384, (c, w, h) => { c.fillStyle = '#e9e3d3'; c.fillRect(0, 0, w, h); write(c, 'STROM FÜR', w / 2, h * 0.26, h * 0.24, w * 0.88, '#1d2a4a'); write(c, 'GANZ BERLIN', w / 2, h * 0.54, h * 0.28, w * 0.9, '#c4142b', 900); write(c, 'Nicht anlehnen', w / 2, h * 0.82, h * 0.16, w * 0.88, '#1d2a4a', 600); }, 0, { to: hinge, bright: 0.8 });
     sign.mesh.position.set(out * 0.46, 1.4, 0.032); return { hinge, s };
   });
-  const slit = k.halo('#ff9a3c', 2.6, 0, 1.1, 0.55), inside = k.halo('#ff8a3c', 2.2, 0, 0.8, -0.1), burst = k.halo('#fff0c8', 7, 0, 1.1, 0.7), sparks = k.beads(k.fine ? 26 : 12, egg(0.02, 0.02, 0.05, 0, 0, 0, 6, 4), ['#ffe9b0', '#ffb14a', '#8fe8ff'], 3), n = sparks.mesh.count; let last = 0, since = -1;
+  const slit = k.glare('#ff9a3c', 2.6, 0, 1.1, 0.62), inside = k.halo('#ff8a3c', 2.2, 0, 0.8, -0.1), burst = k.glare('#fff0c8', 7, 0, 1.1, 0.7), sparks = k.beads(k.fine ? 26 : 12, egg(0.02, 0.02, 0.05, 0, 0, 0, 6, 4), ['#ffe9b0', '#ffb14a', '#8fe8ff'], 3), n = sparks.mesh.count; let last = 0, since = -1;
   return ({ time, open, near }) => {
     const dt = Math.min(0.1, Math.max(0, time - last)); if (open <= 0) since = -1; else if (since < 0) since = last ? 0 : 9; else since += dt; last = time;
     // it shakes in fits, the harder the nearer somebody comes
@@ -58,29 +59,26 @@ export const clue = (k: Kit, i: number): Moves => {
 const FRONTS = ['#2f6f7a', '#8a4a34', '#5a6a2f', '#6a3f6d', '#34568b', '#8a6a24'];
 /** Seconds the shutter waits after the stamp has come down, so that everybody sees it. */
 const STAYS = 0.75;
-/** A counter of the office under the open sky. Behind its shutter waits somebody who is made of a lamp, a tie and a very large stamp. */
-export const desk = (k: Kit, i: number): Moves => {
+/** A counter of the office under the open sky. Behind its shutter waits Herr Lampe with a very large stamp, as soon as he has come. */
+export const desk = (k: Kit, i: number, seat: { rig: ClerkRig | null }): Moves => {
   const front = rgb(FRONTS[i % FRONTS.length]), light = front.map((v) => v * 1.7) as unknown as typeof front; k.shade(3, 1.9);
   k.solid([part(block(1.8, 1.02, 0.62, 0, 0, 0), front), ...[-0.56, 0, 0.56].map((x) => part(block(0.46, 0.66, 0.03, x, 0.2, 0.31, 0.02), light)), part(block(1.96, 0.07, 0.84, 0, 1.02, 0.04), WOOD), ...[-0.88, 0.88].map((x) => part(block(0.1, 1.34, 0.56, x, 1.06, -0.03), front)), part(block(1.86, 1.3, 0.05, 0, 1.06, -0.3), DARK), part(block(2.04, 0.5, 0.66, 0, 2.38, 0, 0.05), front), part(block(1.7, 0.05, 0.06, 0, 2.33, 0.3), GOLD, 0.4),
-    part(block(0.3, 0.03, 0.22, -0.45, 1.09, 0.18, 0.01), WHITE, 0.2), part(cyl(0.05, 0.05, 0.11, 0.62, 1.09, 0.2, 14), RED, 0.2), part(ring(0.05, 0.012, 0.68, 1.15, 0.2, false, 14), RED, 0.2)]);
+    part(block(0.3, 0.012, 0.24, 0.40, 1.085, 0.22, 0.004), WHITE, 0.2), part(cyl(0.05, 0.05, 0.11, -0.68, 1.09, 0.33, 14), RED, 0.2), part(ring(0.05, 0.012, -0.74, 1.15, 0.33, false, 14), RED, 0.2)]);
   const sign = k.screen(1.7, 0.34, 768, (c, w, h, on) => { c.fillStyle = on ? '#04180c' : '#180405'; c.fillRect(0, 0, w, h); write(c, tr('SCHALTER {n}', { n: i + 1 }), w * 0.27, h * 0.54, h * 0.74, w * 0.44, on ? '#8dffb4' : '#ff8f7a', 900); write(c, on ? 'GEÖFFNET' : 'GESCHLOSSEN', w * 0.76, h * 0.54, h * 0.54, w * 0.38, on ? '#d8ffe2' : '#ffb3a0', 700); }, 0, { bright: 1.5 }); sign.mesh.position.set(0, 2.63, 0.34);
-  // who sits there
-  const clerk = k.joint(0, 1.1, -0.1); k.solid([part(block(0.42, 0.4, 0.24, 0, 0, 0, 0.09), rgb('#d9d2bf')), part(block(0.09, 0.3, 0.02, 0, 0.04, 0.125, 0.008), RED, 0.3), part(cyl(0.03, 0.03, 0.1, 0, 0.38, 0), STEEL)], clerk);
-  const head = k.joint(0, 0.58, 0, clerk); k.solid([part(egg(0.19, 0.15, 0.16, 0, 0, 0, 20, 14), rgb('#e9b63c'), 0.1), part(cyl(0.2, 0.2, 0.02, 0, 0.06, 0.02, 24), DEEP), ...[-1, 1].map((s) => part(egg(0.05, 0.05, 0.03, s * 0.075, 0, 0.145, 12, 8), WHITE, 1)), ...[-1, 1].map((s) => part(egg(0.02, 0.026, 0.012, s * 0.075, -0.004, 0.172, 8, 6), DARK))], head);
-  const arm = k.joint(0.34, 0.34, 0.06, clerk); k.solid([part(cyl(0.035, 0.035, 0.3, 0, -0.3, 0), STEEL), part(cyl(0.05, 0.07, 0.12, 0, -0.42, 0, 16), WOOD, 0.1), part(cyl(0.13, 0.13, 0.05, 0, -0.47, 0, 24), RED, 0.25)], arm);
+  const clerk = k.joint(0, 1.09, -0.12); clerk.scale.setScalar(1.3);
   const shutter = k.joint(0, 2.36, 0.2); k.solid(Array.from({ length: 9 }, (_, n) => part(block(1.66, 0.135, 0.03, 0, -0.14 * (n + 1), 0, 0.012), STEEL)), shutter);
   const shut = k.screen(1.1, 0.3, 512, (c, w, h) => { c.fillStyle = '#f6f1e4'; c.fillRect(0, 0, w, h); write(c, ['BIN GLEICH ZURÜCK', 'MITTAGSPAUSE', 'NUR MIT TERMIN', 'SYSTEMUMSTELLUNG', 'BETRIEBSAUSFLUG', 'FALSCHER SCHALTER'][i % 6], w / 2, h * 0.54, h * 0.5, w * 0.9, '#c4142b', 900); }, 0, { to: shutter, bright: 0.75 }); shut.mesh.position.set(0, -0.6, 0.02); shut.mesh.rotation.z = i % 2 ? 0.05 : -0.04;
   // the time that is left runs out along the counter, and a column of light shows from far away who is open; one stands in the ring
-  const bar = k.clear(new PlaneGeometry(1.7, 0.09).translate(0.85, 0, 0), '#ffffff', 1), mat = k.clear(new RingGeometry(STAND - 0.12, STAND, 48).rotateX(-Math.PI / 2), '#6dffa4', 0.9), floor = k.clear(flat(1.2, 0.8, 0, 0, 0), '#6dffa4', 0.14), column = k.clear(new CylinderGeometry(0.5, 0.75, 16, 24, 1, true).translate(0, 11, 0), '#6dffa4', 0.3, k.group, -1), glow = k.halo('#8dffb4', 3.4, 0, 1.7, 0.4), hit = k.halo('#ffd0c0', 2.4, 0.34, 1.2, 0.3);
+  const bar = k.clear(new PlaneGeometry(1.7, 0.09).translate(0.85, 0, 0), '#ffffff', 1), mat = k.clear(new RingGeometry(STAND - 0.12, STAND, 48).rotateX(-Math.PI / 2), '#6dffa4', 0.9), floor = k.clear(flat(1.2, 0.8, 0, 0, 0), '#6dffa4', 0.14), column = k.clear(new CylinderGeometry(0.5, 0.75, 16, 24, 1, true).translate(0, 11, 0), '#6dffa4', 0.3, k.group, -1), glow = k.halo('#8dffb4', 3.4, 0, 1.7, -0.24), tube = k.halo('#ffd9a0', 0.9, 0, 1.88, -0.14), hit = k.halo('#ffd0c0', 0.8, 0.4, 1.14, 0.5);
   bar.position.set(-0.85, 0.94, 0.33); mat.position.set(0, 0.06, 1.2); floor.position.set(0, 0.05, 1.2);
   const lamp = (m: Mesh<never, MeshBasicMaterial> | typeof bar, r: number, g: number, b: number) => (m.material as MeshBasicMaterial).color.setRGB(r, g, b);
   let last = 0, up = 0, was = 0, had = -1, t = 9;
-  return ({ time, open, left, near, nth }) => {
+  return ({ time, open, left, near, nth, side }) => {
     const dt = Math.min(0.1, Math.max(0, time - last)); last = time; if (nth > had && had >= 0 && was) t = 0; had = nth; t += dt; if (open) was = 1; else if (t > STAYS) was = 0;
     up += ((open || t < STAYS ? 1 : 0) - up) * Math.min(1, dt * (open ? 9 : 14)); shutter.scale.y = 1 - 0.94 * up; shut.mesh.visible = up < 0.5; sign.put(open ? 1 : 0);
-    const down = hill(t, 0, 0.09, 0.3, 0.7), hot = left < 0.35 ? 1 : 0; arm.rotation.x = -1.35 * (1 - down) - 0.12 * Math.sin(time * 2.3 + i) * (1 - down); arm.position.y = 0.34 - down * 0.02 + 0.12 * (1 - down); head.rotation.set(0.25 * down, 0.5 * Math.sin(time * 0.9 + i) * (1 - down), 0.08 * Math.sin(time * 1.3 + i)); clerk.position.y = 1.1 - 0.05 * down;
+    const down = hill(t, 0, 0.09, 0.3, 0.7), hot = left < 0.35 ? 1 : 0; if (seat.rig) { const { root } = seat.rig.fig; if (root.parent !== clerk) clerk.add(root); root.visible = up > 0.02; /* he dives under the counter before the shutter meets his hands */ root.position.set(0, -0.65 * (1 - up), -0.08 * (1 - up)); if (root.visible) seat.rig.pose({ down, hurry: hot, sight: { side: Math.max(-0.9, Math.min(0.9, side)), high: -0.25 / Math.max(1, near), talk: 0 } }, dt); }
     bar.visible = mat.visible = floor.visible = column.visible = open > 0; bar.scale.x = Math.max(0.001, left); if (hot) lamp(bar, 2.2, 0.35, 0.2); else lamp(bar, 0.4, 2, 0.8); const beat = 0.75 + 0.25 * Math.sin(time * (hot && !uStill.value ? 14 : 5)); lamp(mat, 0.4 * beat, 1.5 * beat, 0.7 * beat); lamp(column, 0.12, 0.42, 0.22);
-    glow.power(up * 0.35 * Math.min(1, 0.3 + near / 14)); hit.power(t < 0.6 ? 1.1 * Math.exp(-t * 5) : 0);
+    glow.power(up * 0.3 * Math.min(1, 0.3 + near / 14)); tube.power(up * 0.4); hit.power(t > 0.09 && t < 0.7 ? 0.8 * Math.exp((0.09 - t) * 8) : 0);
   };
 };
 

@@ -1,4 +1,5 @@
 import { useT } from '@/hooks/useT';
+import { seconds } from '@/i18n';
 import { linesOf } from '@/world/under/area';
 import { LINES, station, type StationId } from '@/world/under/net';
 import { arrives, HEADWAY, STAY, trainAt } from '@/world/under/trains';
@@ -17,5 +18,5 @@ const Line = ({ id }: { id: string }) => <b style={{ background: LINES.find((l) 
 export function RailInfo({ rail: { rows, next, stands, change } }: { rail: Rail }) {
   const t = useT();
   if (next) return <div className="mini-rail" data-testid="world-rail" data-aboard><p><Line id={rows[0].line} /><span>{t(station(rows[0].to).name)}</span></p><p>{t(next === rows[0].to ? 'Endstation' : stands ? 'Hier' : 'Nächster Halt')}: <strong>{t(station(next).name)}</strong>{change.map((l) => <Line key={l} id={l} />)}</p></div>;
-  return <div className="mini-rail" data-testid="world-rail">{rows.map(({ line, to, due }) => <p key={to}><Line id={line} /><span>{t(station(to).name)}</span><i data-here={due < 0 || undefined}>{due < 0 ? t('steht da') : `${due} s`}</i></p>)}</div>;
+  return <div className="mini-rail" data-testid="world-rail">{rows.map(({ line, to, due }) => <p key={to}><Line id={line} /><span>{t(station(to).name)}</span><i data-here={due < 0 || undefined}>{due < 0 ? t('steht da') : seconds(due)}</i></p>)}</div>;
 }

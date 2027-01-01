@@ -13,6 +13,7 @@ import '@/styles/index.css';
 import '@/styles/hud.css';
 import '@/styles/lab.css';
 import '@/styles/film.css';
+import '@/styles/scout.css';
 
 await loadLanguage(useSettings.getState().general.language);
 startLetters();

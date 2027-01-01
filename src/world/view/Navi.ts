@@ -50,6 +50,8 @@ export class Navi implements Extra {
 
   /** The way there from here, without going it: by the rules of the road for whoever drives. */
   plan(x: number, z: number, to: { x: number; z: number }): Route { const h = this.wheel.heading(); if (h === null) return this.net.route(x, z, to.x, to.z); const job = this.net.drive(x, z, to.x, to.z, h); for (;;) { const r = job.next(); if (r.done) return r.value; } }
+  /** The way on foot; null as long as the net is not tied. */
+  walk(x: number, z: number, to: { x: number; z: number }): Route | null { return this.net.work(0) ? this.net.route(x, z, to.x, to.z) : null; }
   start(goal: Goal, x: number, z: number) { this.goal = goal; this.route = this.job = null; this.anew(x, z, goal); this.onChange(); }
   private take(r: Route) { this.route = r; this.job = null; this.at = this.lost = this.most = 0; this.spots.clear(); }
   /** Another way from here. That for a car takes longer to find, and until then the old one stays. */

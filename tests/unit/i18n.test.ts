@@ -27,6 +27,8 @@ import { BURSTS, LIGHT, MEET } from '@/world/cinema/tale';
 import { heat, JOBS, RIDDLES, WISHES } from '@/world/guide/jobs';
 import { BOARDS } from '@/world/city/places';
 import { FILES, HELP } from '@/world/guide/guide';
+import { DRONE_TEXTS } from '@/world/guide/droneTexts';
+import { WORKER_TEXTS } from '@/world/guide/workerTexts';
 import { CALM_TEXT, PARTNER, RIVALS } from '@/world/fight/rivalList';
 
 const en = (s: string) => translate(s, 'en');
@@ -100,7 +102,7 @@ describe('coverage of the game data in every language', () => {
     check('rivals', [CALM_TEXT, ...[PARTNER, ...RIVALS].map((r) => r.why)]);
   });
   it('passers-by who have to do with the player', () => { check('passers', ['Auftraggeber', ...ASKS, ...THANKS, ...QUIPS, ...TAKES, ...OFFERS, ...LEFT, ...WARNS, ...MISSED, ...NO_ROOM, ALARM_TEXT, ...NICKS.m, ...NICKS.f, 'Zufällig vorbeigekommen', 'Herausforderer', 'Angreifer', 'Maskierter', 'Die Maske fällt!', 'Dringlichkeitsantrag!']); });
-  it('the robots that help, and the secret files', () => { check('guide', [...HELP, ...FILES.flatMap((f) => [f.title, f.text])]); });
+  it('the robots that help, those that work, and the secret files', () => { check('guide', [...HELP, ...WORKER_TEXTS, ...DRONE_TEXTS, ...FILES.flatMap((f) => [f.title, f.text])]); });
   it('films and famous places of Berlin', () => {
     check('film', [ARRIVAL, FINALE, ...Object.values(SIGHTS).map((s) => s.scene), ...RIVALS.map((r) => meeting(r.id)), ...RINGS.flatMap((a) => [arenaFilm(a.id), triumph(a.id, 'champion'), triumph(a.id, 'owner')])].flatMap((s) => s.text));
     check('result', Object.values(RESULTS).flatMap((r) => [r.won, r.lost]));

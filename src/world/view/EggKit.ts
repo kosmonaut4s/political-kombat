@@ -86,6 +86,11 @@ export class Kit {
     const c = new Color(color), look = this.d.add(new SpriteMaterial({ map: this.blob, blending: AdditiveBlending, depthWrite: false, transparent: true })), at = new Sprite(look); at.position.set(x, y, z); at.scale.setScalar(size); to.add(at);
     const power = (k: number) => { at.visible = k > 0.01; look.color.copy(c).multiplyScalar(k); }; power(0); return { at, power };
   }
+  /** The same light in front of a wall: it stands still and looks to +z, where a halo would turn with the camera and be cut by the wall. */
+  glare(color: string, size: number, x: number, y: number, z: number): { power(k: number): void } {
+    const c = new Color(color), look = this.d.add(new MeshBasicMaterial({ map: this.blob, blending: AdditiveBlending, depthWrite: false, transparent: true })), at = new Mesh(this.d.add(new PlaneGeometry(size, size)), look); at.position.set(x, y, z); this.group.add(at);
+    const power = (k: number) => { at.visible = k > 0.01; look.color.copy(c).multiplyScalar(k); }; power(0); return { power };
+  }
   /** The dark below something that stands there. */
   shade(w: number, d: number, x = 0, z = 0): void { const m = new Mesh(this.d.add(new PlaneGeometry(w, d).rotateX(-Math.PI / 2)), this.d.add(new MeshBasicMaterial({ map: this.blob, color: 0, transparent: true, opacity: 0.85, depthWrite: false }))); m.position.set(x, 0.02, z); this.group.add(m); }
   /** A disc in which everything turns; `open` says how wide it is. It looks to +z. */

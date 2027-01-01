@@ -1723,7 +1723,6 @@ export const RU: Record<string, string> = {
   'Die Passanten der offenen Welt beruhen auf der Microsoft Rocketbox Avatar Library (MIT-Lizenz, Copyright (c) 2020 Microsoft) und wurden für das Spiel umgewandelt.': 'Прохожие открытого мира основаны на Microsoft Rocketbox Avatar Library (лицензия MIT, Copyright (c) 2020 Microsoft) и преобразованы для игры.',
   'Lizenztext der Passanten': 'Текст лицензии прохожих',
   'Gang, Stürze, Gesten, Tänze und Schwünge mit Requisiten beruhen auf Aufnahmen von Freiwilligen aus der Bewegungsdatenbank der Carnegie Mellon University, übertragen auf das Skelett des Spiels. Grundschläge, Tritte und Würfe sind selbst gezeichnet. Keine Bewegung stammt von einer dargestellten Person.': 'Походка, падения, жесты, танцы и взмахи с предметами основаны на записях добровольцев из базы движений Carnegie Mellon University, перенесённых на скелет игры. Основные удары руками, ногами и броски нарисованы самостоятельно. Ни одно движение не взято у изображённого человека.',
-  'Arenen, Requisiten, Effekte, Musik und fast alle Geräusche werden vom Programmcode dieses Projekts erzeugt. Den Einschlag nach dem Druck auf „Fight“ und die Vorlage der 3D-Menüleiste hat der Projektinhaber beigesteuert. Logo und App-Symbol sind mit KI erstellt. Menübilder und Porträts sind Aufnahmen aus dem Spiel selbst.': 'Арены, реквизит, эффекты, музыку и почти все звуки создаёт программный код этого проекта. Звук удара после нажатия «Бой» и образец 3D-меню добавил владелец проекта. Логотип и значок приложения созданы с помощью ИИ. Картинки меню и портреты — снимки из самой игры.',
   'three.js, React, React Router, Zustand, Tailwind CSS und Workbox (MIT-Lizenz), Schrift Barlow von Jeremy Tribby, für Russisch Sofia Sans Condensed von The Sofia Sans Project Authors (beide SIL Open Font License 1.1).': 'three.js, React, React Router, Zustand, Tailwind CSS и Workbox (лицензия MIT), шрифт Barlow автора Jeremy Tribby, для русского языка Sofia Sans Condensed авторов The Sofia Sans Project Authors (оба SIL Open Font License 1.1).',
   'NICHT STÜRZEN  ·  NICHT NACHFRAGEN': 'НЕ СПОТЫКАТЬСЯ  ·  НЕ ПЕРЕСПРАШИВАТЬ',
   'DIE WÜRDE': 'ДОСТОИНСТВО',
@@ -3666,7 +3665,6 @@ export const RU: Record<string, string> = {
   'Nimm am leuchtenden Eingang den Aufzug nach oben.': 'У светящегося входа садись в лифт и поднимайся наверх.',
   'Da ist es wieder. Zweihundert Jahre, und es ist jedes Mal schön.': 'Вот он снова. Двести лет, и каждый раз красиво.',
   'Ich schicke Euch eine Karte. Vom Meer. Da gibt es keine Steckdosen.': 'Я пришлю вам открытку. С моря. Там нет розеток.',
-  'Am Alexanderplatz ist es noch dunkel. Das ist kein Schalter, das schafft niemand allein. Dort helfen alle zusammen.': 'На Александерплац ещё темно. Это не выключатель, в одиночку никто не справится. Там помогают все вместе.',
   'Wenn Du willst, komme ich mit Dir mit. Ich habe ja jetzt Zeit.': 'Если хочешь, я пойду с тобой. У меня ведь теперь есть время.',
   'Früher kam jeden Abend ein Mann mit einer Leiter und hat mich angezündet. Wir haben nie über Politik geredet. Das war die beste Beziehung meines Lebens.': 'Раньше каждый вечер приходил человек с лестницей и зажигал меня. О политике мы не говорили никогда. Это были лучшие отношения в моей жизни.',
   'Die neuen Lampen haben einen Bewegungsmelder. Ich hatte immer Haltung.': 'У новых ламп есть датчик движения. А у меня всегда был стержень.',
@@ -4688,4 +4686,10 @@ export const RU: Record<string, string> = {
   'Sprechblasen füllen nicht mehr den Bildschirm, wenn jemand direkt vor Dir redet.': 'Облачка с репликами больше не занимают весь экран, когда кто-то говорит прямо перед тобой.',
   'Die neue Laterne': 'Новый фонарь',
   'Geh nah heran und lauf um sie herum: Sie dreht den Kopf mit und schaut Dir nach. Die Sicherung und Herrn Lampe triffst Du in den Kapiteln drei und vier.': 'Подойди ближе и обойди его кругом: он поворачивает голову и смотрит тебе вслед. Пробку и господина Лампу ты встретишь в третьей и четвёртой главах.',
+  // 0.20.0: Klang
+  'Berlin zum Hinhören': 'Берлин для твоих ушей',
+  'Berlin klingt echt: Schläge, Schritte auf trockenem und nassem Stein, Regen, Wind, Menschen, Autos, Boote, Bahnen und Feuerwerk haben jetzt echte Aufnahmen als Kern. Darüber liegt leise eine elektrische Schicht, und alles steht in denselben Räumen.': 'Берлин звучит по-настоящему: удары, шаги по сухому и мокрому камню, дождь, ветер, люди, машины, катера, поезда и салют теперь сделаны из настоящих записей. Сверху тихо лежит электрический слой, и всё звучит в одном пространстве.',
+  'Regen, Wind und Verkehr wiederholen sich erst nach doppelt bis viermal so langer Zeit. An Gedenkorten bleibt es still.': 'Звуки дождя, ветра и движения теперь повторяются в два–четыре раза реже. В местах памяти остаётся тихо.',
+  'So klingt die Straße': 'Так звучит улица',
+  'Bleib kurz stehen und hör zu: Schritte, Autos, Menschen und Wetter. Ist etwas zu laut, zu leise oder fehlt etwas?': 'Остановись на минутку и послушай: шаги, машины, люди, погода. Что-то слишком громко, слишком тихо или чего-то не хватает?',
 };

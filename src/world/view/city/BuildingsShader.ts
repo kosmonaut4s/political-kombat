@@ -1,25 +1,29 @@
 import { LIFE_GLSL, uLife, uVeil, uWake, WAKE_GLSL } from './LifeField';
-import { Color, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RepeatWrapping, RGBAFormat, Vector4 } from 'three';
+import { Color, type DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, MeshLambertMaterial, RepeatWrapping, RGBAFormat, Vector4 } from 'three';
 import { Rng } from '@/utils/random';
 import { NEON } from '../../city/format';
 import { ART_FRAG, artUniforms } from './BuildingsArt';
 import { CY_FRAG, MARQUEE } from './BuildingsCyber';
 import { LT_FRAG, ltUniforms } from './BuildingsLight';
 import type { Surroundings } from './BuildingsMirror';
-import { BLIND, FORM, FRONT, LOOK, MATTER, OWN, PART, QUIET, type Uniforms } from './BuildingsShape';
+import { STUFF } from './BuildingsRecipe';
+import { ASIDE, BLIND, FORM, FRONT, LOOK, MATTER, OWN, PART, QUIET, RAILS, type Uniforms } from './BuildingsShape';
+import { sharpenStuff } from './BuildingsStuff';
 import { WL_FRAG, WL_VERT, wlUniforms } from './BuildingsWalls';
-import { SH_FRAG, shUniforms } from './BuildingsShops';
+import { SH_FRAG, shSharpen, shUniforms } from './BuildingsShops';
 import { WN_FRAG, wnUniforms } from './BuildingsWindows';
 import { TENT_GLSL } from './LandmarksTent';
-import { AROUND_GLSL, GLOW_GLSL, type Shared, uFine } from './shared';
+import { AROUND_GLSL, GLOW_GLSL, type Shared } from './shared';
 
 const VERT_HEAD = /* glsl */`
 attribute vec4 aWall, aHouse;
+uniform vec4 uNear; // around which place the models are drawn, and how far on walls and on roofs
 uniform vec4 uForm[ ${Object.keys(LOOK).length * 2} ];
 varying vec4 vAt; varying vec3 vRay;
-flat varying vec4 vGrid, vWall, vHouse, vRnd; flat varying vec3 vTone, vOut; flat varying vec3 vForm; flat varying int vBits;
+flat varying vec4 vGrid, vWall, vHouse, vRnd; flat varying vec3 vTone, vOut; flat varying vec4 vForm; flat varying int vBits; // the bits of the wall, and above them the look
 ${WL_VERT}`;
 const VERT = /* glsl */`
+bool pkAway = false;
 {
   int look = int( aHouse.w + 0.5 ), bits = int( aWall.w + 0.5 );
   vec4 f = uForm[ look * 2 ], g = uForm[ look * 2 + 1 ];
@@ -28,19 +32,23 @@ const VERT = /* glsl */`
   float wide = aWall.y * 0.01, bay = f.x * mix( 0.88, 1.18, b ), n = max( 1.0, floor( wide / bay + 0.4 ) ), k = wide / n;
   vGrid = vec4( k, f.y * mix( 0.95, 1.06, a ), min( f.z * mix( 0.88, 1.14, c ), k - ( look == ${LOOK.glass} ? 0.07 : 0.5 ) ) * 0.5, f.w * 0.5 );
   vWall = vec4( wide, aWall.z * 0.01, float( bits >> 4 ) * 0.1, g.w );
-  vHouse = vec4( a, b, aHouse.y * 0.01, look >= ${LOOK.palace} ? ${LOOK.state}.0 : aHouse.w ); vForm = vec3( g.x * mix( 0.94, 1.06, b ), g.yz ); vBits = bits & 15;
+  vHouse = vec4( a, b, aHouse.y * 0.01, look >= ${LOOK.palace} ? ${LOOK.state}.0 : aHouse.w ); vBits = ( bits & 15 ) | ( look << 4 );
   // four more numbers of the house from 0 to 1, which have nothing to do with a, b and c
   uint r = uint( s ) * 2654435761u; r ^= r >> 15; r *= 2246822519u; r ^= r >> 13; r *= 3266489917u; r ^= r >> 16;
   vRnd = vec4( r & 255u, ( r >> 8 ) & 255u, ( r >> 16 ) & 255u, r >> 24 ) / 255.0;
-  vTone = wlTone( look, vec3( a, b, c ), vRnd );
+  vec4 tone = wlTone( look, vec3( a, b, c ), vRnd ); vTone = tone.rgb; vForm = vec4( g.x * mix( 0.94, 1.06, b ), g.yz, tone.w );
+  // a box that stands for a model knows where that is: near the player it makes room for it
+  bool stand = ( bits & ${PART | BLIND} ) == ${PART | BLIND}; if ( stand ) vWall.y = 0.0;
   vOut = normalize( normal ); vAt = vec4( aWall.x * 0.01, position.y - aHouse.x * 0.01, ( modelMatrix * vec4( position, 1.0 ) ).xz ); vRay = ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition;
+  if ( stand ) { vAt.x = dot( position.xz, vec2( normal.z, - normal.x ) ); pkAway = distance( aWall.xz * 0.005 - ${ASIDE}.0 + modelMatrix[ 3 ].xz, uNear.xy ) < ( ( bits >> 4 ) > 15 ? min( uNear.z, ${RAILS}.0 ) : ( bits >> 4 ) > 0 ? uNear.w : uNear.z ); }
 }`;
 
 /** Thousands of houses stand partly inside others and share the plane of a wall with them, and there the two would take turns. The lower one gives way, by a centimetre or two at a hundred metres, and only in the depth. */
 const GIVES_WAY = /* glsl */`
 #ifdef USE_REVERSED_DEPTH_BUFFER
 gl_Position.z *= 1.0 - 2e-4 / ( 1.0 + 0.1 * max( 0.0, vHouse.z ) ) - 3e-5 * vRnd.x;
-#endif`;
+#endif
+if ( pkAway ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );`;
 
 /**
  * What the frame has worked out for the pixel of a wall before it asks the files of the builders. Metres, unless something else is said.
@@ -70,6 +78,8 @@ struct PkWall {
   vec3 T;        // the direction along the wall
   vec3 street;   // the light of lamps and signs at the foot of the wall
   bool shops;    // the ground floor has shop windows
+  vec2 slide;    // how far a ray goes along and up the wall for each metre that it goes into it
+  vec4 win;      // the window of the bay: half its size, the height of its middle above the foot of the house, and 1 if it has a frame (0: a shop, or no window)
 };
 struct PkWin {
   vec2 d;        // from the middle of the window, on the wall
@@ -82,10 +92,10 @@ struct PkWin {
   bool door;     // the entrance
 };`;
 const FRAG_HEAD = /* glsl */`
-${GLOW_GLSL}${TENT_GLSL}${LIFE_GLSL}${WAKE_GLSL}
+${GLOW_GLSL}${LIFE_GLSL}${TENT_GLSL}${WAKE_GLSL}
 uniform sampler2D uGrain; uniform float uTime, uCalm; uniform vec3 uNeon[ ${NEON.length} ];
 varying vec4 vAt; varying vec3 vRay;
-flat varying vec4 vGrid, vWall, vHouse, vRnd; flat varying vec3 vTone, vOut; flat varying vec3 vForm; flat varying int vBits;
+flat varying vec4 vGrid, vWall, vHouse, vRnd; flat varying vec3 vTone, vOut; flat varying vec4 vForm; flat varying int vBits;
 vec3 pkGlow = vec3( 0.0 ); vec2 pkDx, pkDy;
 bool has( int b ) { return ( vBits & b ) != 0; }
 float hash( vec3 p ) { p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) ); p += dot( p, p.yzx + 33.33 ); return fract( ( p.x + p.y ) * p.z ); }
@@ -185,15 +195,19 @@ const FRAG = /* glsl */`
   else if ( has( ${PART} ) ) {
     // ---------------------------------------------------------------- what is fixed to walls and stands on roofs
     int matter = int( vWall.x * 100.0 + 0.5 ); float u = at.x; bool side = abs( vOut.y ) < 0.5;
-    if ( matter == ${MATTER.trim} ) {
+    if ( matter == ${MATTER.trim} || matter == ${MATTER.teeth} ) {
+      vec2 q = side ? at : vAt.zw; base = wlStuff( int( uWlMade[ wlLook() * 4 ].y + 0.5 ), q, dFdx( q ), dFdy( q ), wlTrim( base ) ); base *= wlLight( wlLean, y ) * ( side ? wlFoot( y, 0.5 ) : 1.0 );
+      // teeth as wide as the gaps between them, which are dark
+      if ( matter == ${MATTER.teeth} && side ) base *= 1.0 - 0.7 * joint( u, 0.34, 0.15, w.x );
       base *= ( 0.85 + 0.4 * texture2D( uGrain, vec2( u, y ) * 0.11 ).r ) * mix( vec3( 1.2, 1.12, 1.05 ), vec3( 0.62, 0.58, 0.86 ), smoothstep( 2.0, 24.0, y ) );
       // lit like the wall it is on: a ledge without that would be a black line
-      pkGlow += base * ( wlNight( y ) + ( look == ${LOOK.state} || look == ${LOOK.modern} ? vec3( 1.0, 0.66, 0.36 ) * exp( - y / 13.0 ) * ( has( ${QUIET} ) ? 0.28 : 1.6 ) : vec3( 0.0 ) ) );
+      pkGlow += base * wlNight( y );
     } else if ( matter == ${MATTER.metal} ) base = vec3( 0.085, 0.08, 0.08 ) * ( side ? 1.0 - 0.55 * joint( y, 0.09, 0.03, w.y ) : 1.0 );
+    else if ( matter == ${MATTER.pipe} ) { float r = clamp( u / 0.055 - 1.0, -1.0, 1.0 ); base = mix( vec3( 0.13, 0.135, 0.145 ), vTone * 0.8, step( 0.5, vHouse.y ) ) * ( 1.0 - 0.6 * r * r + 0.25 * r ) * ( 1.0 - 0.5 * joint( y, 2.1, 0.07, w.y ) ); pkGlow += base * wlNight( y ); }
     else if ( matter == ${MATTER.awning} ) { float stripe = joint( u + 0.2, 0.8, 0.4, w.x ); base = mix( vec3( 0.42, 0.4, 0.37 ), vHouse.y > 0.6 ? vec3( 0.32, 0.03, 0.05 ) : vHouse.y > 0.3 ? vec3( 0.03, 0.12, 0.2 ) : vec3( 0.16, 0.04, 0.2 ), stripe ); pkGlow += base * ( vOut.y < 0.0 ? 0.5 : 0.1 ) * vec3( 1.0, 0.75, 0.5 ); }
     else if ( matter == ${MATTER.balcony} ) {
       float up = fract( ( y - vForm.x + 0.14 ) / vGrid.y ) * vGrid.y;
-      base = up < 0.17 || ! side ? base * 0.9 : vHouse.x > 0.5 ? mix( vec3( 0.014 ), vec3( 0.1, 0.095, 0.095 ), max( joint( u, 0.13, 0.03, w.x ), within( up - 1.07, 0.05, w.y ) ) ) : mix( base * 0.8, vec3( 0.09, 0.08, 0.075 ), 0.5 );
+      base = up < 0.17 || ! side ? base * 0.9 : vHouse.x > 0.5 || look == ${LOOK.old} ? mix( base * 0.3, vec3( 0.042, 0.044, 0.05 ), max( max( joint( u, 0.073, 0.032, w.x ), within( up - 1.09, 0.03, w.y ) ), within( up - 0.95, 0.04, w.y ) ) ) : wlStuff( int( uWlMade[ wlLook() * 4 ].y + 0.5 ), at, pkDx, pkDy, mix( base, vec3( 0.16, 0.15, 0.14 ), 0.5 ) );
       if ( vOut.y < 0.0 ) base *= 0.5;
     }
     else if ( matter == ${MATTER.glow} ) { base = vec3( 0.02 ); pkGlow += uNeon[ int( fract( vHouse.x * 13.0 ) * 4.9 ) ] * ( has( ${QUIET} ) ? 0.0 : 1.7 ) * ( 1.0 - uCalm ); }
@@ -225,12 +239,15 @@ const FRAG = /* glsl */`
       // a terrace to walk on: slabs of stone, no tar with puddles
       base *= ( 0.45 + 0.5 * g.r ) * ( 1.0 - 0.5 * max( joint( p.x, 1.2, 0.03, pw.x ), joint( p.y, 1.2, 0.03, pw.y ) ) ); pkGlow += base * vec3( 0.2, 0.17, 0.2 );
     } else if ( vOut.y > 0.965 ) {
-      base = vec3( 0.034, 0.036, 0.046 ) * ( 0.6 + 0.9 * g.r ); base *= 1.0 - 0.5 * joint( dot( p, vec2( 0.94, 0.34 ) ), 5.0, 0.1, pw.x + pw.y );
+      base = wlDeck( p, pw, g );
       float wet = smoothstep( 0.54, 0.62, g.a ); base *= 1.0 - 0.6 * wet; pkGlow += mirrored( vRay + cameraPosition, reflect( V, vOut ), 2.0, vec3( 0.0 ) ) * wet * ( 0.05 + 0.95 * pow( max( 0.0, 1.0 - abs( V.y ) ), 5.0 ) );
     } else {
       vec2 d = normalize( vOut.xz ); vec2 q = vec2( dot( p, vec2( d.y, - d.x ) ), y ), qw = max( fwidth( q ), vec2( 1e-4 ) );
-      base = look <= ${LOOK.brick} ? mix( vec3( 0.075, 0.032, 0.026 ), vec3( 0.045, 0.047, 0.055 ), step( 0.45, vHouse.y ) ) : vec3( 0.05, 0.055, 0.065 );
-      base *= ( 0.6 + 0.8 * g.r ) * ( 1.0 - 0.55 * joint( q.x, look <= ${LOOK.brick} ? 0.3 : 0.9, 0.05, qw.x ) ) * ( 1.0 - 0.5 * ( look <= ${LOOK.brick} ? joint( q.y, 0.28, 0.05, qw.y ) : 0.0 ) );
+      // beaver tails, slates or sheets with their seams: one of the two roofs of the recipe
+      vec4 made = uWlMade[ wlLook() * 4 ]; int layer = int( ( vHouse.y < 0.45 ? made.z : made.w ) + 0.5 );
+      base = layer == ${STUFF.tiles} ? vec3( 0.115, 0.048, 0.036 ) * ( 0.8 + 0.5 * vHouse.x ) : layer == ${STUFF.slates} ? vec3( 0.05, 0.053, 0.062 ) : vHouse.w == ${LOOK.state}.0 ? vec3( 0.062, 0.105, 0.09 ) : vec3( 0.065, 0.07, 0.08 );
+      base = wlStuff( layer, q, dFdx( q ), dFdy( q ), base ) * ( 0.75 + 0.5 * g.r ); base *= 1.0 + 0.8 * ( wlLean.y + 0.5 * wlLean.x );
+      if ( layer == ${STUFF.sheet} ) base *= 1.0 - 0.5 * joint( q.x, 0.62, 0.05, qw.x ) + 0.6 * wlLip( q.x, 0.62, 0.05, qw.x );
     }
     // from high above the roofs are most of the picture: the light of the whole city lies on them, on each house a little differently
     if ( vOut.y > 0.42 && look != ${LOOK.canopy} ) base = mix( base, mix( vec3( 0.2, 0.165, 0.14 ), vec3( 0.12, 0.13, 0.15 ), vHouse.y ) * ( 0.55 + 0.75 * vHouse.x ) * ( 0.8 + 0.4 * g.r ) * ( 1.0 - 0.35 * joint( dot( p, vec2( 0.94, 0.34 ) ), 5.0, 0.3, pw.x + pw.y ) ), 0.85 * smoothstep( 60.0, 240.0, - vRay.y ) );
@@ -253,30 +270,35 @@ const FRAG = /* glsl */`
     float vn = clamp( - dot( V, vOut ), 0.12, 1.0 ); vec2 slide = vec2( dot( V, T ), V.y ) / vn; vec3 inside = vec3( slide, 1.0 );
     // the storeys of glass go on around the corner, elsewhere each wall has windows of its own
     float seed = dot( vHouse.xy, vec2( 57.0, 131.0 ) ) + ( look == ${LOOK.glass} || vWall.x < 5.0 ? 0.0 : floor( vWall.x * 7.0 ) + floor( vOut.x * 19.0 ) );
-    PkWall F = PkWall( look, at, w, px, near, ground, bay, storey, eaves, top, vec2( col, level ), in2, seed, g, far4, V, T, street, shops );
-
-    // material
-    base = wlWall( F, base );
-    dull = 1.0 - 0.42 * ( 1.0 - smoothstep( 0.0, 1.6, eaves - y ) ) * step( y, eaves );
+    PkWall F = PkWall( look, at, w, px, near, ground, bay, storey, eaves, top, vec2( col, level ), in2, seed, g, far4, V, T, street, shops, slide, vec4( 0.0 ) );
 
     // windows
     bool fits = ! edge && ( look == ${LOOK.glass} || vWall.x > 1.2 && ! has( ${BLIND} ) ), open = fits && level >= 0.0 && level < floors;
     bool door = false;
-    if ( ! shops && y < ground && ground < eaves ) { level = -1.0; in2.y = y - 0.55; open = fits; door = fits && has( ${FRONT} ) && vWall.z < 1.5 && vWall.x > 7.0 && look != ${LOOK.plain} && col == floor( vWall.x / bay * 0.5 ); }
-    vec2 half2 = vGrid.zw, mid = vec2( 0.0, vForm.z + half2.y ), size = half2; float depth = vForm.y * near; bool shop = false;
+    if ( ! shops && y < ground && ground < eaves ) { level = -1.0; in2.y = y - 0.55; open = fits; door = fits && has( ${FRONT} ) && vWall.z < 1.5 && vWall.x > 7.0 && look != ${LOOK.plain} && ( vBits >> 4 ) != ${LOOK.canopy} && col == floor( vWall.x / bay * 0.5 + 0.01 ); } // the middle bay, and of an even number the right one of the two, as porch and door frame have it
+    vec2 half2 = vGrid.zw, mid = vec2( 0.0, vForm.z + half2.y ), size = half2; float depth = vForm.y * near, pass = 0.0; bool shop = false;
     if ( low ) {
       // shop fronts are wider than the bays above them
-      float n = max( 1.0, floor( vWall.x / 5.2 + 0.5 ) ), k = vWall.x / n; col = floor( u / k ); in2 = vec2( u - ( col + 0.5 ) * k, y ); bay = k;
-      size = vec2( k * 0.5 - 0.32, 1.32 ); mid = vec2( 0.0, 0.42 + size.y ); depth = 0.3 * near; open = true; level = -1.0; shop = true;
+      vec4 k = wlShop( u ); col = k.z; in2 = vec2( u - k.x, y ); level = -1.0; shop = k.y > 0.0; door = ! shop; open = shop || fits; bay = shop ? k.y : vWall.x;
+      size = vec2( bay * 0.5 - 0.32, 1.32 ); mid = vec2( 0.0, 0.42 + size.y ); depth = 0.3 * near; pass = shop ? max( 0.0, wlShopDoor( k.y ) - 0.02 ) : 0.0;
     }
-    if ( door ) { in2.y = y; size = vec2( min( bay * 0.44, 1.3 ), 1.4 ); mid = vec2( 0.0, 1.45 ); depth = 0.45 * near; }
-    wnShape( F, shop, door, size, mid, depth ); float holes = 0.0;
+    // the hole of a door is a little smaller than the door that stands in it
+    vec4 leaf = wlDoor(); if ( door ) { in2.y = y; size = vec2( min( leaf.x, bay * 0.47 ) * 0.94, leaf.y * 0.485 ); mid = vec2( 0.0, size.y ); depth = leaf.z < 0.0 ? 0.3 * near : 0.0; }
+    wnShape( F, shop, door, size, mid, depth ); float holes = 0.0; if ( open && ! shop && ! low ) F.win = vec4( size, y - in2.y + mid.y, 1.0 );
+
+    // material
+    base = wlWall( F, base );
+    dull = 1.0 - 0.42 * ( 1.0 - smoothstep( 0.0, 1.6, eaves - y ) ) * step( y, eaves );
     vec3 id = vec3( col, level, seed ); float own = hash( id ), more = hash( id + 17.0 );
     if ( open ) {
       vec2 d = in2 - mid, e = d + slide * depth; // on the wall, and on the glass behind it
-      float hole = shop ? within( d, size, w ) : mix( row( u / bay, 2.0 * size.x / bay, w.x / bay ) * row( ( in2.y - mid.y ) / storey + 0.5, 2.0 * size.y / storey, w.y / storey ), within( d, size, w ), near );
+      float hole = shop || door ? within( d, size, w ) : mix( row( u / bay, 2.0 * size.x / bay, w.x / bay ) * row( ( in2.y - mid.y ) / storey + 0.5, 2.0 * size.y / storey, w.y / storey ), within( d, size, w ), near );
       float pane = mix( 1.0, within( e, size, w ), near );
-      PkWin W = PkWin( d, e, size, vec2( col, level ), own, more, shop, door ); wnHole( F, W, hole, pane ); holes = hole;
+      PkWin W = PkWin( d, e, size, vec2( col, level ), own, more, shop, door ); wnHole( F, W, hole, pane );
+      // the glass of a shop goes down to the pavement where its door is
+      if ( pass > 0.0 ) { vec2 q = in2 - vec2( 0.0, 1.27 ); hole = max( hole, within( q, vec2( pass, 1.27 ), w ) ); pane = max( pane, within( q + slide * depth, vec2( pass, 1.27 ), w ) ); }
+      if ( door && leaf.w > 0.0 ) { float r = size.x / leaf.w; hole *= clamp( ( r - length( vec2( d.x, max( 0.0, d.y - size.y + r ) ) ) ) / px + 0.5, 0.0, 1.0 ); }
+      holes = hole;
       base = wnSurround( F, W, base );
       if ( hole > 0.0 ) {
         // the reveal, darker above and lighter below
@@ -302,6 +324,8 @@ const FRAG = /* glsl */`
         light *= shop ? ( 0.5 + 0.35 * in2.y ) * ( 1.0 - 0.6 * joint( in2.y, 0.52, 0.09, w.y ) ) : 0.75 + 0.35 * smoothstep( 0.0, storey, in2.y );
         if ( shop ) bar = max( within( abs( d.x ) - size.x * 0.34, 0.05, w.x ), within( d.y - size.y * 0.62, 0.04, w.y ) );
         #endif
+        // no bars of the window behind the panes of the door that stands before it
+        if ( pass > 0.0 ) bar *= 1.0 - within( in2 - vec2( 0.0, 1.3 ), vec2( pass + 0.06, 1.36 ), w );
         #ifdef ROOMS
         if ( near > 0.0 ) {
           float n = shop ? 1.0 : wide, rw = bay * n; vec2 at = clamp( vec2( e.x + bay * 0.5 + ( shop ? 0.0 : mod( col, n ) * bay ), e.y + mid.y ), vec2( 0.02 ), vec2( rw, storey ) - 0.02 ), high = vec2( rw, shop ? 3.6 : storey - 0.25 );
@@ -336,11 +360,10 @@ const FRAG = /* glsl */`
         #endif
         // the light of the street lies on the wet dust of the pane and on the edge of the frame around it
         pkGlow += hole * pane * ( 1.0 - bar ) * ( glass * fr + ( shine + dark * off ) * ( 1.0 - fr ) * ( 1.0 - 0.28 * drop ) + street * 0.02 * ( 0.4 + g.b ) + lip * ( from * 0.7 + shine * 0.25 ) );
-        #ifdef PLAIN
-        base = mix( base, mix( side, vec3( 0.012, 0.013, 0.018 ), pane * ( 1.0 - bar * 0.4 ) ), hole );
-        #else
         // the frame has a colour and a profile of its own and does not take on what the wall is made of
         base = mix( base, mix( side, mix( vec3( 0.012, 0.013, 0.018 ), wnFrame( F, W ), bar ), pane ), hole );
+        #ifdef PLAIN
+        pkGlow += hole * bar * wnFrame( F, W ) * ( wlNight( y ) + street * 0.5 );
         #endif
         if ( shut > 0.0 ) {
           // slats of steel with rust and paint on them, or boards across a window
@@ -352,6 +375,7 @@ const FRAG = /* glsl */`
         pkGlow += hole * ( 1.0 - pane ) * side * colour * on * 1.5;
         if ( shop ) pkGlow += colour * on * ( 1.0 - hole ) * 0.05 * exp( - max( 0.0, abs( d.y ) - size.y ) * 2.0 );
       }
+      if ( door && leaf.z >= 0.0 ) wlLeaf( d, size, w, leaf, power, base, pkGlow, hole );
       if ( door ) {
         // a frame of light around the entrance, and what it throws on the wall
         float rim = length( max( abs( d ) - size, 0.0 ) ), inner = max( abs( d.x ) - size.x, abs( d.y ) - size.y ); vec3 hue = power * ( has( ${QUIET} ) ? vec3( 0.0 ) : vHouse.w == ${LOOK.state}.0 ? vec3( 1.0, 0.62, 0.3 ) * 0.55 : uNeon[ int( fract( vHouse.y * 29.0 ) * 4.9 ) ] );
@@ -411,11 +435,11 @@ function grain(): DataTexture {
 }
 
 /** The one material of all houses, near and far. */
-export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { material: MeshLambertMaterial; texture: { dispose(): void } } {
+export function houseMaterial(s: Shared, around: Surroundings['uniforms'], near: { value: Vector4 }): { material: MeshLambertMaterial; texture: { /** for whoever has chosen a higher level */ sharpen(): void; dispose(): void } } {
   const texture = grain(), material = new MeshLambertMaterial({ color: '#ffffff' }), own = [wlUniforms, wnUniforms, artUniforms, ltUniforms, shUniforms].map((make: (s: Shared) => Uniforms) => make(s));
   const uniforms = {
     ...around, ...Object.assign({}, ...own) as Uniforms,
-    uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uLife, uVeil, uWake, uFine, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },
+    uTime: s.uniforms.uTime, uCalm: s.uniforms.uCalm, uGlow: s.uniforms.uGlow, uNear: near, uLife, uVeil, uWake, uGrain: { value: texture }, uNeon: { value: NEON.map((c) => new Color(...c)) },
     uForm: { value: FORM.flatMap((f) => [new Vector4(f[0], f[1], f[2], f[3]), new Vector4(f[4], f[5], f[6], f[7])]) },
   };
   material.customProgramCacheKey = () => 'pk-houses';
@@ -425,5 +449,5 @@ export function houseMaterial(s: Shared, around: Surroundings['uniforms']): { ma
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_HEAD}`).replace('#include <color_fragment>', FRAG).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += pkGlow;');
   };
   // pictures that a builder has drawn for its uniforms go when the houses go
-  return { material, texture: { dispose() { texture.dispose(); for (const u of own) for (const { value } of Object.values(u)) (value as { dispose?(): void } | null)?.dispose?.(); } } };
+  return { material, texture: { sharpen() { sharpenStuff(s, own[0].uWlStuff as { value: DataArrayTexture }); shSharpen(s, own.at(-1)!); }, dispose() { texture.dispose(); for (const u of own) for (const { value } of Object.values(u)) (value as { dispose?(): void } | null)?.dispose?.(); } } };
 }

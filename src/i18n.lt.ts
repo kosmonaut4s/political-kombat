@@ -1723,7 +1723,6 @@ export const LT: Record<string, string> = {
   'Die Passanten der offenen Welt beruhen auf der Microsoft Rocketbox Avatar Library (MIT-Lizenz, Copyright (c) 2020 Microsoft) und wurden für das Spiel umgewandelt.': 'Atviro pasaulio praeiviai paremti „Microsoft Rocketbox Avatar Library“ (MIT licencija, Copyright (c) 2020 Microsoft) ir pritaikyti žaidimui.',
   'Lizenztext der Passanten': 'Praeivių licencijos tekstas',
   'Gang, Stürze, Gesten, Tänze und Schwünge mit Requisiten beruhen auf Aufnahmen von Freiwilligen aus der Bewegungsdatenbank der Carnegie Mellon University, übertragen auf das Skelett des Spiels. Grundschläge, Tritte und Würfe sind selbst gezeichnet. Keine Bewegung stammt von einer dargestellten Person.': 'Eisena, kritimai, gestai, šokiai ir mostai su daiktais paremti savanorių įrašais iš Carnegie Mellon University judesių duomenų bazės, perkeltais ant žaidimo skeleto. Pagrindiniai smūgiai, spyriai ir metimai nupiešti pačių. Nė vienas judesys nepaimtas iš vaizduojamo asmens.',
-  'Arenen, Requisiten, Effekte, Musik und fast alle Geräusche werden vom Programmcode dieses Projekts erzeugt. Den Einschlag nach dem Druck auf „Fight“ und die Vorlage der 3D-Menüleiste hat der Projektinhaber beigesteuert. Logo und App-Symbol sind mit KI erstellt. Menübilder und Porträts sind Aufnahmen aus dem Spiel selbst.': 'Arenas, daiktus, efektus, muziką ir beveik visus garsus sukuria šio projekto programos kodas. Smūgio garsą paspaudus „Fight“ ir 3D meniu juostos šabloną pridėjo projekto savininkas. Logotipas ir programėlės ikona sukurti su DI. Meniu vaizdai ir portretai yra vaizdai iš paties žaidimo.',
   'three.js, React, React Router, Zustand, Tailwind CSS und Workbox (MIT-Lizenz), Schrift Barlow von Jeremy Tribby, für Russisch Sofia Sans Condensed von The Sofia Sans Project Authors (beide SIL Open Font License 1.1).': 'three.js, React, React Router, Zustand, Tailwind CSS ir Workbox (MIT licencija), šriftas „Barlow“, autorius Jeremy Tribby, rusų kalbai „Sofia Sans Condensed“, autoriai The Sofia Sans Project Authors (abu SIL Open Font License 1.1).',
   'NICHT STÜRZEN  ·  NICHT NACHFRAGEN': 'NEUŽKLIŪTI  ·  NEKLAUSINĖTI',
   'DIE WÜRDE': 'ŽMOGAUS',
@@ -3666,7 +3665,6 @@ export const LT: Record<string, string> = {
   'Nimm am leuchtenden Eingang den Aufzug nach oben.': 'Prie švytinčio įėjimo lipk į liftą ir kilk į viršų.',
   'Da ist es wieder. Zweihundert Jahre, und es ist jedes Mal schön.': 'Štai ji vėl. Du šimtai metų, ir kiekvieną kartą gražu.',
   'Ich schicke Euch eine Karte. Vom Meer. Da gibt es keine Steckdosen.': 'Atsiųsiu jums atviruką. Nuo jūros. Ten nėra rozečių.',
-  'Am Alexanderplatz ist es noch dunkel. Das ist kein Schalter, das schafft niemand allein. Dort helfen alle zusammen.': 'Aleksandro aikštėje dar tamsu. Čia ne jungiklis, vienas niekas nesusitvarkys. Ten padeda visi kartu.',
   'Wenn Du willst, komme ich mit Dir mit. Ich habe ja jetzt Zeit.': 'Jei nori, eisiu su tavimi. Dabar juk turiu laiko.',
   'Früher kam jeden Abend ein Mann mit einer Leiter und hat mich angezündet. Wir haben nie über Politik geredet. Das war die beste Beziehung meines Lebens.': 'Anksčiau kiekvieną vakarą ateidavo žmogus su kopėčiom ir mane uždegdavo. Apie politiką niekada nekalbėjom. Geriausi santykiai mano gyvenime.',
   'Die neuen Lampen haben einen Bewegungsmelder. Ich hatte immer Haltung.': 'Naujos lempos turi judesio daviklį. Aš visada turėjau stuburą.',
@@ -4646,4 +4644,10 @@ export const LT: Record<string, string> = {
   'Sprechblasen füllen nicht mehr den Bildschirm, wenn jemand direkt vor Dir redet.': 'Kalbos burbulai nebeužkemša viso ekrano, kai kas nors kalba tau tiesiai prieš nosį.',
   'Die neue Laterne': 'Naujas žibintas',
   'Geh nah heran und lauf um sie herum: Sie dreht den Kopf mit und schaut Dir nach. Die Sicherung und Herrn Lampe triffst Du in den Kapiteln drei und vier.': 'Prieik arčiau ir apeik jį ratu: jis suka galvą ir seka tave akimis. Saugiklį ir poną Lempą sutiksi trečiame ir ketvirtame skyriuose.',
+  // 0.20.0: Klang
+  'Berlin zum Hinhören': 'Berlynas tavo ausims',
+  'Berlin klingt echt: Schläge, Schritte auf trockenem und nassem Stein, Regen, Wind, Menschen, Autos, Boote, Bahnen und Feuerwerk haben jetzt echte Aufnahmen als Kern. Darüber liegt leise eine elektrische Schicht, und alles steht in denselben Räumen.': 'Berlynas skamba tikrai: smūgiai, žingsniai per sausą ir šlapią akmenį, lietus, vėjas, žmonės, mašinos, laivai, traukiniai ir fejerverkai dabar padaryti iš tikrų įrašų. Ant viršaus – tylus elektrinis sluoksnis, ir viskas aidi toje pačioje erdvėje.',
+  'Regen, Wind und Verkehr wiederholen sich erst nach doppelt bis viermal so langer Zeit. An Gedenkorten bleibt es still.': 'Lietaus, vėjo ir eismo garsai dabar kartojasi du–keturis kartus rečiau. Atminimo vietose lieka tylu.',
+  'So klingt die Straße': 'Taip skamba gatvė',
+  'Bleib kurz stehen und hör zu: Schritte, Autos, Menschen und Wetter. Ist etwas zu laut, zu leise oder fehlt etwas?': 'Sustok trumpam ir paklausyk: žingsniai, mašinos, žmonės, oras. Gal kas per garsu, per tylu ar ko trūksta?',
 };

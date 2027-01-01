@@ -4,9 +4,11 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import type { Plugin } from 'vite';
+import type { Connect, Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
+// @ts-expect-error a tool without types
+import { receive } from './tools/werkstatt.mjs';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
@@ -79,6 +81,9 @@ const takeover = readFileSync(new URL('./src/worker/takeover.js', import.meta.ur
 const previewNoindex = (): Plugin => ({ name: 'preview-noindex', apply: 'build', transformIndexHtml: (html) => process.env.VITE_PREVIEW ? html.replace('</head>', '<meta name="robots" content="noindex,nofollow" /></head>') : html });
 const worker = (): Plugin => ({ name: 'emit-takeover', apply: 'build', generateBundle() { this.emitFile({ type: 'asset', fileName: takeoverName, source: takeover }); } });
 
+/** The page "Baustelle" sends here what the player says about the work. Only the server for development has it. */
+const site = (): Plugin => ({ name: 'site', apply: 'serve', configureServer(s) { s.middlewares.use('/werkstatt/antwort', (receive as (root: string) => Connect.NextHandleFunction)(s.config.root)); } });
+
 export default defineConfig(({ command }) => ({
   base: './',
   // only a finished build has the hashes in its file names
@@ -97,6 +102,7 @@ export default defineConfig(({ command }) => ({
     tailwindcss(),
     stamp(),
     emitBrand(),
+    site(),
     worker(),
     VitePWA({
       // the page registers the worker itself: src/app/pwa.ts
