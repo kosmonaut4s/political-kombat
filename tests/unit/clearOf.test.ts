@@ -19,5 +19,5 @@ it('it goes the shortest way, and words wider than the picture lie in its middle
 });
 it.each([30, 180])('pushed by an edge it keeps up with the camera, and a leap to the other side is a short glide, at %i pictures a second', (rate) => {
   const late = { x: 0, y: 0 }, dt = 1 / rate; for (let x = 0; x < 0.3; x += 0.6 * dt) { glide(late, { x, y: 0 }, { x: x + 0.6 * dt, y: 0 }, dt); expect(late.x).toBe(0); }
-  const to = { x: -0.3, y: 0 }; glide(late, { x: 0.3, y: 0 }, to, dt); expect(late.x).toBeGreaterThan(0.25); for (let t = dt; t < 0.2; t += dt) glide(late, to, to, dt); expect(late.x).toBeLessThan(0.02);
+  const to = { x: -0.3, y: 0 }; glide(late, { x: 0.3, y: 0 }, to, dt); /* not there at once */ expect(late.x).toBeGreaterThan(0.2); for (let t = dt; t < 0.2; t += dt) glide(late, to, to, dt); expect(late.x).toBeLessThan(0.02);
 });

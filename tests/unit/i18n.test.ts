@@ -20,8 +20,16 @@ import { WRITTEN } from '@/world/view/UnderPosters';
 import { NEWS } from '@/world/city/news';
 import { EMOTES, EXTRAS, TITLES } from '@/world/actor/wear';
 import { FEST_TEXTS } from '@/world/guide/fests';
+import { STORIES } from '@/world/guide/headlines';
+import { GATES, LAWS, RESULTS as VOTED } from '@/world/guide/vote';
 import { CHAPTERS, CLUES, CRIES, END, LUNCH, SMALL_TALK, STAMPS, TALE, TALKERS } from '@/world/guide/tale';
 import { BURSTS, LIGHT, MEET } from '@/world/cinema/tale';
+import { newsFilm } from '@/world/cinema/news';
+import { DEAL } from '@/world/cinema/deal';
+import { CHAPTERS as TALKS, MOODS, WHO } from '@/world/guide/deal';
+import { OFFICES } from '@/world/guide/office';
+import { HOLE } from '@/world/cinema/hole';
+import { VOTE } from '@/world/cinema/vote';
 import { heat, JOBS, RIDDLES, WISHES } from '@/world/guide/jobs';
 import { BOARDS } from '@/world/city/places';
 import { FILES, HELP } from '@/world/guide/guide';
@@ -31,7 +39,7 @@ import { CALM_TEXT, PARTNER, RIVALS } from '@/world/fight/rivalList';
 
 const en = (s: string) => translate(s, 'en');
 /** Display text that is the same word in English. */
-const SAME = new Set(['Filter', 'Emojis in 3D', 'Alexanderplatz', 'Checkpoint Charlie', 'Gendarmenmarkt', 'Bebelplatz', 'Jab', 'Cross', 'Frontkick', 'Roundhouse', 'Riposte', 'Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', '{n} Credits', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'Satire', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster']);
+const SAME = new Set(['Filter', 'LOBBY', 'Emojis in 3D', 'Alexanderplatz', 'Checkpoint Charlie', 'Gendarmenmarkt', 'Bebelplatz', 'Jab', 'Cross', 'Frontkick', 'Roundhouse', 'Riposte', 'Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', '{n} Credits', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'Satire', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster']);
 
 describe('language setting', () => {
   it('defaults to German, also for settings stored before the language existed', () => {
@@ -109,6 +117,11 @@ describe('English coverage of the game data', () => {
     check('tale', [TALE, LUNCH, ...Object.values(TALKERS), ...SMALL_TALK, ...CRIES, ...STAMPS, ...END.map((l) => l.text), ...CLUES.flatMap((c) => [c.act, c.title, c.text]), ...CHAPTERS.flatMap((c) => [c.name, c.goal, c.place, c.tip, ...c.talk.map((l) => l.text)]), ...[MEET, BURSTS, LIGHT].flatMap((s) => s.text), 'Komm mit!', 'Geh ruhig nach Hause', 'Bis später', 'Weitergehen', 'Los geht’s', 'Weiter']);
     check('tale says', [...readFileSync('src/world/view/Tale.ts', 'utf8').matchAll(/say\('(?:lantern|fuse)', '([^']+)'|title: '([^']+)'/g)].map((m) => m[1] ?? m[2]));
     check('fest', Object.values(FEST_TEXTS).flatMap((f) => Object.values(f)));
+    check('news', [...Object.values(STORIES).flat(2), ...newsFilm({ up: 12, ahead: 24, high: 12 }).text, 'EILMELDUNG', 'Eilmeldung', 'Jetzt senden', 'Mit Film']);
+    check('vote', [...GATES, ...GATES.map((g) => g.toUpperCase()), ...VOTED, ...LAWS.flatMap((l) => [l.name, l.ask, l.holds]), ...VOTE.text, 'Jetzt durch eine Tür!', 'Hol Dir eine Meinung in der Lobby!', 'Gilt für alle', 'Gilt zur Hälfte', 'Angenommen!', 'Abgelehnt!', 'Zur Hälfte angenommen!', 'Alles bleibt, wie es ist.', 'Nicht beschlussfähig', 'Vertagt auf unbestimmte Zeit, also auf Dienstag.', '{n} Stimme', '{n} Stimmen']);
+    check('deal', [...DEAL.text, ...MOODS, ...TALKS.map((c) => c.name), ...WHO.flatMap((w) => [w.name, w.short, ...w.glad, ...w.cross]), 'WILL MEHR', 'WILL WENIGER', 'WILL SPÄTER', ...['DealShow', 'DealLook'].flatMap((f) => [...readFileSync(`src/world/view/${f}.ts`, 'utf8').matchAll(/tr\('([^']+)'/g)].map((m) => m[1]))]);
+    check('office', [...OFFICES.flatMap((o) => [o.task, o.says]), 'bekommst Du ab sofort das Amt', 'hast Du noch gar kein Amt:', 'Ohne Stempel ungültig. Mit Stempel auch nicht einfacher.', 'Hier ist Platz für einen Stempel.', ...['OfficeShow', 'OfficeLook'].flatMap((f) => [...readFileSync(`src/world/view/${f}.ts`, 'utf8').matchAll(/tr\('([^']+)'/g)].map((m) => m[1]))].filter(Boolean));
+    check('hole', [...HOLE.text, ...[...readFileSync('src/world/view/HoleShow.ts', 'utf8').matchAll(/tr\('([^']+)'/g), ...readFileSync('src/world/view/HoleLook.ts', 'utf8').matchAll(/tr\('([^']+)'/g)].map((m) => m[1]), 'Wirf das Gold ins Loch!', 'Heb einen Goldbarren auf!', 'Eingespart! Bitte Abstand halten.']);
     check('news', NEWS.flatMap((n) => [n.title, ...n.points, ...n.places.flatMap((p) => [p.title, p.text])]));
   });
   it('everything the interface says', () => {

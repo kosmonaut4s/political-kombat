@@ -168,7 +168,7 @@ export class People implements Layer {
   private put(p: Person, m: Many, there: number, mix: number, lamp: number, phone: number) {
     const { two } = this, { data } = m, o = m.next(), neon = NEON[Math.floor(p.own * 997) % 5];
     data[o] = p.x; data[o + 1] = p.y; data[o + 2] = p.z; data[o + 3] = p.heading; data[o + 7] = 1 - mix; data[o + 11] = there; data[o + 15] = phone; data[o + 16] = p.own; data[o + 18] = sizeOf(p); data[o + 19] = styleOf(p);
-    for (let i = 0; i < 3; i++) { data[o + 4 + i] = two[i]; data[o + 8 + i] = two[3 + i]; data[o + 12 + i] = neon[i] * lamp; }
+    for (let i = 0; i < 3; i++) { data[o + 4 + i] = two[i]; data[o + 8 + i] = two[3 + i]; data[o + 12 + i] = p.shine ? p.shine[i] : neon[i] * lamp; }
   }
   /** What somebody carries, and what lies on the ground below them. */
   private carry(p: Person, f: Figure, there: number, mix: number, lamp: number, now: number, was: number) {
@@ -176,7 +176,7 @@ export class People implements Layer {
     let o = spots.next(), d = spots.data;
     for (let i = 0; i < FEET; i++) at[i] = this.mix(feet, FEET, i, 1 - mix, mix) * size;
     d[o] = p.x; d[o + 1] = p.y; d[o + 2] = p.z; d[o + 3] = there; d[o + 4] = at[0] * c + at[2] * s; d[o + 5] = at[2] * c - at[0] * s; d[o + 6] = at[3] * c + at[5] * s; d[o + 7] = at[5] * c - at[3] * s;
-    d[o + 8] = Math.max(0, at[1] - 0.025); d[o + 9] = Math.max(0, at[4] - 0.025); for (let i = 0; i < 3; i++) d[o + 12 + i] = neon[i] * lamp;
+    d[o + 8] = Math.max(0, at[1] - 0.025); d[o + 9] = Math.max(0, at[4] - 0.025); for (let i = 0; i < 3; i++) d[o + 12 + i] = p.shine ? 0 : neon[i] * lamp;
     if (lamp > 0) {
       const w = Math.min(1, now + was); for (let i = 0; i < 3; i++) at[i] = this.mix(held, HELD, i, now / (now + was), was / (now + was)) * size;
       o = umbrellas.next(); d = umbrellas.data; const sway = Math.sin(time * 1.1 + p.own * 40) * 0.035, on = MOVES[f.sex][p.clip].metres > 0 ? 0.11 : 0.03;

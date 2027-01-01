@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { BOARDS } from '@/world/city/places';
 import { ROOFS } from '@/world/city/roofs';
-import { type Done, lockOf, percentOf, type Sign, signsOf } from '@/world/guide/ladder';
+import { type Done, lockOf, percentOf, type Sign, signsOf, stepOf } from '@/world/guide/ladder';
+import { deedOf } from '@/world/guide/office';
 import { JOB_KINDS, type JobKind } from '@/world/guide/jobs';
 import { MARKS } from '@/world/plan/marks';
 import { useCheats } from './cheats';
@@ -15,6 +16,10 @@ export const reachNow = (): { done: Done; percent: number } => { const done = do
 /** From how many per cent on something is open, as long as it is not. */
 export const lockNow = (id: string): number | undefined => { const { done, percent } = reachNow(); return lockOf(done, percent, id); };
 export const jobsNow = (): JobKind[] => { const { done, percent } = reachNow(); return JOB_KINDS.filter((k) => lockOf(done, percent, `auftrag-${k}`) === undefined); };
+
+/** The certificate that stands at the palace for somebody, and whether they still have to be appointed. */
+export const deedNow = (): ReturnType<typeof deedOf> => deedOf(stepOf(reachNow().percent), useScenes.getState().films);
+export const useDeed = (): ReturnType<typeof deedOf> => { const films = useScenes((s) => s.films); return deedOf(stepOf(useReach().percent), films); };
 
 /** How far somebody is in the city, and what of it stands on the maps. */
 export function useReach(): { done: Done; percent: number; signs: Sign[] } {

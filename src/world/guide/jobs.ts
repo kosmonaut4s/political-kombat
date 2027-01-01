@@ -1,9 +1,10 @@
 import { BOARDS } from '../city/places';
 import { quiet } from '../people/routes';
 import { MARKS } from '../plan/marks';
+import { COURT, Deal, type Signed, startsOf, TALKS } from './deal';
 import { findWay, type Roll } from './way';
 
-export type JobKind = 'parcel' | 'race' | 'sign' | 'lost' | 'rally' | 'drift' | 'taxi' | 'photo' | 'drone' | 'clues';
+export type JobKind = 'parcel' | 'race' | 'sign' | 'lost' | 'rally' | 'drift' | 'taxi' | 'photo' | 'drone' | 'clues' | 'deal';
 /** What somebody in the street wants done. `say` is how they ask for it. */
 export const JOBS: Readonly<Record<JobKind, { name: string; say: string; /** what is said when it is done */ done?: string }>> = {
   parcel: { name: 'Eilpost', say: 'Dieses Päckchen muss sofort weg. Es liegt erst seit drei Legislaturperioden hier.' },
@@ -16,6 +17,7 @@ export const JOBS: Readonly<Record<JobKind, { name: string; say: string; /** wha
   photo: { name: 'Beweisfoto', say: 'Drei Orte, drei Fotos. Das Amt glaubt erst, dass es sie gibt, wenn sie abgeheftet sind.', done: 'Drei Fotos, ein Beweis: Berlin gibt es wirklich.' },
   drone: { name: 'Verdächtige Drohne', say: 'Da fliegt etwas Verdächtiges. Bleib dran, aber nicht zu nah, sonst merkt sie es.', done: 'Die Drohne liefert eine Wurst ins Ministerium. Auf dem Karton steht: Keine Wurst.' },
   clues: { name: 'Spurensuche', say: 'Drei Rätsel, drei berühmte Orte, kein Pfeil. Nur Du, Dein Kopf und die große Karte.', done: 'Die Spur endet hier. Am Ziel liegt ein Zettel: Gut gemacht, bitte alles zurücklegen.' },
+  deal: { name: 'Koalitionsverhandlung', say: 'Drei Tische, ein Vertrag. Jede Unterschrift freut den einen und ärgert den nächsten. Gewonnen hat, wer alle drei gleich unzufrieden macht.', done: 'Einigung! Alle drei sind gleich unzufrieden. Das nennt man Kompromiss.' },
 };
 /** What a passenger wants besides getting there; `ask` stands below the name of the job. */
 export const WISHES = [
@@ -37,9 +39,11 @@ export const RIDDLES: Readonly<Record<string, string>> = {
   charite: 'Ein Turm voller Betten. Sein Name ist französisch und heißt Nächstenliebe.', 'hackesche-hoefe': 'Acht Höfe hintereinander. Wer den ersten findet, hat noch sieben vor sich.',
 };
 export const JOB_KINDS = Object.keys(JOBS) as JobKind[];
+/** What anybody in the street can want: not what takes place on one spot only. */
+export const inStreet = (kind: JobKind): boolean => kind !== 'deal';
 
 export interface Stop { readonly x: number; readonly z: number; /** the famous place that it is */ readonly id?: string }
-export interface Plan { kind: JobKind; stops: Stop[]; seconds: number; /** what the passenger wants, as a number in WISHES */ wish?: number }
+export interface Plan { kind: JobKind; stops: Stop[]; seconds: number; /** what the passenger wants, as a number in WISHES */ wish?: number; /** how everybody feels at the start of each chapter of the treaty */ starts?: Deal['starts'] }
 
 /** Metres between two places of the grid, what somebody runs in a second, and how far from a memorial everything stays. */
 const GRID = 1.5, RUN = 5, CALM = 10;
@@ -73,6 +77,7 @@ export function plan(kind: JobKind, roll: Roll, x: number, z: number, rnd: () =>
     const [from, to] = kind === 'parcel' ? [120, 200] : [50, 110], goal = pick(reach(roll, x, z, to).filter((s) => s.d >= from && far(s, { x, z }) > from / 2)); if (!goal) return null;
     return { kind, stops: [{ x: goal.x, z: goal.z }], seconds: Math.ceil(kind === 'parcel' ? 8 + (goal.d / RUN) * 1.15 : 120) };
   }
+  if (kind === 'deal') return Math.hypot(COURT.x - x, COURT.z - z) < 40 ? { kind, stops: [], seconds: TALKS, starts: startsOf(rnd) } : null;
   if (kind === 'drift') { const road = pick(streets(roll, x, z, 180)); return road ? { kind, stops: [], seconds: 120 } : null; }
   if (kind === 'photo' || kind === 'clues') {
     if (roll(x, z) === null) return null;
@@ -133,12 +138,12 @@ const ORDERED: readonly JobKind[] = ['race', 'rally', 'taxi', 'drone', 'clues'],
 export interface Drives { readonly speed: number; readonly drifts: boolean }
 /** A job on its way. */
 export class Job {
-  readonly kind: JobKind; readonly all: number; readonly wish; left: Stop[]; time: number; state: 'on' | 'won' | 'lost' = 'on';
+  readonly kind: JobKind; readonly all: number; readonly wish; /** the treaty, and how everybody feels about it */ readonly deal: Deal | null; left: Stop[]; time: number; state: 'on' | 'won' | 'lost' = 'on';
   /** it needs a vehicle, and nobody is in one yet */ waits: boolean;
   /** metres of drifting; seconds that the drone has been unhappy; the passenger complains just now */ drifted = 0; doubt = 0; cross = false;
   /** where the drone is, and where it looks to */ readonly fly = { x: 0, z: 0, turn: 0 };
   /** seconds without a vehicle, later with the passenger on board, who gives it a moment to start */ private idle = 0;
-  constructor({ kind, stops, seconds, wish }: Plan) { this.kind = kind; this.left = [...stops]; this.all = stops.length; this.time = seconds; this.waits = DRIVEN.includes(kind); this.wish = wish === undefined ? null : WISHES[wish]; if (kind === 'drone') Object.assign(this.fly, stops[0]); }
+  constructor({ kind, stops, seconds, wish, starts }: Plan) { this.kind = kind; this.deal = starts ? new Deal(starts) : null; this.left = [...stops]; this.all = stops.length; this.time = seconds; this.waits = DRIVEN.includes(kind); this.wish = wish === undefined ? null : WISHES[wish]; if (kind === 'drone') Object.assign(this.fly, stops[0]); }
   /** What to go for now: where there is an order the next one, otherwise the nearest. */
   goal(x: number, z: number): Stop { const { left, kind } = this; return kind === 'drone' ? this.fly : ORDERED.includes(kind) ? left[0] : left.reduce((a, b) => (Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) ? b : a)); }
   /** The same for maps and routes: nothing where it has to be found out. */
@@ -150,6 +155,8 @@ export class Job {
   }
   /** It is in the file. */
   snap(s: Stop) { this.left = this.left.filter((o) => o !== s); if (!this.left.length) this.state = 'won'; }
+  /** Somebody at one of the three tables is asked to sign. */
+  sign(i: number): Signed { const how = this.deal!.sign(i); if (how === 'done') this.state = 'won'; return how; }
   /** True when a stop was reached. */
   update(dt: number, x: number, z: number, ride: Drives | null = null): boolean {
     if (this.state !== 'on') return false;
@@ -157,7 +164,7 @@ export class Job {
     const { kind, wish } = this; let hit = false, fast = 1;
     if (kind === 'drift') { if (ride?.drifts && (this.drifted += ride.speed * dt) >= DRIFT) this.state = 'won'; }
     else if (kind === 'drone') this.follow(dt, x, z);
-    else if (kind !== 'photo') {
+    else if (kind !== 'photo' && kind !== 'deal') {
       const goal = this.goal(x, z), d = Math.hypot(goal.x - x, goal.z - z), aboard = kind === 'taxi' && this.left.length === 1;
       if (aboard) { this.idle += dt; if (ride?.drifts) this.drifted += ride.speed * dt; this.cross = !!ride && (wish!.id === 'slow' ? ride.speed > 8.6 : wish!.id === 'keep' && this.idle > 5 && ride.speed < 2 && d > 25); if (this.cross) fast = 3; }
       // a taxi has to stop, and the last wish is one that has to be granted

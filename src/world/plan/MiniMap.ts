@@ -28,7 +28,7 @@ export class MiniMap {
   private signs: { x: number; z: number; layer: Layer; locked: boolean; path: Path2D }[] = [];
   private readonly paths = new Map<string, Path2D>();
   private readonly arrow = new Path2D(ARROW);
-  private readonly fests = { pig: new Path2D(FEST_ICONS.pig), files: new Path2D(FEST_ICONS.files), bear: new Path2D(FEST_ICONS.bear) };
+  private readonly fests = { pig: new Path2D(FEST_ICONS.pig), files: new Path2D(FEST_ICONS.files), bear: new Path2D(FEST_ICONS.bear), vote: new Path2D(FEST_ICONS.vote), hole: new Path2D(FEST_ICONS.hole) };
   private w = 0;
   private h = 0;
   /** pixels for a metre, and metres from whoever plays to the corner of the map that is furthest away */
