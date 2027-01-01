@@ -59,6 +59,7 @@ export function CreditsScreen() {
           <p>{t('Arenen, Requisiten, Effekte, Musik und fast alle Geräusche werden vom Programmcode dieses Projekts erzeugt. Den Einschlag nach dem Druck auf „Fight“ und die Vorlage der 3D-Menüleiste hat der Projektinhaber beigesteuert. Logo und App-Symbol sind mit KI erstellt. Menübilder und Porträts sind Aufnahmen aus dem Spiel selbst.')}</p>
           <H>Berlin</H>
           <p>{t('Gebäude, Gelände, Straßen, Wasser, Bäume und Laternen der offenen Welt stammen aus amtlichen Daten des Geoportals Berlin (Datenlizenz Deutschland – Zero – Version 2.0) und wurden für das Spiel umgewandelt. Fassaden, Schilder und Licht sind erfunden.')}</p>
+          <p className="mt-2">{t('Die Weltkarte der Weltzeituhr beruht auf Natural Earth (gemeinfrei).')}</p>
           <H>Software und Schrift</H>
           <p>{t('three.js, React, React Router, Zustand, Tailwind CSS und Workbox (MIT-Lizenz), Schrift Barlow von Jeremy Tribby (SIL Open Font License 1.1).')}</p>
           {import.meta.env.PROD && <p className="mt-2"><a className="underline underline-offset-4" href="licenses.md" target="_blank" rel="noreferrer">{t('Lizenztexte der verwendeten Software')}</a></p>}

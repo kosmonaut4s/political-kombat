@@ -19,7 +19,7 @@ export function NewsScreen() {
       <Backdrop dim mood="quiet" />
       <div className="scroll flex-1 px-4 pb-8 sm:px-14" data-testid="news">
         {NEWS.map((n) => (
-          <section key={n.version} className="sheet mb-4 max-w-3xl p-5 leading-relaxed text-paper/90 sm:p-7">
+          <section key={n.title} className="sheet mb-4 max-w-3xl p-5 leading-relaxed text-paper/90 sm:p-7">
             <h2 className="title text-2xl"><span className="text-gold tabular-nums">{n.version}</span> {t(n.title)}</h2>
             <ul className="mt-2 list-disc space-y-1 pl-5">{n.points.map((p) => <li key={p}>{t(p)}</li>)}</ul>
           </section>

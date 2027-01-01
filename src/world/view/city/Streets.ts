@@ -6,6 +6,7 @@ import { CELLS, CHUNK, type Chunk } from '../../core/chunk';
 import { groundMesh } from '../chunkMesh';
 import { type Frame, type Layer, type Shared, uFine, uStill } from './shared';
 import { borderMaterial, groundMaterial, type Level, plainMaterial, type Uniforms, wallMaterial, waterMaterial } from './StreetsShader';
+import { uFoe, uRide, uWay } from './StreetsLine';
 import { Wake } from './StreetsSteps';
 import { later } from './bake';
 import { fineTexture } from './StreetsTexture';
@@ -34,7 +35,7 @@ export class Streets implements Layer {
   private readonly wake = new Wake();
 
   constructor({ world, uniforms }: Shared) {
-    this.u = { ...uniforms, uFine, uLife, uVeil, uWake, uFloor: { value: 0 }, uMe: { value: new Vector3() }, uSteps: { value: this.wake.steps }, uStill, tRefl: { value: null }, uReflMatrix: { value: new Matrix4() }, uReflLod: { value: 0 } };
+    this.u = { ...uniforms, uFine, uLife, uVeil, uWake, uFloor: { value: 0 }, uMe: { value: new Vector3() }, uSteps: { value: this.wake.steps }, uWay, uFoe, uRide, uStill, tRefl: { value: null }, uReflMatrix: { value: new Matrix4() }, uReflLod: { value: 0 } };
     this.border = new Mesh(borderGeometry(), borderMaterial(this.u));
     this.border.visible = false; this.border.renderOrder = 12;
     this.plain.renderOrder = 2; this.plain.frustumCulled = false;
@@ -43,7 +44,7 @@ export class Streets implements Layer {
   }
 
   quality({ q, reflection }: Shared) {
-    const { u } = this, level: Level = q.id === 'LOW' ? 0 : q.reflectWorld ? 2 : 1, size = level ? 512 : 256;
+    const { u } = this, level: Level = q.id === 'LOW' ? 0 : q.reflectWorld ? 2 : 1, size = 256 << level;
     if (reflection) { u.tRefl.value = reflection.uniforms.tRefl.value; u.uReflMatrix.value = reflection.uniforms.uReflMatrix.value; u.uReflLod.value = reflection.uniforms.uReflLod.value; }
     if (this.fine?.image.width !== size) { this.fine?.dispose(); u.uFine.value = this.fine = later(fineTexture(size, null), 'fine', size); }
     if (this.fine.anisotropy !== q.anisotropy) { this.fine.anisotropy = q.anisotropy; if (this.fine.image.data) this.fine.needsUpdate = true; }

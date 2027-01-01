@@ -8,6 +8,7 @@ MODELS = {
     'generator': ('poly/portable_generator/portable_generator.gltf', 1, 6000, (0, 12, 4), None), 'welder': ('poly/portable_welding_cart/portable_welding_cart.gltf', 1, 7000, (4, 12, 4), None), 'cone': ('mint/orange-traffic-cone.glb', .4, 1600, (8, 12, 2), None), 'hammer': ('mint/jackhammer.glb', .6, 3500, (10, 12, 2), None),
     'cement': ('poly/cement_bag/cement_bag.gltf', 1, 700, (8, 14, 2), None), 'toolbox': ('poly/metal_toolbox/metal_toolbox.gltf', 1, 4000, (10, 14, 2), None),
 }
+if 'ALONE' in globals(): MODELS = {}   # somebody else builds with this: only what is built
 # points on the sheet a metre has, against the others: what one stands beside more, what hangs high up less
 SHARE = {'foot of the crane': .8, 'mast': .75, 'slew': .5, 'jib': .6, 'tip': .5, 'trolley': .6, 'rope': .2, 'sling': .4, 'hook': .9, 'board': .8, 'drone': 2.4, 'rotor': 1.6, 'lamp': 2.2, 'spot': 1.8, 'stand': 1.5, 'bay': 1.35, 'frame': 1.2, 'fence': 1.5}
 CLEAR = ('Emission Color', 'Emission Strength')

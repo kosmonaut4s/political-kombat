@@ -1,4 +1,4 @@
-import type { Cat, Levels } from './city/life';
+import type { Cat, District, Levels, Walked } from './city/life';
 import { type Color, DefaultLoadingManager, Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
 import { audio } from '@/game/audio/AudioManager';
 import { buildFighterDef } from '@/game/characters/derive';
@@ -38,6 +38,7 @@ import type { Scout } from './guide/Scout';
 import type { Workers } from './guide/workers';
 import type { Robot, Robots } from './view/city/LifeRobots';
 import { calm } from './fight/passerby';
+import { glide, lifted, LIT, onLine } from './play/glide';
 import { LANDS, River, roll } from './play/hull';
 import { coarse, soar } from './play/soar';
 import { services } from './view/city/RidesPlan';
@@ -74,8 +75,10 @@ export interface View extends Keeper {
   /** the arenas of the city: which of them is fought in, and the frames of that fight; null when it is over */
   readonly arenas?: { fight(id: string | null, pf: number): void };
   /** how far the districts have come back to life, and what stands there because of it */
-  readonly districts?: { set(id: string, levels: Levels, now?: boolean, lit?: Readonly<Record<string, number>>): string[]; levels(id: string): Levels; moving(id: string): boolean; at(x: number, z: number, cat: Cat): number };
-  readonly revival?: { celebrate(id: string, at?: { x: number; z: number }): void; wake(at: { x: number; z: number }, cat: Cat, power: number): void; lead(from: { x: number; z: number } | null, to?: { x: number; z: number }): void; shine(id: string, seconds: number, all: boolean): void; keep(id: string, rounds: number): void; hide(on: boolean): void; solids(x: number, z: number): readonly Solid[]; readonly stands: readonly Solid[] };
+  readonly districts?: { set(id: string, levels: Levels, now?: boolean, lit?: Readonly<Record<string, number>>): string[]; levels(id: string): Levels; moving(id: string): boolean; at(x: number, z: number, cat: Cat): number; walk(x: number, z: number, far: number, pace: number, hx?: number, hz?: number): number; walked(x: number, z: number): boolean; explored(id: string): number; readonly walks: Walked; recall(walked: Walked, asleep: boolean): void; fill(id: string): void };
+  /** the Weltzeituhr on Alexanderplatz: it goes by the time that is put in, and shows what time it is in another city */
+  readonly clock?: { now(): number; readonly runs: boolean; ask(): { name: string; time: string } | null };
+  readonly revival?: { celebrate(id: string, at?: { x: number; z: number }): void; wake(at: { x: number; z: number }, cat: Cat, power: number): void; lead(from: { x: number; z: number } | null, to?: { x: number; z: number }): void; shine(id: string, seconds: number, all: boolean): void; keep(id: string, rounds: number): void; agree(d: District, seconds: number): void; flood(d: District): void; show(id: string): void; readonly trail: { touch(x: number, y: number, z: number, far: number, pace: number, hx?: number, hz?: number): void; set(rush: number, wide: number): void }; hide(on: boolean): void; solids(x: number, z: number): readonly Solid[]; readonly stands: readonly Solid[] };
   /** what the sound of the city listens to, in a picture that has it */
   readonly people?: { readonly crowd: Crowd; /** who has come to see something, moved by whoever asked them */ watchers: readonly RoofGuest[]; shows(p: Person): boolean; /** where a film is played on a roof */ stage: { x: number; z: number } | null; /** what they are made of, once some of them are there */ readonly drawn: readonly Object3D[]; /** the same figures below the city, where they are other people */ dive(to: Object3D | null): void; below(folk: Folk, f: Frame, glow: Color): void };
   /** the little robots that help, and the secret files that are not there any more */
@@ -659,11 +662,16 @@ export class WorldSession {
 
   /** whether the last step was one of somebody who wants to run */
   private hurries = false;
+  /** light that somebody has gathered by running on the line in the kerb, 0 to 1: it makes them faster */
+  light = 0;
   private step(input: WorldInput) {
     const { camera: { facing, high } } = this, asked = input.intent(), away = this.scout?.steers; if (away) this.scout!.reins = { gas: asked.ahead, right: asked.right, up: asked.up, turbo: asked.run }; const { right, ahead, up, run, jump } = this.brawl?.holds || away ? { ...asked, right: 0, ahead: 0, jump: false } : asked; this.goes = !!(right || ahead);
     if (this.course !== null) { const off = Math.atan2(Math.sin(facing - this.course), Math.cos(facing - this.course)); if (!this.goes || Math.abs(off) < 0.01) this.course = null; else if (!high) this.course += off * 0.1; }
     const yaw = this.course ?? facing, s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
-    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 };
+    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 }, { mover: me } = this;
+    // in a jump nothing is gathered, and nothing is lost
+    if (!run || !this.goes || me.grounded || !this.light) this.light = glide(this.light, run && this.goes && me.grounded && !this.seat && !cheats.fly && !this.brawl?.active && onLine(this.ground.kerb(me.x, me.z)) && !calm(me.x, me.z) && (this.view.districts?.at(me.x, me.z, 'strom') ?? 1) > LIT);
+    if (run && !this.seat) wish.speed *= lifted(this.light);
     if (this.seat && (cheats.fly || this.brawl?.holds)) this.rise(true); if (this.sinks) { if (cheats.fly || this.brawl?.holds) this.sinks = null; else { this.sink(this.sinks); return; } }
     if (this.seat) { this.sits(this.seat, wish, { right, ahead, up, run }); return; }
     // nobody climbs stairs in the air: the picture is always where the body is
@@ -784,7 +792,7 @@ export class WorldSession {
       return;
     }
     if (this.rides(dt, turned)) return;
-    camera.rush = 0; this.faced = null;
+    camera.rush = this.light * 0.4; this.faced = null;
     if (this.train(dt, turned)) return;
     if (!cab || cab.phase === 'none') { camera.away = 0; return; }
     const film = cab.film; cab.update(dt, this.ground, mover); camera.away = cab.aboard ? RIDE : 0; camera.hull = null;

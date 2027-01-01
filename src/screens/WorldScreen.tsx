@@ -71,7 +71,7 @@ import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, AWAKENING, AWAKENING_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { ARENAS } from '@/world/city/arenas';
-import { ALIVE, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf } from '@/world/city/life';
+import { ALIVE, type District, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf, type Walked } from '@/world/city/life';
 import { liftAt, ROOFS, upstairs } from '@/world/city/roofs';
 import { terraceLift } from '@/world/city/terrace';
 import { BOARDS, CITY_START } from '@/world/city/places';
@@ -100,7 +100,10 @@ import { lockOf } from '@/world/guide/ladder';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
 import { Others } from '@/world/online/Others';
-import { AGAIN, LightRun } from '@/world/view/LightRun';
+import { ClockShow } from '@/world/view/ClockShow';
+import { KerbLine } from '@/world/view/KerbLine';
+import { AGAIN, FINALE as WHOLE, LightRun } from '@/world/view/LightRun';
+import { LightWalk } from '@/world/view/LightWalk';
 import { openSpots, Repairs } from '@/world/view/Repairs';
 import { Desks } from '@/world/view/Desks';
 import { Duties } from '@/world/view/Duties';
@@ -370,6 +373,7 @@ export function WorldScreen() {
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
             const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.n ? MORE.act : mend.spot.act), use: () => fix.current(mend) };
+            const hours = r || s.brawl?.active ? null : watch.current?.near(x, y, z, setNote); if (hours) return hours;
             const desk = test || r || s.brawl?.active || task.current || (cab && cab.phase !== 'none') || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE ? null : desks.current?.nearest(x, z); if (desk) return { title: `${tr('Auftrag annehmen')}: ${tr(JOBS[desk].name)}`, use: () => hire.current(desk) };
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
             if (file) return { title: tr('Geheimakte öffnen'), use: () => {
@@ -687,7 +691,8 @@ export function WorldScreen() {
     return () => { mends.current = null; ready.extras.splice(ready.extras.indexOf(m), 1); m.dispose(); };
   }, [ready, test, left]);
   // nothing of a game is in the picture of a film
-  useEffect(() => { if (mends.current) mends.current.group.visible = !film && !duel; ready?.view.revival?.hide(!!film || !!duel); }, [film, duel, ready, left]);
+  const walk = useRef<LightWalk | null>(null);
+  useEffect(() => { if (mends.current) mends.current.group.visible = !film && !duel; ready?.view.revival?.hide(!!film || !!duel); if (walk.current) walk.current.off = !!film || !!duel || previews; }, [film, duel, ready, left, previews]);
   const run = useRef<LightRun | null>(null), hand = useRef(new Set<string>()), fix = useRef((_: NonNullable<ReturnType<Repairs['nearest']>>) => {});
   useEffect(() => { fix.current = ({ district, spot, n: had }) => {
     if (!ready) return;
@@ -695,6 +700,9 @@ export function WorldScreen() {
     hand.current.add(spot.id); audio.play('land'); ready.emote('cheer', 2.4); setNote(said); lightUp(district.id, spot.id);
     void share(district.id, spot.id).then((n) => { if (n) setNote(`${tr(said)} ${tr('+{n} für ganz Berlin.', { n })}`); });
   }; }, [ready]);
+  /** The Weltzeituhr goes by the time that is the same for everybody, and answers whoever asks it. */
+  const watch = useRef<ClockShow | null>(null);
+  useEffect(() => { if (!ready || test) return; const show = watch.current = new ClockShow(ready); ready.extras.push(show); return () => { ready.extras.splice(ready.extras.indexOf(show), 1); watch.current = null; }; }, [ready, test]);
   /** The light of this player: whatever they bring back wakes up before their eyes, with everything around it. */
   useEffect(() => {
     const field = ready?.view.districts; if (!ready || !field || test) return;
@@ -718,6 +726,18 @@ export function WorldScreen() {
     for (const [i, d] of was.entries()) { field.set(d.id, d.levels, true, d.lit); ready.view.revival?.keep(d.id, roundOf(DISTRICTS[i], d.lit)); }
     return () => { for (const stop of stops) stop(); ready.extras.splice(ready.extras.indexOf(chain), 1); chain.dispose(); run.current = null; useLife.setState({ moment: null }); };
   }, [ready, test]);
+  /** Whoever walks by brings the light as well: how far they have come stands in their save. */
+  useEffect(() => {
+    if (!ready?.view.districts || test) return; let own: Walked | null = null, ends = 0;
+    const w = walk.current = new LightWalk(ready, {
+      keep: (walked) => { own = walked; useGuide.getState().mark({ walked }); }, wave: (wave) => useLife.setState({ wave }),
+      show: (p, first) => { if (first) setNote(tr('{place}: Die Lichtshow ist zurück.', { place: tr(p.title) })); },
+      whole: (d) => { run.current?.finale(d, 1); ends = window.setTimeout(() => setNote(tr('{place} ist ganz erkundet und leuchtet überall. Weiter geht es, so oft Du willst.', { place: tr(d.name) })), WHOLE * 1000); },
+    }), recall = () => { const { walked } = useGuide.getState(), asleep = !!useLife.getState().shown; if (walked !== own) w.recall(walked, asleep); }, left = () => { if (document.visibilityState === 'hidden') w.save(); };
+    recall(); w.off = !!useLife.getState().shown; ready.extras.push(w); document.addEventListener('visibilitychange', left);
+    const stops = [useGuide.subscribe((s, p) => { if (s.walked !== p.walked) recall(); }), useLife.subscribe((s, p) => { if (!!s.shown !== !!p.shown) { w.save(); own = null; recall(); } })];
+    return () => { clearTimeout(ends); document.removeEventListener('visibilitychange', left); for (const stop of stops) stop(); ready.extras.splice(ready.extras.indexOf(w), 1); w.dispose(); walk.current = null; };
+  }, [ready, test]);
   /** A district that somebody has brought back alone pays once, after the fireworks. */
   const due = useGuide((s) => lightDue(s.light, s.found, told, live));
   useEffect(() => {
@@ -725,8 +745,8 @@ export function WorldScreen() {
     const n = window.setTimeout(() => void takeLight(due).then((r) => { if (r.n) setNote(tr('{place} leuchtet wieder. +{n} Credits', { place: tr(DISTRICTS.find((d) => d.id === due)!.name), n: r.n })); }), 14_000); return () => clearTimeout(n);
   }, [ready, test, due]);
   /** Shows the admin what a repair does, one place after the other, on a square that is dark otherwise. */
-  const tryRepair = () => {
-    if (!ready) return; const { shown, lit } = useLife.getState(), d = DISTRICTS[0], had = shown ? lit : {}, { x, z } = ready.mover, away = (s: { x: number; z: number }) => Math.hypot(s.x - x, s.z - z), show = (on: Lit) => useLife.setState({ shown: ownLife(Object.fromEntries(Object.keys(on).map((s) => [lightKey(d.id, s), 1])))[0].levels, lit: on });
+  const tryRepair = (d: District) => {
+    if (!ready) return; const { shown, lit } = useLife.getState(), had = shown ? lit : {}, { x, z } = ready.mover, away = (s: { x: number; z: number }) => Math.hypot(s.x - x, s.z - z), show = (on: Lit) => useLife.setState({ shown: ownLife(Object.fromEntries(Object.keys(on).map((s) => [lightKey(d.id, s), 1]))).find((o) => o.id === d.id)!.levels, lit: on });
     const spot = d.spots.filter((s) => !had[s.id]).sort((a, b) => away(a) - away(b))[0] as (typeof d)['spots'][number] | undefined; if (!spot) { setNote('Hier ist nichts mehr kaputt. Such Dir etwas anderes.'); return; }
     const go = () => { show({ ...had, [spot.id]: 1 }); setNote(spot.done); };
     show(had); useCheats.getState().set({ open: false });
@@ -751,6 +771,13 @@ export function WorldScreen() {
   const navi = useNavi(ready, atlas, useCallback((place: string) => setNote(tr('Du bist da: {place}', { place: tr(place) })), []));
   /** what somebody is doing leads there */
   const target = () => { if (!ready) return null; const { x, z } = ready.mover, j = errand?.job; return j ? j.leads(x, z) : way ?? leads(x, z) ?? tale.tale?.goal ?? null; };
+  const aims = useRef(target); useEffect(() => { aims.current = target; });
+  // what the line of light in the kerb says
+  useEffect(() => {
+    if (!ready || !navi) return;
+    const line = new KerbLine({ navi, light: () => ready.light, goal: () => aims.current(), dark: () => (test ? [] : openSpots(mineNow()).map((o) => o.spot)), foes: () => { const { beaten } = useScenes.getState(); return rivals?.places.filter((r) => !beaten.includes(r.id)) ?? []; }, onFull: () => setNote('Lichtlauf! Solange Du auf der Linie am Bordstein rennst, bist Du schneller.') });
+    ready.extras.push(line); return () => { ready.extras.splice(ready.extras.indexOf(line), 1); line.dispose(); };
+  }, [ready, navi, rivals, test]);
   useEffect(() => { if (ready && !test) void refresh(); }, [ready, test]);
   /** said once each time the line breaks: what is earned from here on is not handed in later */
   const was = useRef(live);
@@ -803,7 +830,7 @@ export function WorldScreen() {
   const touch = device === 'touch', use = touch ? null : device === 'gamepad' ? (above ? 'LB / L1' : 'X / □') : 'E', does = thing && ('use' in thing ? thing.title : t('{thing} ansehen', { thing: t(thing.title) }));
   const arrives = film?.scene === ARRIVAL, still = useSettings((s) => s.graphics.reducedMotion) || chip.current?.software === true;
   return (
-    <div className="absolute inset-0 select-none" data-testid="world" data-status={error ? 'error' : full ? 'live' : 'loading'}>
+    <div className="mini-room absolute inset-0 select-none" data-mini={!maps ? 'none' : touch ? 'top' : 'corner'} data-testid="world" data-status={error ? 'error' : full ? 'live' : 'loading'}>
       <div ref={area} className="absolute inset-0 touch-none" />
       {/* nobody sees the world before the film that leads into it */}
       {error ? <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="text-center" role="status"><p className="title text-3xl">{t(error)}</p><button type="button" className="btn btn-red mt-5" onClick={leave}>{t('Zurück')}</button></div></div>
@@ -814,7 +841,7 @@ export function WorldScreen() {
       {/* while the map of the loading screen is still over it, it is painted below that already: its first picture keeps the graphics chip busy for up to a fifth of a second */}
       {ready && <div className={landed || test || arrives ? 'contents' : 'absolute inset-0 isolate'} inert={(!landed && !test) || open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} style={{ visibility: duel || film || cut || mapped || facing ? 'hidden' : undefined }}>
         {scout && <ScoutHud scout={scout} count={NOTES.filter((n) => found.includes(n.id)).length} touch={touch} still={still} />}
-        <div style={{ visibility: scout ? 'hidden' : undefined }} className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3 low:flex-row low:flex-wrap low:gap-2 low:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] low:[&>header]:w-full">{/* never under the mini map, which is as wide as in map.css; on a low screen what hangs below stands side by side, or it would lie under the stick, and the wide sign of an event comes last, or a short one would stand before the head of the hero */}<header className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-clamp(7rem,29.2vmin,13.2rem)-2.5rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
+        <div style={{ visibility: scout ? 'hidden' : undefined }} className="pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3 low:flex-row low:flex-wrap low:gap-2 low:max-w-[calc(100vw-var(--mini-top)-1.75rem-var(--safe-l)-var(--safe-r))] low:[&>header]:w-full">{/* never under the mini map, whose room is counted in map.css; on a low screen what hangs below stands side by side, or it would lie under the stick, and the wide sign of an event comes last, or a short one would stand before the head of the hero */}<header className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-var(--mini-top)-1.75rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={openMenu}><Icon name="back" /></button>
           <button type="button" className="hero-now pointer-events-auto" style={{ '--accent': me.accent } as CSSProperties} aria-label={t('Figur')} data-testid="world-figure" onClick={ask}><HeroFace src={portraitUrl(STORY_HERO)} /><span className="label">{t('Figur')}</span>{!touch && !flies && <kbd className="key">{device === 'gamepad' ? 'RB / R1' : 'C'}</kbd>}</button>
           <span className="label bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2">{test ? t('Testfläche') : <Short full={t('Besiegt: {n} von {all}', { n: beaten, all: RIVALS.length })} short={`${beaten}/${RIVALS.length}`} />}</span>
@@ -826,20 +853,20 @@ export function WorldScreen() {
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : shard ? t('Berlin {shard}, {n} da', { shard, n: online }) : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : shard ? `${shard} · ${online}` : `Online ${online}`} /></button>}
         </header>{!flies && !drives && <ControlTips world={ready} device={device} maps={maps} open={above} />}{!test && <FestChip world={ready} device={device} onEmote={flies ? undefined : gesture} onGo={navi ? (to) => navi.start(to, ready.mover.x, ready.mover.z) : undefined} />}{tale.tale && !errand && !way && <TaleChip tale={tale.tale} world={ready} onGo={navi ? (to) => navi.start(to, ready.mover.x, ready.mover.z) : undefined} />}{!test && !errand && !way && <LifeChip at={standing} onOpen={openLife} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{navi?.goal && <NaviChip navi={navi} world={ready} />}{DevSite && !test && <Suspense><DevSite.Chip here={standing} onGo={(to) => travel(to, to.heading)} onOpen={openSite} /></Suspense>}{/* side by side on a low screen, or they would lie under the stick */}<div className="flex flex-col items-start gap-3 low:flex-row low:gap-2 empty:hidden">{!!duties.length && <MissionChip all={duties} at={() => ready.mover} />}{others && online !== null && <PersonChip others={others} keys={device === 'keyboard'} onOpen={openPerson} />}</div>{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div>
         {/* the hints below take two rows on a narrow screen */}
-        <div style={OVER} className={`pointer-events-none absolute inset-x-0 grid place-items-center px-4 ${touch && above ? 'bottom-[calc(var(--safe-b)+0.8rem)] pl-[10rem] landscape:pr-[9rem]' : touch ? 'bottom-[calc(var(--safe-b)+4.2rem)] portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : above ? 'bottom-[calc(var(--safe-b)+6.9rem)]' : 'bottom-[calc(var(--safe-b)+4.2rem)] max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
+        <div style={OVER} className={`use-row pointer-events-none absolute inset-x-0 grid place-items-center px-4 ${touch && above ? 'bottom-[calc(var(--safe-b)+0.8rem)] pl-[10rem] landscape:pr-[9rem]' : touch ? 'bottom-[calc(var(--safe-b)+4.2rem)] portrait:bottom-[calc(var(--safe-b)+13rem)] landscape:px-[12rem]' : above ? 'bottom-[calc(var(--safe-b)+6.9rem)]' : 'bottom-[calc(var(--safe-b)+4.2rem)] max-[1100px]:bottom-[calc(var(--safe-b)+5.8rem)]'}`} aria-live="polite">
           {ready.brawl && !read && <div className="mb-2"><BrawlBar brawl={ready.brawl} /></div>}
           {read ? <div className="sheet max-w-md px-5 py-4" data-testid="world-text"><h2 className="title text-xl">{t(read.title)}</h2><p className="mt-1 leading-snug">{t(read.text)}</p><button type="button" className="btn pointer-events-auto mt-3" style={THUMB} {...USE}>{use && <kbd className="key">{use}</kbd>}{t('Schließen')}</button></div>
             : thing && (!touch || above) && !drives ? <button type="button" className={`btn pointer-events-auto ${touch ? 'text-[1.05rem]!' : ''}`} data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button> : null}
         </div>
-        {/* in the corner: in the middle it would lie over what is driven */}
-        {drives && <div style={OVER} className={`pointer-events-none absolute flex flex-col items-center gap-2 ${above && !touch ? 'bottom-[calc(var(--safe-b)+6.9rem)] left-1/2 -translate-x-1/2' : touch && above ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2 portrait:bottom-[calc(var(--safe-b)+11.5rem)]' : touch ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2' : 'right-[calc(var(--safe-r)+1rem)] bottom-[calc(var(--safe-b)+1rem)]'}`}>
+        {/* in the corner, on the mini map: in the middle it would lie over what is driven */}
+        {drives && <div style={OVER} className={`pointer-events-none absolute flex flex-col items-center gap-2 ${above && !touch ? 'bottom-[calc(var(--safe-b)+6.9rem)] left-1/2 -translate-x-1/2' : touch && above ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2 portrait:bottom-[calc(var(--safe-b)+11.5rem)]' : touch ? 'bottom-[calc(var(--safe-b)+0.6rem)] left-1/2 -translate-x-1/2' : 'right-[calc(var(--safe-r)+0.75rem)] bottom-[calc(var(--safe-b)+1rem)]'}`}>
           <Dials world={ready} kind={drives} slim={touch} />{thing && (!touch || above) && !read && <button type="button" className="btn pointer-events-auto" data-testid="world-use" {...USE}>{use && <kbd className="key">{use}</kbd>}{does}</button>}
         </div>}
         {maps && <MiniMap atlas={atlas} world={ready} rivals={rivals} others={others} where={where} onWhere={setWhere} job={errand?.job ?? null} goal={(x, z) => leads(x, z) ?? navi?.goal ?? tale.tale?.goal ?? null} navi={navi} onOpen={openMap} onAbove={() => ready.give('map')} />}
         {touch ? (
           <WorldTouch above={above && !open} world={ready} flies={flies || !!scout || isSky(drives)} act={thing && !read ? { says: does!, fight: 'use' in thing, ...USE } : null} />
         ) : (
-          <KeyList drives={!!drives} keys={(KEYS[device] as readonly (readonly [string, string])[]).flatMap<readonly [string, string]>((k) => ((flies || !!scout || isSky(drives)) && k[1] === 'Springen' ? FLY[device] : drives && k[1] === 'Springen' ? [[k[0], 'Handbremse, Drift']] : drives && k[1] === 'Rennen' ? [[k[0], 'Turbo']] : drives && k[1] === 'Gehen' ? [[k[0], 'Gas, Bremse, Lenken']] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
+          <KeyList keys={(KEYS[device] as readonly (readonly [string, string])[]).flatMap<readonly [string, string]>((k) => ((flies || !!scout || isSky(drives)) && k[1] === 'Springen' ? FLY[device] : drives && k[1] === 'Springen' ? [[k[0], 'Handbremse, Drift']] : drives && k[1] === 'Rennen' ? [[k[0], 'Turbo']] : drives && k[1] === 'Gehen' ? [[k[0], 'Gas, Bremse, Lenken']] : maps || k[1] !== 'Karte' ? [mine(device, k)] : []))} />
         )}
         {showFps && <div ref={fps} className="pointer-events-none absolute top-[calc(var(--safe-t)+4px)] left-1/2 -translate-x-1/2 bg-ink/70 px-2 text-[0.8rem] tabular-nums" />}
       </div>}
@@ -847,7 +874,7 @@ export function WorldScreen() {
       {ready && mapped && <WorldMap live={!open} onTurn={maps ? turnMap : undefined} atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} onVisit={admin ? (p) => travel(p, p.heading) : undefined} fare={fly} navi={navi} task={target} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); setLanded(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
       {ready && rivals && duel && !film && <StreetFightScreen {...duel} others={others} world={ready} rivals={rivals} films={!test} onEnd={walkOn} onBought={bought} />}
-      {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onTaxi={taxi} onLook={() => { ready.view.life!.parcel(talk.who); audio.play('tick'); }} job={errand ? { use: () => { giveUp(); endTalk(); } } : { kind: offer, use: () => { endTalk(); work(offer); } }} onClose={endTalk} /> : 'worker' in talk ? <WorkerCard who={talk.worker} crew={ready.view.life!.workers} onAct={worked} onClose={endTalk} /> : 'port' in talk ? <PortCard port={talk.port} drones={ready.view.life!.drones} onAct={flown} onClose={endTalk} /> : 'told' in talk ? <TaleCard key={talk.told.title ?? talk.told.lines[0].text} told={talk.told} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
+      {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onTaxi={taxi} onLook={() => { ready.view.life!.parcel(talk.who); audio.play('tick'); }} job={errand ? { use: () => { giveUp(); endTalk(); } } : { kind: offer, use: () => { endTalk(); work(offer); } }} onClose={endTalk} /> : 'worker' in talk ? <WorkerCard who={talk.worker} crew={ready.view.life!.workers} onAct={worked} onClose={endTalk} /> : 'port' in talk ? <PortCard port={talk.port} drones={ready.view.life!.drones} onAct={flown} onClose={endTalk} /> : 'told' in talk ? <TaleCard key={talk.told.title ?? talk.told.lines[0].text} told={talk.told} onLine={(l) => tale.tale?.reads(l)} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
       {rate && ready && <PlaceCard {...rate} onClose={endRate} />}
       {person && ready && city && <PersonCard who={person} city={city} onClose={endPerson} />}
       {office && ready && city && !error && <Modal title="Bürgeramt" wide onClose={closeOffice}><Office tab={tab} onTab={setTab} city={city} /></Modal>}
@@ -865,7 +892,7 @@ export function WorldScreen() {
       {asks && !error && <HeroDialog onChoose={choose} onBack={asks === 'first' ? leave : shut} />}
       {ready && !test && <Unlocks quiet={mapped || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!person || cut} />}
       {/* upright it goes below the small map, across it stays between the count and the map */}
-      {/* not over the card of a robot: what goes on in the city stands at the edge as well, once the talk is over */ note && !facing && <p className="label pointer-events-none absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+clamp(7rem,29.2vmin,13.2rem)+4.2rem)] landscape:left-[58%] landscape:max-w-[44vw] [@media(max-height:500px)]:landscape:top-[calc(var(--safe-t)+7rem)]" role="alert">{t(note)}</p>}
+      {/* not over the card of a robot: what goes on in the city stands at the edge as well, once the talk is over */ note && !facing && <p className="label pointer-events-none absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+max(4.4rem,var(--mini-head)+0.6rem))] landscape:left-[58%] landscape:max-w-[44vw] [@media(max-height:500px)]:landscape:top-[calc(var(--safe-t)+7rem)]" role="alert">{t(note)}</p>}
     </div>
   );
 }

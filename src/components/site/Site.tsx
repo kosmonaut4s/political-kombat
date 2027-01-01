@@ -18,14 +18,20 @@ const COLORS: Partial<Record<SiteItem['state'], string>> = { VERIFIED: 'text-eme
 
 /** What the player says about it. It goes to the mailbox of the admin like every other feedback, with the errors this page has seen. */
 function Judge({ item, errors }: { item: SiteItem; errors: string[] }) {
-  const [words, setWords] = useState(''), [sent, setSent] = useState<Verdict | 'wait' | 'failed' | null>(null), said = sent && sent !== 'wait' && sent !== 'failed' ? sent : item.verdict;
-  const send = async (v: Verdict) => { setSent('wait'); setSent(await sendFeedback(v === 'APPROVED' ? 'add' : 'bug', `[Baustelle ${item.id}] ${v}: ${words.trim()}${errors.length && v !== 'APPROVED' ? `\nFehler: ${errors.slice(0, 3).join(' | ')}` : ''}`, 'de') ? v : 'failed'); };
+  const [words, setWords] = useState(''), [sent, setSent] = useState<Verdict | 'wait' | 'failed' | 'empty' | null>(null), said = sent && sent !== 'wait' && sent !== 'failed' && sent !== 'empty' ? sent : item.verdict, box = useRef<HTMLTextAreaElement>(null);
+  const send = async (v: Verdict) => {
+    const text = words.trim(); if (!text && v !== 'APPROVED') { setSent('empty'); box.current?.focus(); return; }
+    // the server keeps 1000 letters of each message, so a long one goes there in pieces
+    setSent('wait'); const parts = text.match(/[\s\S]{1,850}/g) ?? ['']; let ok = true;
+    for (const [i, p] of parts.entries()) ok &&= await sendFeedback(v === 'APPROVED' ? 'add' : 'bug', `[Baustelle ${item.id}] ${v}: ${parts.length > 1 ? `(${i + 1}/${parts.length}) ` : ''}${p}${errors.length && v !== 'APPROVED' && i === parts.length - 1 ? `\nFehler: ${errors.slice(0, 3).join(' | ')}` : ''}`, 'de');
+    setSent(ok ? v : 'failed');
+  };
   return (
     <div className="mt-3 border-t border-edge pt-3">
-      <textarea className="w-full bg-ink/70 p-2" rows={2} maxLength={700} placeholder="Was soll anders sein? (kann leer bleiben)" aria-label="Was soll anders sein?" value={words} onChange={(e) => setWords(e.target.value)} />
+      <textarea ref={box} className="w-full bg-ink/70 p-2" rows={3} maxLength={5000} placeholder="Was soll anders sein?" aria-label="Was soll anders sein?" value={words} onChange={(e) => setWords(e.target.value)} />
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <div className="seg">{(Object.entries(VERDICTS) as [Verdict, string][]).map(([v, name]) => <button key={v} type="button" aria-pressed={said === v} disabled={sent === 'wait'} data-verdict={v} onClick={() => void send(v)}>{name}</button>)}</div>
-        <span role="status" className={sent === 'failed' ? 'text-signal' : 'text-mute'}>{sent === 'wait' ? 'Wird gesendet …' : sent === 'failed' ? 'Nicht angekommen. Läuft der Spiel-Server?' : sent ? 'Ist angekommen.' : item.words ? `Du hast geschrieben: ${item.words}` : ''}</span>
+        <span role="status" className={sent === 'failed' || sent === 'empty' ? 'text-signal' : 'text-mute'}>{sent === 'wait' ? 'Wird gesendet …' : sent === 'empty' ? 'Schreib oben kurz, was anders sein soll, und drück dann noch einmal.' : sent === 'failed' ? 'Nicht angekommen. Läuft der Spiel-Server?' : sent ? 'Ist angekommen.' : item.words ? `Du hast geschrieben: ${item.words}` : ''}</span>
       </div>
     </div>
   );

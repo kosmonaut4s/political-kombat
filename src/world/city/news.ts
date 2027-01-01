@@ -28,6 +28,65 @@ export const NEWS: readonly News[] = [
     ],
   },
   {
+    version: '0.20.0', title: 'Berlin unter Deinen Füßen',
+    points: [
+      'Die Lichtlinie am Bordstein hat jetzt eine Aufgabe: Sie zeigt Dir den Weg. Hast Du ein Ziel, wird sie grün, und Lichter laufen darauf zu. Ohne Ziel führt sie Dich zur nächsten dunklen Stelle, die Du reparieren kannst.',
+      'Lichtlauf: Wer auf der Linie am Bordstein rennt, lädt sich auf und wird fast anderthalbmal so schnell. Die Linie flammt um Dich herum auf.',
+      'Die Linie warnt auch: Steht ein Gegner in der Nähe, den Du noch nicht besiegt hast, pocht sie dort rot.',
+      'Neuer Boden: Asphalt, Mosaikpflaster und Großsteinpflaster haben echte Steine, Fugen und Kratzer. In kleinen Straßen und an Abbrüchen kommt das alte Kopfsteinpflaster hervor.',
+      'Technik im Boden: Metallplatten mit Licht von unten, leuchtende Steine im Bordstein und Lichtpunkte in den Strichen der Fahrbahn.',
+      'Neue Minikarte: quer, größer und unten links. Sie zeigt Dein Blickfeld, ein Raster von 50 Metern, Norden in Gold und die Meter bis zum Ziel. Am Handy bleibt sie oben, weil unten die Daumen liegen.',
+    ],
+    places: [
+      { id: 'bordstein', x: -237, z: 781, heading: 5.06, title: 'Lichtlauf am Bordstein', text: 'Stell Dich auf die leuchtende Linie am Bordstein und renn los. Nach einer Sekunde bist Du schneller.' },
+      { id: 'boden-neu', x: 986, z: 557, heading: 1.61, title: 'Neuer Boden', text: 'Schau beim Gehen nach unten: Steine, Fugen, Metallplatten mit Licht und die Linie am Bordstein.' },
+    ],
+  },
+  {
+    version: '0.20.0', title: 'Die Figuren der Lichtgeschichte',
+    points: [
+      'Laterne Nummer 1826, die Hauptsicherung und Herr Lampe vom Amt für Licht sind neu gebaut und wirken fast echt: Gusseisen mit Patina, dickes, schmutziges Glas, Messing, Porzellan mit feinen Rissen, Leder und Tweed, dazu Kabel, Gelenke und eine Druckanzeige. Die Gasflamme leuchtet auf Eisen und Pflaster.',
+      'Die drei leben jetzt: Sie gehen mit Gewicht, schauen Dich an, heben die Brauen, bewegen beim Reden den Mund und sprechen mit den Händen. Die Sicherung ist sichtbar müde, und Herr Lampe verschwindet mit seinem Rollladen unter dem Tresen.',
+      'Sprechblasen füllen nicht mehr den Bildschirm, wenn jemand direkt vor Dir redet.',
+    ],
+    places: [
+      { id: 'figuren-laterne', x: -203.4, z: 837.1, heading: -2.54, title: 'Die neue Laterne', text: 'Geh nah heran und lauf um sie herum: Sie dreht den Kopf mit und schaut Dir nach. Die Sicherung und Herrn Lampe triffst Du in den Kapiteln drei und vier.' },
+    ],
+  },
+  {
+    version: '0.20.0', title: 'Die Weltzeituhr',
+    points: [
+      'Die Weltzeituhr am Alexanderplatz ist neu gebaut, nach dem echten Vorbild: Säule, Trommel mit 24 Feldern aus gebürstetem Metall, eingeätzte Weltkarte, 152 ausgeschnittene Städtenamen, bunter Stundenring und Planeten, die sich einmal in der Minute drehen. Sie zeigt die echte Uhrzeit für die ganze Welt.',
+      'Über der Uhr schwebt die Erde aus Licht: aus Tausenden Punkten, mit echtem Tag und echter Nacht, leuchtenden Städten, Lichtbögen von Stadt zu Stadt und einem Band, auf dem 24 Städte mit ihrer Uhrzeit vorbeiziehen.',
+      'Alle fünf Minuten beginnt die große Show, für alle zur gleichen Zeit: Riesige Ziffern zählen herunter, die Erde zerspringt und wird zum Wahrzeichen einer Stadt, jedes Mal ein anderes von 13. Dazu Strahlen aus allen 24 Feldern und eine Windrose aus Licht über dem ganzen Platz. Zur vollen Stunde ist die Stadt dran, in der gerade Mitternacht ist, und in der Silvesternacht grüßt die Uhr das neue Jahr.',
+      'Frag die Uhr: Stell Dich an die Säule und drück E. Die Erde dreht Dir die nächste Stadt nach vorn und zeigt, wie spät es dort ist.',
+      'Solange das Uhrwerk nicht aufgezogen ist, steht die Uhr auf fünf vor zwölf und ihr Hologramm stottert nur. Zieh es auf, dann laufen die Lampen los, der Stundenring dreht sich auf die richtige Zeit und die Erde steigt auf.',
+    ],
+    places: [
+      { id: 'weltzeituhr-show', x: 2355, z: -166, heading: -2.86, title: 'Lichtshow der Weltzeituhr', text: 'Bleib hier stehen, bis die Uhr eine Zeit zeigt, die durch fünf teilbar ist: Zehn Sekunden vorher beginnt der Countdown.' },
+      { id: 'weltzeituhr-fragen', x: 2350.6, z: -193.2, heading: -0.68, title: 'Weltzeituhr fragen', text: 'Drück E an der Säule, auch mehrmals: Jedes Mal kommt die nächste Stadt, von Berlin aus nach Osten.' },
+    ],
+  },
+  {
+    version: '0.20.0', title: 'Deine Lichtspur',
+    points: [
+      'Lauf einfach los: Wo Du am Alexanderplatz läufst, fährst oder tief fliegst, geht die Stadt rechts und links von selbst ins Licht und bleibt es. Das kostet nie etwas, hört nie auf, und jeder hat seinen eigenen Stand.',
+      'Hinter Dir läuft eine Spur aus Code, Leiterbahnen und Rastern über den Boden, klettert an den Häusern hoch und verwandelt, was sie berührt: Laternen, Fenster, Schilder, Bäume, Fahrzeuge und Menschen.',
+      'Je länger Du am Stück unterwegs bist, desto größer wird die Welle, in fünf Stufen von Hellblau bis Pink. Auf der höchsten gibt es Suchscheinwerfer und Feuerwerk.',
+      'Fünf besondere Orte bekommen ihre Lichtshow zurück, sobald Du dort ankommst: Weltzeituhr, Brunnen, Bühne, die Arena „Schwebezeit“ und der Markt. Ist der ganze Platz erkundet, feiert er mit Dir.',
+      'Das zweite Viertel wartet auf Licht: Potsdamer Platz und Leipziger Platz sind dunkel, weil Rot, Gelb und Grün in der alten Ampel über den Haushalt streiten. 14 neue Stellen und fünf Lichtshows, allein in etwa fünf bis zehn Minuten zu schaffen.',
+      'Auch dort läuft Deine Lichtspur mit, in eigenen Farben: vorne Rot, dann Gelb, und wo Du warst, ist Grün. Der Bär, die Laser, das Zeltdach und die Lichtbrunnen schlafen, bis Du sie weckst.',
+      'Die erste Ampel Berlins ist neu gebaut, mit genietetem Blech, fünf Uhren und drei Hebeln für drei Meinungen. Sind alle 14 Stellen hell, steigt eine haushohe Ampel aus Licht in den Himmel, springt auf Grün und regnet über den Platz. Dafür gibt es einmal 100 Credits. Dein Alexanderplatz bleibt, wie er ist.',
+      'Karte, Minikarte und „Dein Licht“ zeigen golden, wo Du schon warst. Die 14 Reparaturen bleiben als starke Stellen. An Orten der Stille gibt es keine Muster und keine Show.',
+    ],
+    places: [
+      { id: 'spur-start', x: 2404, z: -240, heading: -Math.PI / 2, title: 'Hier beginnt Deine Lichtspur', text: 'Lauf nach Westen über den Platz. Hinter Dir und neben Dir geht alles an.' },
+      { id: 'spur-haus', x: 2344, z: -197, heading: -Math.PI / 2, title: 'Ein Haus verwandelt sich', text: 'Lauf auf das Haus zu und schau, wie der Code an der Fassade hochklettert.' },
+      { id: 'licht-ampel', x: -146, z: 1036, heading: 2.47, title: 'Die zerstrittene Ampel', text: 'Repariere sie, und die Uhren gehen wieder. Wenn alle 14 Stellen hell sind, schau nach oben.' },
+      { id: 'licht-zelt', x: -386, z: 1006, heading: -2.4, title: 'Das schlafende Zeltdach', text: 'Lauf unter das Dach und schau, wie Segel für Segel Farbe bekommt.' },
+    ],
+  },
+  {
     version: '0.19.0', title: 'Berlin lebt wieder',
     points: [
       'Der Alexanderplatz ist dunkel, leer und kaputt, und Du bringst ihn zurück ins Licht, auch allein und in wenigen Minuten. 14 Stellen warten auf Dich. Was Du reparierst, bleibt für Dich hell, und jeder sieht seinen eigenen Fortschritt.',

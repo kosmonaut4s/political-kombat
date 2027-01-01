@@ -1,8 +1,9 @@
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat } from 'three';
 import { Rng } from '@/utils/random';
+import type { Photos } from './StreetsPhotos';
 
 /** What lies in which layer of the picture, and how many metres one tile of it covers. */
-export const FINE = { cloud: [0, 1], tar: [1, 1.2], mosaic: [2, 1.5], slab: [3, 4], grass: [4, 1.7], trace: [5, 16], grit: [6, 0.46] } as const;
+export const FINE = { cloud: [0, 1], tar: [1, 1.6], mosaic: [2, 3], slab: [3, 4], grass: [4, 1.7], trace: [5, 16], grit: [6, 0.46], cobble: [7, 1.9], plate: [8, 2.4] } as const;
 /** Metres that the distance to a trace of light reaches. */
 export const TRACE_REACH = 0.3;
 
@@ -39,47 +40,62 @@ function grains(N: number, n: number, rng: Rng): { inside: Float32Array; id: Uin
   return { inside, id };
 }
 
-/** The fine structure of all kinds of ground in one picture: normal in red and green, brightness in blue, height in alpha. The clouds and the traces of light have a meaning of their own. `N` texels along a side, a power of two. */
-export function finePoints(N: number): Uint8Array<ArrayBuffer> {
-  const AREA = N * N, wrap = (i: number) => i & (N - 1), px = new Uint8Array(AREA * 4 * 7), soft = cloud(N, 1, 4, 6), wide = cloud(N, 2, 4, 5), grain = cloud(N, 3, 128, 2), rough = cloud(N, 4, 32, 3, 0.6), blades = cloud(N, 5, 64, 2, 0.9);
+/** The fine structure of all kinds of ground in one picture: normal in red and green, brightness in blue, height in alpha. The clouds and the traces of light have a meaning of their own. `N` texels along a side, a power of two. What there is a photograph of is not worked out. */
+export function finePoints(N: number, photos: Photos = {}): Uint8Array<ArrayBuffer> {
+  const AREA = N * N, wrap = (i: number) => i & (N - 1), px = new Uint8Array(AREA * 4 * Object.keys(FINE).length), soft = cloud(N, 1, 4, 6), wide = cloud(N, 2, 4, 5), grain = cloud(N, 3, 128, 2), rough = cloud(N, 4, 32, 3, 0.6), blades = cloud(N, 5, 64, 2, 0.9);
   /** `steep` is how much a full step of the height tilts the surface between two texels. */
   const relief = (layer: number, height: Float32Array, tone: Float32Array, steep: number) => {
+    steep *= Math.max(1, N / 512);
     for (let y = 0, k = 0, o = layer * AREA * 4; y < N; y++) for (let x = 0; x < N; x++, k++, o += 4) {
       px[o] = 128 + Math.max(-1, Math.min(1, (height[y * N + wrap(x - 1)] - height[y * N + wrap(x + 1)]) * steep)) * 127;
       px[o + 1] = 128 + Math.max(-1, Math.min(1, (height[wrap(y - 1) * N + x] - height[wrap(y + 1) * N + x]) * steep)) * 127;
       px[o + 2] = Math.min(1, tone[k]) * 255; px[o + 3] = height[k] * 255;
     }
   };
+  /** true when there is one, which has been put in then */
+  const photo = (name: keyof Photos): boolean => { const four = photos[name]; if (four) for (let c = 0, from = FINE[name][0] * AREA * 4; c < 4; c++) for (let k = 0; k < AREA; k++) px[from + k * 4 + c] = four[c][k]; return !!four; };
   for (let k = 0, o = 0; k < AREA; k++, o += 4) { px[o] = soft[k] * 255; px[o + 1] = wide[k] * 255; px[o + 2] = grain[k] * 255; px[o + 3] = rough[k] * 255; }
   const height = new Float32Array(AREA), tone = new Float32Array(AREA), rng = new Rng(11);
 
   // split stones of a centimetre in black bitumen: some stand out of it, some have sunk, one in nine is pale
-  const chips = grains(N, 104, new Rng(41)), lot = Float32Array.from({ length: 104 * 104 * 2 }, () => rng.next());
-  for (let k = 0; k < AREA; k++) {
-    const c = chips.id[k] * 2, out = lot[c], top = Math.min(1, chips.inside[k] * 2.6) * (0.35 + 0.65 * out), stone = Math.max(0, Math.min(1, top * 3 - 0.75));
-    height[k] = 0.12 + 0.72 * top + 0.16 * grain[k]; tone[k] = 0.24 + 0.1 * rough[k] + stone * (lot[c + 1] > 0.89 ? 0.62 : 0.06 + 0.3 * lot[c + 1]) + 0.06 * grain[k];
+  if (!photo('tar')) {
+    const chips = grains(N, 104, new Rng(41)), lot = Float32Array.from({ length: 104 * 104 * 2 }, () => rng.next());
+    for (let k = 0; k < AREA; k++) {
+      const c = chips.id[k] * 2, out = lot[c], top = Math.min(1, chips.inside[k] * 2.6) * (0.35 + 0.65 * out), stone = Math.max(0, Math.min(1, top * 3 - 0.75));
+      height[k] = 0.12 + 0.72 * top + 0.16 * grain[k]; tone[k] = 0.24 + 0.1 * rough[k] + stone * (lot[c + 1] > 0.89 ? 0.62 : 0.06 + 0.3 * lot[c + 1]) + 0.06 * grain[k];
+    }
+    relief(FINE.tar[0], height, tone, 0.75);
   }
-  relief(FINE.tar[0], height, tone, 0.75);
 
   // granite from close by: quartz and feldspar in all greys, one crystal in nine is dark mica
-  const own = grains(N, 118, new Rng(43)), kind = Float32Array.from({ length: 118 * 118 }, () => rng.next());
-  for (let k = 0; k < AREA; k++) { const c = kind[own.id[k]], g = grain[k]; height[k] = 0.45 * Math.min(1, own.inside[k] * 2.2) * (0.4 + 0.6 * c) + 0.3 * rough[k] + 0.25 * g; tone[k] = (c < 0.11 ? 0.16 + 1.5 * c : 0.4 + 0.34 * c) * (0.82 + 0.18 * Math.min(1, own.inside[k] * 3)) + 0.14 * (g - 0.5); }
-  relief(FINE.grit[0], height, tone, 0.8);
+  if (!photo('grit')) {
+    const own = grains(N, 118, new Rng(43)), kind = Float32Array.from({ length: 118 * 118 }, () => rng.next());
+    for (let k = 0; k < AREA; k++) { const c = kind[own.id[k]], g = grain[k]; height[k] = 0.45 * Math.min(1, own.inside[k] * 2.2) * (0.4 + 0.6 * c) + 0.3 * rough[k] + 0.25 * g; tone[k] = (c < 0.11 ? 0.16 + 1.5 * c : 0.4 + 0.34 * c) * (0.82 + 0.18 * Math.min(1, own.inside[k] * 3)) + 0.14 * (g - 0.5); }
+    relief(FINE.grit[0], height, tone, 0.8);
+  }
 
   // small stones, set by hand: every one a little out of line, with its own grey
-  const n = 24, sx = new Float32Array(n * n), sy = new Float32Array(n * n), grey = new Float32Array(n * n);
-  for (let i = 0; i < n * n; i++) { sx[i] = 0.5 + rng.range(-0.17, 0.17); sy[i] = 0.5 + rng.range(-0.17, 0.17); grey[i] = rng.chance(0.12) ? 0.95 : rng.range(0.4, 0.72); }
-  for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) {
-    // the rows run in shallow bows
-    const v = (y / N) * n + 0.5 * Math.sin((x / N) * Math.PI * 4), j = Math.floor(v), u0 = (x / N) * n;
-    let a = 9, b = 9, id = 0;
-    for (let q = j - 1; q <= j + 1; q++) {
-      const row = (q + n) % n, u = u0 + (row & 1) * 0.5, i = Math.floor(u);
-      for (let p = i - 1; p <= i + 1; p++) { const c = row * n + ((p + n) % n), dx = Math.abs(u - p - sx[c]), dy = Math.abs(v - q - sy[c]), d = Math.max(dx, dy) * 0.7 + Math.sqrt(dx * dx + dy * dy) * 0.3; if (d < a) { b = a; a = d; id = c; } else if (d < b) b = d; }
+  const paved = photo('mosaic'), laid = photo('cobble'); if (!paved || !laid) {
+    const n = 24, sx = new Float32Array(n * n), sy = new Float32Array(n * n), grey = new Float32Array(n * n);
+    for (let i = 0; i < n * n; i++) { sx[i] = 0.5 + rng.range(-0.17, 0.17); sy[i] = 0.5 + rng.range(-0.17, 0.17); grey[i] = rng.chance(0.12) ? 0.95 : rng.range(0.4, 0.72); }
+    for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) {
+      // the rows run in shallow bows
+      const v = (y / N) * n + 0.5 * Math.sin((x / N) * Math.PI * 4), j = Math.floor(v), u0 = (x / N) * n;
+      let a = 9, b = 9, id = 0;
+      for (let q = j - 1; q <= j + 1; q++) {
+        const row = (q + n) % n, u = u0 + (row & 1) * 0.5, i = Math.floor(u);
+        for (let p = i - 1; p <= i + 1; p++) { const c = row * n + ((p + n) % n), dx = Math.abs(u - p - sx[c]), dy = Math.abs(v - q - sy[c]), d = Math.max(dx, dy) * 0.7 + Math.sqrt(dx * dx + dy * dy) * 0.3; if (d < a) { b = a; a = d; id = c; } else if (d < b) b = d; }
+      }
+      const edge = Math.min(1, (b - a) / 0.3); height[k] = edge * (2 - edge) * (0.9 + 0.1 * grain[k]); tone[k] = (0.25 + 0.75 * Math.min(1, edge * 2)) * grey[id] * (0.85 + 0.3 * rough[k]);
     }
-    const edge = Math.min(1, (b - a) / 0.3); height[k] = edge * (2 - edge) * (0.9 + 0.1 * grain[k]); tone[k] = (0.25 + 0.75 * Math.min(1, edge * 2)) * grey[id] * (0.85 + 0.3 * rough[k]);
+    if (!paved) relief(FINE.mosaic[0], height, tone, 1.6);
+    if (!laid) relief(FINE.cobble[0], height, tone, 1.6);
   }
-  relief(FINE.mosaic[0], height, tone, 1.6);
+  // plates of metal with a groove around each
+  if (!photo('plate')) {
+    for (let y = 0, k = 0; y < N; y++) for (let x = 0; x < N; x++, k++) { const u = (x / N) * 6 % 1, v = (y / N) * 6 % 1; height[k] = Math.min(1, Math.min(u, 1 - u, v, 1 - v) / 0.06) * 0.8; tone[k] = 0.2 + 0.4 * height[k]; }
+    relief(FINE.plate[0], height, tone, 0.6);
+  }
 
   // slabs of a metre, each row moved by half of one
   const stone = Float32Array.from({ length: 16 }, () => rng.range(0.5, 0.86));
@@ -96,7 +112,7 @@ export function finePoints(N: number): Uint8Array<ArrayBuffer> {
   return px;
 }
 export function fineTexture(N: number, px: Uint8Array<ArrayBuffer> | null = finePoints(N)): DataArrayTexture {
-  const t = new DataArrayTexture(px, N, N, 7);
+  const t = new DataArrayTexture(px, N, N, Object.keys(FINE).length);
   t.format = RGBAFormat; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
 }

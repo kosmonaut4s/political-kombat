@@ -56,14 +56,14 @@ export function ControlTips({ world, device, maps, open }: Props) {
 }
 
 /** Every key of the city, for whoever asks for it with H or a click. */
-export function KeyList({ keys, drives = false }: { keys: readonly (readonly [key: string, does: string])[]; /** the dials and the button to get out are in the corner */ drives?: boolean }) {
+export function KeyList({ keys }: { keys: readonly (readonly [key: string, does: string])[] }) {
   const t = useT(), [shown, setShown] = useState(false);
   useEffect(() => {
     const down = (e: KeyboardEvent) => { if (e.code === 'KeyH' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement)) setShown((s) => !s); };
     addEventListener('keydown', down); return () => removeEventListener('keydown', down);
   }, []);
   return (
-    <div className={`pointer-events-none absolute ${drives ? 'inset-x-[17rem]' : 'inset-x-0'} bottom-[calc(var(--safe-b)+0.9rem)] flex flex-wrap items-center justify-center gap-x-5 gap-y-1`}>
+    <div className="key-hints pointer-events-none absolute bottom-[calc(var(--safe-b)+0.9rem)] flex flex-wrap items-center justify-center gap-x-5 gap-y-1">
       {shown && <ul className="contents" data-testid="key-list">{keys.map(([key, does]) => <li key={does} className="label flex items-center gap-2 bg-ink/60 px-2 text-[0.85rem]"><kbd className="key">{t(key)}</kbd>{t(does)}</li>)}</ul>}
       <button type="button" tabIndex={-1} className="label pointer-events-auto flex items-center gap-2 bg-ink/60 px-2 text-[0.85rem]" aria-expanded={shown} data-testid="key-help" onClick={() => setShown(!shown)}><kbd className="key">H</kbd>{t(shown ? 'Ausblenden' : 'Steuerung')}</button>
     </div>

@@ -1,6 +1,7 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { useDevice } from '@/app/device';
 import { useT } from '@/hooks/useT';
+import { useGuide } from '@/store/guide';
 import { useMapView } from '@/store/mapView';
 import { useReach, useSigns } from '@/store/reach';
 import { useScenes } from '@/store/scenes';
@@ -9,6 +10,7 @@ import type { Job } from '@/world/guide/jobs';
 import type { Others } from '@/world/online/Others';
 import type { Atlas } from '@/world/plan/Atlas';
 import { MiniMap as Drawing } from '@/world/plan/MiniMap';
+import { litOf } from '@/world/plan/walked';
 import { Whereabouts } from '@/world/plan/Whereabouts';
 import { roomAt } from '@/world/under/area';
 import { inClub, PARTY } from '@/world/under/club';
@@ -27,7 +29,7 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
   const task = useRef(job), leads = useRef(goal), shows = useRef(navi); useEffect(() => { task.current = job; leads.current = goal; shows.current = navi; }, [job, goal, navi]);
   useEffect(() => {
     if (!atlas) return;
-    const el = canvas.current!, map = drawn.current = new Drawing(el, atlas), place = new Whereabouts(atlas.streets), sized = new ResizeObserver(() => map.resize(el.clientWidth));
+    const el = canvas.current!, map = drawn.current = new Drawing(el, atlas), place = new Whereabouts(atlas.streets), sized = new ResizeObserver(() => map.resize(el.clientWidth, el.clientHeight));
     let asked = -Infinity;
     sized.observe(el);
     world.onFrame = (now) => {
@@ -38,16 +40,20 @@ export function MiniMap({ atlas, world, rivals, others, where, onWhere, job, goa
     return () => { world.onFrame = null; sized.disconnect(); map.dispose(); drawn.current = null; };
   }, [atlas, world, rivals, others, onWhere]);
   useEffect(() => { drawn.current?.dress(signs); }, [atlas, world, rivals, others, onWhere, signs]);
+  const walked = useGuide((s) => s.walked), dark = useMapView((s) => s.off.includes('life'));
+  useEffect(() => { if (drawn.current) drawn.current.lit = dark ? [] : litOf(walked); }, [atlas, world, rivals, others, onWhere, walked, dark]);
   return (
     <div className="mini">
       {/* a second finger never makes a click while the first one walks */}
       <button type="button" className="mini-map" data-testid="mini-map" data-ready={!!atlas} aria-label={t('Karte öffnen')} onClick={onOpen} onPointerDown={(e: PointerEvent) => { if (!e.isPrimary) onOpen(); }}>
         <canvas ref={canvas} />{keys && <kbd className="key">P</kbd>}
       </button>
-      <button type="button" className="mini-above" data-testid="mini-above" aria-label={t('Stadt von oben')} title={t('Stadt von oben')} onClick={onAbove} onPointerDown={(e: PointerEvent) => { if (!e.isPrimary) onAbove(); }}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M8 8l4-5 4 5M4 19h16" /></svg>{keys && <kbd className="key">M</kbd>}
-      </button>
-      {where && <p className="mini-where label" data-testid="world-where">{where}</p>}
+      <div className="mini-bar">
+        {where && <p className="mini-where label" data-testid="world-where">{where}</p>}
+        <button type="button" className="mini-above" data-testid="mini-above" aria-label={t('Stadt von oben')} title={t('Stadt von oben')} onClick={onAbove} onPointerDown={(e: PointerEvent) => { if (!e.isPrimary) onAbove(); }}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M8 8l4-5 4 5M4 19h16" /></svg>{keys && <kbd className="key">M</kbd>}
+        </button>
+      </div>
       {rail && <RailInfo rail={rail} />}
     </div>
   );

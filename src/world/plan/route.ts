@@ -54,7 +54,7 @@ export class StreetNet {
   private readonly job: Generator<void>;
   constructor(streets: Plan['streets'], rules = '', still: (x: number, z: number) => boolean = () => false) { this.job = this.build(streets, rules, still); }
   /** Ties the net for so many milliseconds: a whole city would be felt in one picture. Says whether it is done. */
-  work(ms: number): boolean { const end = performance.now() + ms; while (!this.job.next().done) if (performance.now() > end) return false; return true; }
+  work(ms: number): boolean { const end = performance.now() + ms; while (!this.job.next().done) if (performance.now() >= end) return false; return true; }
 
   private *build(streets: Plan['streets'], rules: string, still: (x: number, z: number) => boolean): Generator<void> {
     let piece = 0; const all: { name: string; ids: number[]; rule: string }[] = [], add = (x: number, z: number) => { this.next.push([]); this.z.push(z); return this.x.push(x) - 1; };
