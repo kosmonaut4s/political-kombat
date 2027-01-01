@@ -16,6 +16,7 @@ export const NEWS: readonly News[] = [
       'Sprich sie mit E an. Der Kehrroboter zeigt, was Politiker so verlieren, der Lampenputzer schickt eine Lichtwelle von Laterne zu Laterne, der Wahlhelfer zählt mehr Stimmen als Wähler, am Bürgeramt ziehst Du eine Nummer, und der Demo-Roboter trägt Deinen Spruch. Passanten kommen dazu und jubeln.',
       'Wo der Kehrroboter war, glänzt das Pflaster wie ein Spiegel. Wer alle fünf Stempel auf dem Laufzettel hat, gibt ihn beim Bürgeramt ab. Die kleinen Lieferroboter zeigen auf Wunsch, was im Paket ist.',
       'Zwölf Drohnenports stehen auf den großen Plätzen. Bestell am Pult ein Wahlgeschenk: Die Drohne fliegt zwischen den Häusern an, lässt das Paket an vier Lichtseilen herunter, und Du machst es auf. Zwölf Geschenke gibt es, von der geliehenen Krone bis zum dreilagigen Koalitionsvertrag. Alles kostenlos, und Mitspieler sehen zu. Wer alle hat, bekommt die goldene Drohne.',
+      'Kanal Null sendet live: Zu jedem Straßenkampf kommt eine Pressedrohne, leuchtet die beiden an und zeigt auf einer Leinwand aus Licht, was ihre Kamera sieht. Darunter laufen Schlagzeilen, die keiner bestellt hat. Am Drohnenport kannst Du die Presse auch selbst rufen und ein Statement geben. Was sie daraus macht, entscheidet sie.',
     ],
     places: [
       { id: 'roboter-potsdamer', x: -199, z: 1036, heading: 0.35, title: 'Roboter bei der Arbeit', text: 'Hier fahren ein Kehrroboter, ein Bürgeramt und ein Demo-Roboter. Sprich jeden mit E an. Zieht das Kehren eine spiegelnde Spur? Kommen Leute und jubeln?' },

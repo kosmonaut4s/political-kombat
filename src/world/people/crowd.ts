@@ -26,7 +26,7 @@ export interface Person {
   /** looks like that for another player, whose passer-by this is or was */ guise: number;
 }
 /** A place that is needed for something else: nobody stands within `r` metres, and with `cheer` they come and look, in a half circle behind the two as seen from the camera, which looks along `yaw`. */
-export interface Stage { x: number; z: number; yaw: number; r: number; cheer: boolean; /** it is about a robot, so they need not keep away */ robots?: boolean }
+export interface Stage { x: number; z: number; yaw: number; r: number; cheer: boolean; /** it is about a robot, so they need not keep away */ robots?: boolean; /** two fight there, so the press comes */ fight?: boolean }
 /** Something that somebody says in passing. */
 export interface Remark { who: Person; text: string; /** seconds it is still to be read */ left: number }
 

@@ -25,7 +25,7 @@ import { WORLD_TABS, WorldCheats } from '@/components/world-cheats/WorldCheats';
 import { EnergyChip } from '@/components/world-guide/EnergyChip';
 import { FestChip } from '@/components/world-guide/FestChip';
 import { NaviChip, useNavi } from '@/components/world-guide/NaviChip';
-import { PortCard } from '@/components/world-guide/PortCard';
+import { type PortAct, PortCard } from '@/components/world-guide/PortCard';
 import { WorkerCard } from '@/components/world-guide/WorkerCard';
 import { FileCard, GuideCard, JobChip, type Way, WayChip } from '@/components/world-guide/GuideCard';
 import { TaleCard, TaleChip, type Told, useTale } from '@/components/world-guide/Tale';
@@ -585,10 +585,10 @@ export function WorldScreen() {
     if (!ready || !talk || !('worker' in talk)) return; const { x, z, yaw } = talk.worker; audio.play(({ sweep: 'whoosh', lamp: 'heal', vote: 'tick', office: 'land', demo: 'cheer' } as const)[trade]);
     if (crowd) { ready.view.stage?.({ x, z, yaw, r: 4, cheer: true, robots: true }); if (trade === 'demo' && !ready.seated && !ready.aboard) ready.emote('cheer', 4); }
   };
-  /** a drone is on its way, has put down its parcel, or the parcel was opened: that can be heard, and people come and cheer */
-  const flown = (what: 'order' | 'down' | 'open') => {
-    if (!ready || !talk || !('port' in talk)) return; const { x, z, yaw } = PORTS[talk.port]; audio.play(({ order: 'whoosh', down: 'land', open: 'heal' } as const)[what]);
-    if (what === 'open') { audio.play('cheer'); ready.view.stage?.({ x, z, yaw, r: 4.5, cheer: true, robots: true }); } else if (what === 'order') ready.view.stage?.(null);
+  /** a drone is on its way, has put down its parcel, or the parcel was opened, or somebody is on the air: that can be heard, and people come and cheer */
+  const flown = (what: PortAct) => {
+    if (!ready || !talk || !('port' in talk)) return; const { x, z, yaw } = PORTS[talk.port]; audio.play(({ order: 'whoosh', down: 'land', open: 'heal', asks: 'tick', air: 'gong' } as const)[what]);
+    if (what === 'open' || what === 'air') { audio.play('cheer'); ready.view.stage?.({ x, z, yaw, r: 4.5, cheer: true, robots: true }); } else if (what === 'order') ready.view.stage?.(null);
   };
   /** the robot sets out as soon as it knows the way, and only then it is paid */
   const lead = (what: Way) => {

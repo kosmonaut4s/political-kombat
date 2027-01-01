@@ -310,7 +310,7 @@ export class Others implements Extra {
     this.begun = false; this.park(cabs); this.shine();
     // the people make room for the nearest fight and look on
     const next = [...this.all.values()].filter((o) => o.bout?.live && o.d < SEES).sort((a, b) => a.d - b.d)[0]?.bout ?? null;
-    if (next !== this.staged) { this.staged = next; this.view?.stage?.(next && { x: next.spot.x, z: next.spot.z, yaw: next.spot.yaw + Math.PI, r: 5.5, cheer: true }); }
+    if (next !== this.staged) { this.staged = next; this.view?.stage?.(next && { x: next.spot.x, z: next.spot.z, yaw: next.spot.yaw + Math.PI, r: 5.5, cheer: true, fight: true }); }
     if (this.mover.y > DEEP) this.streets(dt, x, z);
     // the city looks for new figures to light when their number is another: never two changes in one picture
     const { length } = this.root.children, still = length === this.children;

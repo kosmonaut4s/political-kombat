@@ -1,6 +1,6 @@
 import { DECK, railNear } from '../../city/hochbahn';
 import { tr } from '@/i18n';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, type Object3D, Vector3 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import type { QualityId } from '@/game/rendering/quality';
 import { GLOW, GLOW_MOST, SURF, SURF_STEP } from '../../city/format';
@@ -12,6 +12,7 @@ import { Ground } from '../../core/Ground';
 import { FILES } from '../../guide/guide';
 import { Taxi } from '../../guide/Taxi';
 import { DRONE, Drones } from '../../guide/drones';
+import { Press } from '../../guide/Press';
 import { WORKER, Workers } from '../../guide/workers';
 import { toMemorial } from './BuildingsShape';
 import { Fox, makeFox, type Woods } from './LifeFox';
@@ -41,6 +42,7 @@ export class Haunts implements Terrain, Woods {
   add(c: Chunk) { this.ground.add(c); this.chunks.set(keyOf(c.cx, c.cz), c); }
   remove(key: string) { this.ground.remove(key); this.chunks.delete(key); }
   height(x: number, z: number) { return this.ground.height(x, z); }
+  sweep(...way: Parameters<Ground['sweep']>) { return this.ground.sweep(...way); }
   /** Metres into the road (0), the grass (1) or the water (2), below 0 outside of it. */
   private into(plane: number, x: number, z: number): number {
     const cx = chunkOf(x), cz = chunkOf(z), a = this.chunks.get(keyOf(cx, cz))?.city?.a.surf;
@@ -90,7 +92,7 @@ export class Life implements Layer {
   private flocks!: Flocks; readonly robots = new Robots(0);
   readonly taxi = new Taxi(this.robots, this.haunts); /** how those who are a taxi now are drawn, once their model is there */ private taxis: RoboTaxis | null = null;
   /** the robots that work, and how they are drawn */
-  readonly workers = new Workers(); readonly drones = new Drones(); private show: WorkerShow | null = null; private flies: DroneShow | null = null; /** the small robot whose parcel somebody looks into, and since when */ private looks = { id: -1, at: 0 }; private clock = 0; private readonly pieces = new Map<string, Chunk>();
+  readonly workers = new Workers(); readonly drones = new Drones(); readonly press = new Press(); private show: WorkerShow | null = null; private flies: DroneShow | null = null; /** the small robot whose parcel somebody looks into, and since when */ private looks = { id: -1, at: 0 }; private clock = 0; private readonly pieces = new Map<string, Chunk>();
   /** secret files that nobody has found yet, one mesh for each */
   private files = new Group();
   found: readonly string[] = [];
@@ -110,7 +112,7 @@ export class Life implements Layer {
     root.add(this.stalls.solid.mesh, this.stalls.light.mesh, this.birds.mesh, this.hide.mesh, this.sprites.all.mesh);
     // the ground is too rough in the grass, and what is soft would only cost time in the mirror
     this.unseen = [this.stalls.light.mesh, this.hide.mesh, this.sprites.all.mesh];
-    const show = this.show = new WorkerShow(s, d, this.workers, () => this.d !== d); root.add(show.root); for (const [key, c] of this.pieces) show.add(c, key); root.add((this.flies = new DroneShow(s, d, this.drones, () => this.d !== d)).root);
+    const show = this.show = new WorkerShow(s, d, this.workers, () => this.d !== d); root.add(show.root); for (const [key, c] of this.pieces) show.add(c, key); root.add((this.flies = new DroneShow(s, d, this.drones, this.press, () => this.d !== d)).root);
     // nobody talks to a robot that cannot be seen
     void this.dress(d, CLOSE[q.id][1], robots + GUESTS.robots).catch((e: unknown) => { console.warn('robot.glb', e); if (this.d === d) this.robots.resize(0); });
   }
@@ -163,7 +165,7 @@ export class Life implements Layer {
   }
 
   /** where two fight on the pavement: the robots keep away from there */
-  fight: { x: number; z: number } | null = null;
+  fight: { x: number; z: number } | null = null; private readonly ahead = new Vector3();
   update({ time, dt: real, x, z, lens }: Frame) {
     const { stalls, sprites, haunts, flocks, robots, fox, birds, carts, poses, hide, s } = this, dt = Math.min(real, 0.1), far = LEVEL[s.q.id][0], fine = s.q.density > 0.5;
     showStalls(stalls, haunts, x, z, far); this.steam(time, x, z, far, fine);
@@ -189,7 +191,8 @@ export class Life implements Layer {
       const a = fox.yaw + fox.head, e = Math.max(0, Math.cos(a - Math.atan2(x - fox.x, z - fox.z))) * fox.seen; sprites.put(SPRITE.glow, fox.x + Math.sin(fox.yaw) * 0.25 + Math.sin(a) * 0.2, fox.y + 0.53, fox.z + Math.cos(fox.yaw) * 0.25 + Math.cos(a) * 0.2, 0.22 * e, 0.42 * e, 0.07 * e, 0.34);
     }
     this.workers.update(dt, time, (u, v) => haunts.height(u, v), x, z, this.company); this.show?.update(time, dt, this.eye, (u, v) => haunts.height(u, v), sprites, this.fight && { ...this.fight, r: CLEAR }); this.clock = time;
-    this.drones.update(dt, (u, v) => haunts.height(u, v)); this.flies?.update(time, this.eye, (u, v) => haunts.height(u, v), sprites); this.flies?.shown();
+    const ring = this.press.ring; this.press.update(dt, ring && haunts.height(ring.x, ring.z), (...way) => haunts.sweep(...way));
+    this.drones.update(dt, (u, v) => haunts.height(u, v)); this.flies?.update(time, this.eye, lens.getWorldDirection(this.ahead), (u, v) => haunts.height(u, v), sprites); this.flies?.shown();
     if (this.show) { for (const b of seen) if (b.there && b !== robots.cab && robots.lead?.who !== b && robots.busy(b) && Math.hypot(b.x - this.eye.x, b.z - this.eye.z) < 30) this.show.parcel(b, time, b.id === this.looks.id ? time - this.looks.at : 99); this.show.shown(); }
     this.mirror(dt, x, z, pigeons); sprites.show();
   }

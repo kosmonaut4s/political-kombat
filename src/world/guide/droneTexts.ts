@@ -20,7 +20,19 @@ export const GIFTS: Readonly<Record<GiftId, { name: string; text: string }>> = {
 export const DRONE_ICON = 'M1.500 4.500h8v1.700h-8z M14.500 4.500h8v1.700h-8z M4.700 6.200h1.700v2.300h11.200V6.200h1.700v4.300H16v2.700H8v-2.700H4.700z M7.500 14.800h3.700v6.700H7.500z M12.800 14.800h3.700v6.700h-3.700z';
 /** What stands on the desk and over the pad. */
 export const PORT = 'DROHNENPORT';
-export const SCREENS: readonly (readonly [string, string])[] = [[PORT, 'BITTE BERÜHREN'], ['IM ANFLUG', 'WAHLGESCHENK'], ['GELIEFERT', 'BITTE ÖFFNEN'], ['FÜR ALLE', 'NUR FÜR DICH'], ['ZURÜCK AN', 'DIE PARTEI']];
+export const SCREENS: readonly (readonly [string, string])[] = [[PORT, 'BITTE BERÜHREN'], ['IM ANFLUG', 'WAHLGESCHENK'], ['GELIEFERT', 'BITTE ÖFFNEN'], ['FÜR ALLE', 'NUR FÜR DICH'], ['ZURÜCK AN', 'DIE PARTEI'], ['PRESSE KOMMT', 'BITTE LÄCHELN'], ['AUF SENDUNG', 'KANAL NULL'], ['KANAL NULL', 'JETZT LIVE']];
+/** The page of the desk for each thing that goes on, and the one with what stands over a picture that is on the air. */
+export const PAGE = { free: 0, comes: 1, waits: 2, open: 3, back: 4, press: 5, air: 6, sign: 7 } as const;
+/** What one can say to the press, and what it makes of that. */
+export const STATEMENTS: readonly (readonly [says: string, headline: string])[] = [
+  ['Dazu sage ich nichts.', 'AUSFÜHRLICHES STATEMENT: NICHTS'], ['Das war so nie geplant.', 'ALLES LÄUFT EXAKT NACH PLAN'],
+  ['Ich übernehme die volle Verantwortung.', 'VERANTWORTUNG GEFUNDEN, FINDER UNBEKANNT'], ['Am Ende entscheiden die Bürger.', 'BÜRGER ÜBERRASCHT: WIR? SEIT WANN?'],
+];
+/** What runs under the picture while two fight in the street, and when it is over. Who has won is for both of them to say. */
+export const FIGHT_LINES: readonly string[] = ['ZWEI MEINUNGEN, VIER FÄUSTE', 'DER FAKTENCHECK FOLGT NACH DEM K. O.', 'BEIDE SEITEN SEHEN SICH VORN', 'ES WIRD GERUNGEN, AUCH UM WORTE', 'ABSTIMMUNG PER HANDZEICHEN LÄUFT', 'REDEZEIT WIRD DIESMAL NICHT BEGRENZT'], OVER_LINES: readonly string[] = ['BEIDE SPRECHEN VON EINEM ERFOLG', 'VERLIERER FORDERT NEUAUSZÄHLUNG'];
+/** All of them in the order in which they stand on the sheet. */
+export const HEADLINES: readonly string[] = [...STATEMENTS.map(([, h]) => h), ...FIGHT_LINES, ...OVER_LINES];
+export const PRESS_TEXTS = { comes: 'Kanal Null ist unterwegs. Haare richten, Haltung suchen.', asks: 'Kanal Null ist live. Ein kurzes Statement, bitte!', made: 'Kanal Null macht daraus:', back: 'Keine Antwort ist auch eine Antwort. Kanal Null sendet drei Sondersendungen dazu.' } as const;
 export const PARCEL_TEXTS = {
   hello: 'Hier landen die Wahlgeschenke. Sie sind kostenlos. Bezahlt hast Du sie schon.',
   comes: ['Dein Wahlgeschenk ist unterwegs. Diesmal kommt es wirklich, das ist neu.', 'Die Drohne fliegt los. Sie hält sich an ihr Versprechen, sie ist ja keine Politikerin.', 'Lieferung vor der Wahl garantiert. Umtausch danach ausgeschlossen.', 'Gleich da. Bitte nicht winken, sonst fragt sie nach Deiner Stimme.'],
@@ -34,4 +46,4 @@ export const giftOf = (id: GiftId): string => `geschenk-${id}`;
 export const GIVEN: readonly { id: string }[] = GIFT_IDS.map((id) => ({ id: giftOf(id) }));
 /** One that somebody does not have yet, in an order of their own; any of them once they have all. `n` counts on. */
 export function nextGift(found: readonly string[], n: number): number { const left = GIFT_IDS.map((_, i) => i).filter((i) => !found.includes(giftOf(GIFT_IDS[i]))), all = left.length ? left : GIFT_IDS.map((_, i) => i); return all[(n * 7) % all.length]; }
-export const DRONE_TEXTS: readonly string[] = [...Object.values(GIFTS).flatMap((g) => [g.name, g.text]), ...new Set(SCREENS.flat()), ...Object.values(PARCEL_TEXTS).flat()];
+export const DRONE_TEXTS: readonly string[] = [...Object.values(GIFTS).flatMap((g) => [g.name, g.text]), ...new Set(SCREENS.flat()), ...Object.values(PARCEL_TEXTS).flat(), ...STATEMENTS.map(([s]) => s), ...HEADLINES, ...Object.values(PRESS_TEXTS)];

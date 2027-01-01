@@ -5,10 +5,12 @@ import { sanitizeGuide } from '@/store/guide';
 import { readCity } from '@/world/city/City';
 import { placesIn } from '@/world/city/places';
 import type { Ground } from '@/world/core/Ground';
+import { MEMORIAL } from '@/world/city/format';
 import { calm } from '@/world/fight/passerby';
 import { PORTS } from '@/world/guide/dronePorts';
-import { boxAt, deskOf, DRONE, Drones, GIFTS_MOST, OPENS, PAD, parcelAt, reach, TRIP } from '@/world/guide/drones';
-import { GIFT_IDS, giftOf, GIVEN, nextGift } from '@/world/guide/droneTexts';
+import { boxAt, deskOf, DRONE, Drones, type Flight, OPENS, PAD, parcelAt, PRESS, pressAt, reach, TALKS, THINGS_MOST, TRIP } from '@/world/guide/drones';
+import { GIFT_IDS, giftOf, GIVEN, HEADLINES, nextGift } from '@/world/guide/droneTexts';
+import { Press } from '@/world/guide/Press';
 import { ROUNDS } from '@/world/guide/workerRounds';
 import { Course } from '@/world/guide/workers';
 import { packRows, unpackRows } from '@/world/online/creatures';
@@ -46,22 +48,43 @@ describe('a delivery', () => {
   });
   it('is opened once, by whoever has ordered it, and not before it is there', () => {
     const d = new Drones(), [p] = PORTS, at = deskOf(p, PAD.stand); run(d, 0.1); expect(d.desk(at.x, at.z)).toBe(0); expect(d.order(0, 3)).toBe(true); expect(d.order(0, 4)).toBe(false); run(d, TRIP.down - 1); expect(d.open(0)).toBeNull(); expect(d.box(p.x, p.z)).toBeNull();
-    run(d, 2); expect(d.box(p.x + 1.5, p.z)).toBe(0); expect(d.open(0)?.gift).toBe(3); expect(d.open(0)).toBeNull(); run(d, OPENS.over + 0.2); expect(d.jobs.size).toBe(0); expect(d.order(0, 5)).toBe(true); run(d, TRIP.back + 0.2); expect(d.jobs.size).toBe(0);
+    run(d, 2); expect(d.box(p.x + 1.5, p.z)).toBe(0); expect(d.open(0)?.thing).toBe(3); expect(d.open(0)).toBeNull(); run(d, OPENS.over + 0.2); expect(d.jobs.size).toBe(0); expect(d.order(0, 5)).toBe(true); run(d, TRIP.back + 0.2); expect(d.jobs.size).toBe(0);
   });
   it('the others see the same, and cannot open it', () => {
     const a = new Drones(), b = new Drones(); run(a, 0.1); run(b, 0.1); a.order(2, 9, true); for (let t = 0; t < 15; t += 0.5) { run(a, 0.5); run(b, 0.5); tell(a, b, PORTS[2]); }
-    const [mine, seen] = [a.jobs.get(2)!, b.jobs.get(2)!]; expect(seen).toMatchObject({ gift: 9, gold: true, from: 7 }); expect(Math.abs(seen.age - mine.age)).toBeLessThan(0.4); expect(b.open(2)).toBeNull(); expect(b.order(2, 1)).toBe(false); expect(b.tell()).toEqual([]);
+    const [mine, seen] = [a.jobs.get(2)!, b.jobs.get(2)!]; expect(seen).toMatchObject({ thing: 9, gold: true, from: 7 }); expect(Math.abs(seen.age - mine.age)).toBeLessThan(0.4); expect(b.open(2)).toBeNull(); expect(b.order(2, 1)).toBe(false); expect(b.tell()).toEqual([]);
     a.open(2); run(a, 1); run(b, 1); tell(a, b, PORTS[2]); expect(Math.abs(seen.open - mine.open)).toBeLessThan(0.4); run(b, 2); expect(b.jobs.size).toBe(0);
   });
   it('nonsense from another player changes nothing', () => {
     const d = new Drones(); run(d, 0.1); d.order(1, 2); const row = { kind: DRONE, id: 1, turn: 0, busy: false, up: false, x: 0, y: 5, z: 0, yaw: 0, a: 0, b: 0, c: 0 };
-    d.hear(3, [row, { ...row, id: 15 }, { ...row, y: -4 }, { ...row, id: 0, y: 400 }, { ...row, kind: 1, id: 3 }]); expect([...d.jobs.keys()]).toEqual([1]); expect(d.jobs.get(1)).toMatchObject({ gift: 2, from: null });
+    d.hear(3, [row, { ...row, id: 15 }, { ...row, y: -4 }, { ...row, id: 0, y: 400 }, { ...row, kind: 1, id: 3 }]); expect([...d.jobs.keys()]).toEqual([1]); expect(d.jobs.get(1)).toMatchObject({ thing: 2, from: null });
+  });
+});
+
+describe('the press', () => {
+  it('comes to a port when it is called, listens for a while, and is on the air once', () => {
+    const d = new Drones(), others = new Drones(); run(d, 0.1); run(others, 0.1); expect(d.order(3, 0, false, PRESS)).toBe(true); expect(d.open(3)).toBeNull(); expect(d.say(3, 1)).toBe(false); run(d, TALKS.there + 1); expect(d.open(3)).toBeNull(); expect(d.box(PORTS[3].x, PORTS[3].z)).toBeNull(); tell(d, others, PORTS[3]); expect(others.jobs.get(3)).toMatchObject({ what: PRESS, from: 7 }); expect(others.say(3, 2)).toBe(false);
+    expect(d.say(3, 2)).toBe(true); expect(d.say(3, 1)).toBe(false); run(d, 1); tell(d, others, PORTS[3]); expect(others.jobs.get(3)).toMatchObject({ thing: 2 }); expect(others.jobs.get(3)!.open).toBeCloseTo(1, 1); run(d, TALKS.air + TALKS.gone); expect(d.jobs.size).toBe(0);
+    d.order(3, 0, false, PRESS); run(d, TALKS.patience + TALKS.gone + 0.2); expect(d.jobs.size).toBe(0);
+  });
+  it('flies without a jump, whenever somebody says something', () => {
+    for (const p of PORTS) for (const says of [TALKS.there + 1, TALKS.patience - 0.1, Infinity]) {
+      let was = pressAt(p, { age: 0, open: -1 }, 0)!; for (let t = 0.05; t < says + TALKS.air + TALKS.gone; t += 0.05) { const f = pressAt(p, { age: t, open: t < says ? -1 : t - says }, 0); if (!f) { expect(t).toBeGreaterThan(TALKS.patience); break; } expect(Math.hypot(f.x - was.x, f.y - was.y, f.z - was.z), `${p.id} at ${t}`).toBeLessThan(3); was = f; }
+    }
+  });
+  const fly = (p: Press, seconds: number, sweep = (...w: number[]) => w[6]) => { const way: Flight[] = []; for (let t = 0; t < seconds; t += 0.05) { p.update(0.05, 0, sweep); const f = p.flight(0); if (f) way.push(f); } return way; };
+  it('comes down to a fight, stays behind the two, and leaves when it is over', () => {
+    const p = new Press(), ring = { x: -6, z: 320, yaw: 1 }; p.call(ring); const way = fly(p, 40); for (const [i, f] of way.entries()) { if (i) expect(Math.hypot(f.x - way[i - 1].x, f.y - way[i - 1].y, f.z - way[i - 1].z)).toBeLessThan(1.6); if (i > 90) { expect((f.x - ring.x) * Math.sin(ring.yaw) + (f.z - ring.z) * Math.cos(ring.yaw)).toBeGreaterThan(3); expect(f.y).toBeGreaterThan(2.8); } }
+    expect(p.on).toBe(1); expect(p.line).toBeLessThan(HEADLINES.length); p.call(null); expect(p.line).toBeGreaterThanOrEqual(HEADLINES.length - 2); fly(p, 15); expect(p.ring).toBeNull();
+  });
+  it('does not come where there is no room, nor where it has to be quiet, nor for a fight that is over at once', () => {
+    const p = new Press(); p.call({ x: -6, z: 320, yaw: 0 }); fly(p, 1, () => 2); expect(p.ring).toBeNull(); p.call({ x: -6, z: 320, yaw: 0 }); fly(p, 1); p.call(null); fly(p, 4); expect(p.ring).toBeNull(); p.call({ x: (MEMORIAL.x0 + MEMORIAL.x1) / 2, z: (MEMORIAL.z0 + MEMORIAL.z1) / 2, yaw: 0 }); expect(p.ring).toBeNull();
   });
 });
 
 describe('the presents', () => {
   it('come each once before one comes twice, and are kept with the other finds', () => {
-    let had: string[] = []; for (let i = 0; i < GIFT_IDS.length; i++) had = [...had, giftOf(GIFT_IDS[nextGift(had, i * 13 + 5)])]; expect(new Set(had).size).toBe(GIFT_IDS.length); expect(GIFT_IDS[nextGift(had, 4)]).toBeDefined(); expect(GIFT_IDS.length).toBeLessThan(GIFTS_MOST);
+    let had: string[] = []; for (let i = 0; i < GIFT_IDS.length; i++) had = [...had, giftOf(GIFT_IDS[nextGift(had, i * 13 + 5)])]; expect(new Set(had).size).toBe(GIFT_IDS.length); expect(GIFT_IDS[nextGift(had, 4)]).toBeDefined(); expect(GIFT_IDS.length).toBeLessThan(THINGS_MOST);
     expect(sanitizeGuide({ found: [...had, 'geschenk-nichts'] }).found).toEqual(GIVEN.map((g) => g.id));
   });
 });

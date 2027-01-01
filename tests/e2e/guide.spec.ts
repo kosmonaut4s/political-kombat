@@ -101,12 +101,14 @@ test('guide: the robots that work are asked with E, do what they are asked to, a
   await page.getByTestId('worker-form2').click({ timeout: 40_000 }); await expect(said).toContainText('Genehmigt'); await expect(stamps).toHaveAttribute('data-stamps', '2');
   expect(errors).toEqual([]);
 });
-test('guide: a drone brings an election gift to its port, and it is kept once it was opened', async ({ page }) => {
+test('guide: a drone brings an election gift to its port, which is kept once it was opened, and the press takes a statement', async ({ page }) => {
   test.setTimeout(150_000 * SLOW);
   const errors = await berlin(page); await ready(page); const said = page.getByTestId('port-said'), drones = 'window.__world.view.life.drones', p = await page.evaluate<{ x: number; z: number; yaw: number }>(`${drones}.ports[0]`), at = { x: p.x + Math.sin(p.yaw) * 3.2, z: p.z + Math.cos(p.yaw) * 3.2 };
   await page.evaluate(({ x, z }) => (window as unknown as { __world: { jumpTo(x: number, z: number, h: number): Promise<boolean> } }).__world.jumpTo(x, z, 0), at);
   await expect(async () => { await page.evaluate(`Object.assign(window.__world.mover, ${JSON.stringify(at)})`); await expect(page.getByTestId('world-use')).toContainText('Drohnenport benutzen', { timeout: 2000, ignoreCase: true }); await page.keyboard.press('KeyE'); await expect(page.getByTestId('port')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 60_000 * SLOW });
   await page.getByTestId('port-order').click(); await expect(said).toHaveAttribute('data-state', 'comes'); await expect(page.getByTestId('port-order')).toBeDisabled();
   await page.getByTestId('port-open').click({ timeout: 60_000 * SLOW }); await expect(said).toHaveAttribute('data-state', 'open'); await expect(page.getByTestId('port-gifts')).toHaveAttribute('data-gifts', '1'); expect(await page.evaluate(() => localStorage.getItem('political-kombat/guide/1'))).toContain('geschenk-');
+  // the press comes to the same desk, and makes something of its own of what one says
+  await page.getByTestId('port-press').click({ timeout: 60_000 * SLOW }); await expect(said).toHaveAttribute('data-state', 'press'); await page.getByTestId('port-say-1').click({ timeout: 60_000 * SLOW }); await expect(page.getByTestId('port-headline')).toHaveText('ALLES LÄUFT EXAKT NACH PLAN');
   await page.getByTestId('port-close').click(); await expect(page.getByTestId('port')).toBeHidden(); await expect(page.getByTestId('world-credits')).toContainText('100'); expect(errors).toEqual([]);
 });

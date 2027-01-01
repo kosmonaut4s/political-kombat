@@ -178,12 +178,12 @@ export function workerLook(s: Shared, d: Disposer, trade: number, moves: DataTex
 }
 
 /** What is only light: a quad for each, wherever Workers puts it. */
-export const HOLO = { text: 0, panel: 1, ring: 2, ground: 3, paper: 4, bar: 5, beam: 6, wire: 7, sound: 8, spark: 9, rotor: 10 } as const;
+export const HOLO = { text: 0, panel: 1, ring: 2, ground: 3, paper: 4, bar: 5, beam: 6, wire: 7, sound: 8, spark: 9, rotor: 10, live: 11, ticker: 12 } as const;
 export const HOLOS = ['aX', 'aY', 'aZ', 'aHue', 'aLook', 'aCell'] as const;
 export function holoLook(s: Shared, d: Disposer, letters: Texture): ShaderMaterial {
   return d.add(new ShaderMaterial({
     // already multiplied: with no alpha it adds light
-    uniforms: { uTime: s.uniforms.uTime, uStill, tLetters: { value: letters }, ...fog() }, fog: true, side: DoubleSide, transparent: true, depthWrite: false, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { uTime: s.uniforms.uTime, uStill, tLetters: { value: letters }, tLive: { value: null }, ...fog() }, fog: true, side: DoubleSide, transparent: true, depthWrite: false, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     vertexShader: /* glsl */`
       attribute vec4 ${HOLOS.join(', ')}; varying vec2 vUv; flat varying vec4 vHue, vLook, vCell;
       #include <fog_pars_vertex>
@@ -191,7 +191,7 @@ export function holoLook(s: Shared, d: Disposer, letters: Texture): ShaderMateri
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
-      uniform float uTime, uStill; varying vec2 vUv; flat varying vec4 vHue, vLook, vCell;
+      uniform float uTime, uStill; uniform sampler2D tLive; varying vec2 vUv; flat varying vec4 vHue, vLook, vCell;
       #include <fog_pars_fragment>
       ${COMMON} ${LETTERS}
       void main() {
@@ -216,6 +216,17 @@ export function holoLook(s: Shared, d: Disposer, letters: Texture): ShaderMateri
         else if ( kind == ${HOLO.rotor}.0 ) {
           // blades that turn too fast to be seen: a dark veil with two lighter streaks, and lamps at their tips that draw a ring
           float r = length( p ) * 2.0, t = atan( p.x, p.y ), blade = pow( abs( cos( t - goes ) ), 14.0 ), in_ = ( 1.0 - smoothstep( 0.93, 0.99, r ) ) * smoothstep( 0.05, 0.16, r ), tip = ink( abs( r - 0.955 ) - 0.008, px * 2.0 ); a = in_ * ( 0.16 + 0.34 * blade ) * own; c = hue * ( tip * ( 0.35 + 1.1 * pow( abs( cos( t - goes ) ), 5.0 ) ) + 0.05 * in_ * blade + 0.1 * exp( - abs( r - 0.955 ) * 26.0 ) * step( r, 1.0 ) ) + vec3( 0.02, 0.022, 0.028 ) * a;
+        }
+        else if ( kind == ${HOLO.live}.0 ) {
+          // what the camera sees, or the colours that are sent as long as there is no picture; the third number of vLook is how good the reception is
+          float d = box( p, vec2( wide * 0.5, 0.5 ) - 0.01, 0.03 ), in_ = ink( d, px ), snow = dice( vec3( floor( u * vec2( 160.0, 90.0 ) ), floor( uTime * 14.0 * run ) ) ), bad = 1.0 - goes, jump = run * ( 0.012 + 0.2 * bad ) * step( 0.975 - 0.3 * bad, dice( vec3( floor( u.y * 16.0 ), floor( uTime * 10.0 ), 3.0 ) ) ); vec2 v = vec2( u.x + jump, u.y ); vec3 pic;
+          if ( own > 0.5 ) pic = min( vec3( texture2D( tLive, v + vec2( 0.0025, 0.0 ) ).r, texture2D( tLive, v ).g, texture2D( tLive, v - vec2( 0.0025, 0.0 ) ).b ), vec3( 3.5 ) ) * 1.5;
+          else { float n = floor( fract( v.x ) * 7.0 ), beat = 0.12 + 0.2 * abs( sin( floor( v.x * 28.0 ) * 1.7 + seconds * 5.0 ) * sin( floor( v.x * 28.0 ) * 0.9 - seconds * 3.1 ) ); pic = vec3( step( 1.0, mod( n + 1.0, 4.0 ) ), step( n, 3.5 ), step( mod( n, 2.0 ), 0.5 ) ) * 0.34 * step( 0.36, v.y ) + hue * 0.9 * step( v.y, beat ) * step( 0.25, fract( v.x * 28.0 ) ) * step( 0.25, fract( v.y * 34.0 ) ); }
+          pic = mix( pic, vec3( 0.5, 0.62, 0.75 ) * snow, bad ); vec2 k = vec2( wide * 0.5, 0.5 ) - 0.01 - abs( p ); float corner = step( min( k.x, k.y ), 0.018 ) * step( max( k.x, k.y ), 0.12 );
+          c = in_ * ( pic * ( 0.86 + 0.14 * sin( u.y * 540.0 ) * ( 1.0 - smoothstep( 0.002, 0.006, px ) ) ) + hue * 0.05 * exp( - abs( fract( seconds * 0.17 ) * 1.4 - 0.2 - u.y ) * 14.0 ) ) + hue * ( 0.8 * ink( abs( d + 0.004 ) - 0.004, px ) + 1.4 * corner * in_ ); a = in_ * 0.9;
+        } else if ( kind == ${HOLO.ticker}.0 ) {
+          // it comes in from the right and leaves on the left, and then starts anew
+          float win = wide / 16.0, x = mod( u.x * win - win + goes * 0.2, 1.0 + win ), in_ = ink( box( p, vec2( wide * 0.5, 0.5 ), 0.06 ), px ), t = letter( vCell, vec2( x, ( u.y - 0.5 ) / 0.74 + 0.5 ) ) * step( x, 1.0 ); c = in_ * ( hue * 0.2 * ( 0.7 + 0.3 * u.y ) + WHITE * 0.62 * t ) + hue * 1.1 * ink( abs( abs( p.y ) - 0.47 ) - 0.02, px ) * in_; a = in_ * 0.86;
         }
         else { float d = length( p ); c = hue * ( exp( - d * d * 90.0 ) * 2.0 + 0.5 * exp( - abs( p.x ) * 60.0 ) * exp( - abs( p.y ) * 9.0 ) + 0.5 * exp( - abs( p.y ) * 60.0 ) * exp( - abs( p.x ) * 9.0 ) ) * ( 1.0 - smoothstep( 0.3, 0.5, d ) ); }
         float clear = exp( - fogDensity * fogDensity * vFogDepth * vFogDepth ); gl_FragColor = vec4( c * vHue.a * clear + fogColor * ( 1.0 - clear ) * a * vHue.a, a * vHue.a );
