@@ -57,7 +57,7 @@ vec2 wlLean = vec2( 0.0 ); float wlShine = 0.0;
 /** A photographed surface in a colour. at is a place on it in metres, dx and dy how far the next pixel is. Mortar between bricks, bricks below render and old paint have a colour of their own. */
 vec3 wlStuff( int layer, vec2 at, vec2 dx, vec2 dy, vec3 base ) {
   #ifdef PLAIN
-  float far = smoothstep( 0.06, 0.1, max( length( dx ), length( dy ) ) ); if ( far >= 1.0 ) { wlLean = vec2( 0.0 ); wlShine = uWlKind[ layer ].z; return base; } // across the square only its colour is left
+  float far = smoothstep( 0.04, 0.07, max( length( dx ), length( dy ) ) ); if ( far >= 1.0 ) { wlLean = vec2( 0.0 ); wlShine = uWlKind[ layer ].z; return base; } // across the square only its colour is left
   #endif
   vec4 k = uWlKind[ layer ], t = textureGrad( uWlStuff, vec3( at / k.xy + vHouse.xy * 7.0, layer ), dx / k.xy, dy / k.xy ); wlLean = vec2( 0.0 ); wlShine = k.z;
   if ( t.a < 0.1 ) return base; // the picture has not come yet

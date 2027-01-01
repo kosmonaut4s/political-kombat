@@ -11,7 +11,7 @@ import { lookOf } from './PropsNear';
 import { AROUND_GLSL, type Frame, GLOW_GLSL, type Shared } from './shared';
 
 /** How far the models are drawn, in metres around the player: with all their corners, and with few, on walls and on roofs. */
-const REACH = { LOW: [0, 40, 0, 80], MEDIUM: [18, 75, 24, 170], HIGH: [26, 110, 38, 240], ULTRA: [42, 150, 60, 320] } as const;
+const REACH = { LOW: [0, 34, 0, 70], MEDIUM: [18, 75, 24, 170], HIGH: [26, 110, 38, 240], ULTRA: [42, 150, 60, 320] } as const;
 /** They are gathered anew once the player has gone so far, and a little beyond where the plain boxes begin, so that there is never neither of the two. */
 const STEP = 6, MORE = 1;
 /** Of those only the ones that the picture shows are drawn, found out again once the camera has gone so far or turned by so much (radians); around the camera all stay, and at both sides there is room for both. */

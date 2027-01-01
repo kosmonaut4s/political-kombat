@@ -104,8 +104,8 @@ export interface Place { x: number; z: number; tx: number; tz: number; nx: numbe
 
 /** The corners of a box (1: at its end, 2: at the top, 4: in front) for its front, both ends, the bottom, the top and the back. */
 const FACES = [4, 5, 7, 6, 1, 3, 7, 5, 0, 4, 6, 2, 0, 1, 5, 4, 2, 6, 7, 3, 1, 0, 2, 3];
-/** How many faces of a box are made: without bottom and top, without the top, all but the one at the wall, and with that one as well. */
-export const ENDS = 3, HANGS = 4, ALL = 5, AROUND = 6;
+/** Which faces of a box are made, one bit for each in the order of FACES: without bottom and top, without the top, all but the one at the wall, and with that one as well; the long edge of a roof without ends, as the next one goes on behind its corner, seen from above or from below; and what stands on something. */
+export const ENDS = 7, HANGS = 15, ALL = 31, AROUND = 63, RIM = 49, LEDGE = 25, STANDS = 55;
 /** Where a builder's file puts boxes: from a to b along the wall, between two heights above sea (h.foot is the foot of the house), from `back` to `out` in front of it; `matter` is one of OWN. */
 export interface Parts { box(p: Readonly<Place>, h: Readonly<House>, matter: number, faces: number, a: number, b: number, y0: number, y1: number, back: number, out: number, droop?: number, low?: number): void;
   /** a part of the wall that stands so far before it, with windows in its front like any wall */
@@ -171,10 +171,11 @@ class Corners {
   }
   /** A box in front of a wall: from a to b along it, between two heights and from `back` to `out` away from it. The first few of its faces are enough where nobody sees the others. */
   box(p: Place, h: House, matter: number, faces: number, a: number, b: number, y0: number, y1: number, back: number, out: number, droop = 0, low = 0) {
-    this.room(faces * 4);
+    let many = 0; for (let f = faces; f; f &= f - 1) many++; this.room(many * 4);
     const { tx, tz, nx, nz } = p, bits = h.bits | PART;
-    if (thin(matter, b - a, y1 - y0, out - back)) this.small(p, a, b, y0 - droop, y1, back, out, faces * 6);
-    for (let f = 0; f < faces; f++) {
+    if (thin(matter, b - a, y1 - y0, out - back)) this.small(p, a, b, y0 - droop, y1, back, out, many * 6);
+    for (let f = 0; f < 6; f++) {
+      if (!((faces >> f) & 1)) continue;
       const n0 = f === 0 ? nx : f === 1 ? tx : f === 2 ? -tx : f === 5 ? -nx : 0, n1 = f === 3 ? -127 : f === 4 ? 127 : 0, n2 = f === 0 ? nz : f === 1 ? tz : f === 2 ? -tz : f === 5 ? -nz : 0, first = this.n;
       for (let k = f * 4; k < f * 4 + 4; k++) { const c = FACES[k], u = c & 1 ? b : a, d = c & 4 ? out : back; this.set(this.n++, p.x + tx * u + nx * d, (c & 2 ? y1 : y0) - (c & 4 ? droop : 0), p.z + tz * u + nz * d, n0 * 127, n1, n2 * 127, (f === 1 || f === 2 ? d - back : u - a) * 100, matter, 0, low * 100, bits, h); }
       this.tri(first, first + 1, first + 2); this.tri(first, first + 2, first + 3);
@@ -218,15 +219,15 @@ function dress(out: Corners, p: Place, h: House, wide: number, a: number, b: num
   const { look, foot, seed } = h, [s, t] = traits(seed), top = foot + eaves, quiet = (h.bits & QUIET) > 0;
   const flat = h.high - eaves < 0.4;
   if (look === LOOK.plain || eaves < 4) { // sheds and low houses: sheet metal around a flat roof, a gutter below a steep one
-    if (eaves > 2.3 && b - a > 1.2) { if (flat) out.box(p, h, PARAPET, AROUND, a - 0.08, b + 0.08, top - 0.16, top + 0.14, -0.2, 0.08); else if (fine) out.box(p, h, GUTTER, ALL, a - 0.05, b + 0.05, top - 0.1, top + 0.05, 0.02, 0.15); }
+    if (eaves > 2.3 && b - a > 1.2) { if (flat) out.box(p, h, PARAPET, RIM, a - 0.08, b + 0.08, top - 0.16, top + 0.14, -0.2, 0.08); else if (fine) out.box(p, h, GUTTER, ALL, a - 0.05, b + 0.05, top - 0.1, top + 0.05, 0.02, 0.15); }
     return;
   }
   const classic = look === LOOK.old || look === LOOK.stone || look === LOOK.state || look >= LOOK.palace;
   if (b - a > 1.2) {
-    if (classic) { out.box(p, h, MATTER.trim, ALL, a - 0.5, b + 0.5, top - 0.24, top + 0.04, -0.3, 0.5); if (fine && b - a > 3) out.box(p, h, MATTER.teeth, HANGS, a - 0.24, b + 0.24, top - 0.56, top - 0.24, 0, 0.3); }
-    else if (!flat) out.box(p, h, look === LOOK.glass ? MATTER.metal : MATTER.trim, ALL, a - 0.1, b + 0.1, top - 0.3, top + 0.1, -0.3, 0.1);
+    if (classic) { out.box(p, h, MATTER.trim, fine ? ALL : LEDGE, a - 0.5, b + 0.5, top - 0.24, top + 0.04, -0.3, 0.5); if (fine && b - a > 3) out.box(p, h, MATTER.teeth, HANGS, a - 0.24, b + 0.24, top - 0.56, top - 0.24, 0, 0.3); }
+    else if (!flat) out.box(p, h, look === LOOK.glass ? MATTER.metal : MATTER.trim, fine ? ALL : LEDGE, a - 0.1, b + 0.1, top - 0.3, top + 0.1, -0.3, 0.1);
     // around a flat roof the wall goes on as a parapet, around a steep one runs a gutter
-    if (flat) out.box(p, h, PARAPET, AROUND, a - 0.1, b + 0.1, top - (classic ? 0 : 0.3), top + (classic ? 0.62 : 0.5), -0.3, classic ? -0.02 : 0.1);
+    if (flat) out.box(p, h, PARAPET, RIM, a - 0.1, b + 0.1, top - (classic ? 0 : 0.3), top + (classic ? 0.62 : 0.5), -0.3, classic ? -0.02 : 0.1);
     else if (fine && look !== LOOK.glass) { const out0 = classic ? 0.5 : 0.1; out.box(p, h, GUTTER, ALL, a - 0.1, b + 0.1, top - 0.1, top + 0.05, out0, out0 + 0.14); }
   }
   const { ground, storey, n, bay, floors } = gridOf(h, wide, eaves), shops = front && low < 1.5 && look <= LOOK.office && wide > 4;
@@ -372,7 +373,7 @@ const irons = ({ look, seed }: House) => look === LOOK.old || traits(seed)[0] > 
 export function balcony(out: Parts, p: Readonly<Place>, h: Readonly<House>, a: number, b: number, y: number, deep: number) {
   if (!irons(h)) { out.box(p, h, MATTER.balcony, ALL, a, b, y - 0.14, y + 0.98, 0, deep); return; }
   const x = (a + b) / 2, at = deep - 1.05; out.box(p, h, MATTER.balcony, ALL, a, b, y - 0.14, y, 0, deep);
-  out.fit(p, h, 'rail', x, y, at, (b - a) / 2.6, 1); out.stand(p, h, MATTER.balcony, ALL, a + 0.01, b - 0.01, y, y + 0.98, 0, deep - 0.01, x, at, 2);
+  out.fit(p, h, 'rail', x, y, at, (b - a) / 2.6, 1); out.stand(p, h, MATTER.balcony, ENDS, a + 0.01, b - 0.01, y, y + 0.98, 0, deep - 0.01, x, at, 2);
 }
 /** A row of boxes with flowers from x0 to x1, with its back at `back`. */
 function bed(out: Corners, p: Place, h: House, x0: number, x1: number, y: number, back: number, high: number) {
@@ -399,7 +400,7 @@ function equip(out: Corners, { idx, pos, n, b }: Arrays, houses: readonly House[
       const flat = [i, j, k].map((v) => { const x = pos[v] / WIDE - p.x, z = pos[v + 2] / WIDE - p.z; return [x * p.tx + z * p.tz, x * p.nx + z * p.nz] as const; }), longest = Math.max(Math.hypot(ax, az), Math.hypot(bx, bz), Math.hypot(ax - bx, az - bz)), box = any(0) < 0.75 ? Math.hypot(w, d) : 0;
       for (const e of extras) e.deck?.(out, p, h, y, flat, box, (2 * area) / longest / 3, h.seed + t, fine);
     }
-    if (any(0) < 0.75) { out.box(p, h, stairs ? CABIN : old ? MATTER.trim : MATTER.metal, AROUND, -w, w, y - 0.1, y + up, -d, d, 0, y - h.foot); out.box(p, h, old ? MATTER.trim : MATTER.metal, AROUND, -w - 0.14, w + 0.14, y + up, y + up + 0.13, -d - 0.14, d + 0.14); }
+    if (any(0) < 0.75) { out.box(p, h, stairs ? CABIN : old ? MATTER.trim : MATTER.metal, STANDS, -w, w, y - 0.1, y + up, -d, d, 0, y - h.foot); out.box(p, h, old ? MATTER.trim : MATTER.metal, AROUND, -w - 0.14, w + 0.14, y + up, y + up + 0.13, -d - 0.14, d + 0.14); }
     if (fine && h.look >= LOOK.slab && h.look !== LOOK.plain && area > 24 && any(8) < 0.5) for (let e = 0; e < 3; e++) { const x = (any(20 + e) - 0.5) * size * 2.6, l = 0.6 + 1.3 * any(30 + e), o = (e - 1) * (d + 1.1); if (Math.abs(o) > d || Math.abs(x) - l > w) for (const back of [0, -0.5]) bed(out, p, h, x - l, x + l, y, o + back, 1.2 + 0.5 * any(40 + e)); }
     if (h.high > 24 && area > 40 && any(6) < 0.35) { // a mast with rings of light
       const high = 7 + 9 * any(7), x = -w - 0.8; out.box(p, h, MATTER.metal, ENDS, x - 0.08, x + 0.08, y - 0.1, y + high, -0.08, 0.08);

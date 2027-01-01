@@ -75,19 +75,19 @@ export class Buildings implements Layer {
   add(c: Chunk, key: string) {
     const { geometry, trifles, bulbs, fits } = housesOf(c, this.fine, EXTRAS), m = new Mesh(geometry, this.material);
     // the same corners, another stretch of their index; they throw no shadow that anybody could see
-    const small = trifles.map(({ from, count, box }) => { const g = new BufferGeometry(); g.index = geometry.index; Object.assign(g.attributes, geometry.attributes); g.setDrawRange(from, count); g.boundingSphere = box.getBoundingSphere(new Sphere()); const mesh = new Mesh(g, this.material); mesh.receiveShadow = true; mesh.visible = false; m.add(mesh); return { mesh, box }; });
+    const small = trifles.map(({ from, count, box }) => { const g = new BufferGeometry(); g.index = geometry.index; Object.assign(g.attributes, geometry.attributes); g.setDrawRange(from, count); g.boundingSphere = box.getBoundingSphere(new Sphere()); const mesh = new Mesh(g, this.material); mesh.receiveShadow = true; return { mesh, box }; });
     m.castShadow = m.receiveShadow = true; m.position.set((c.cx + 0.5) * CHUNK, 0, (c.cz + 0.5) * CHUNK); this.root.add(m); this.pieces.set(key, { m, c, small }); this.around.add(c, key, m); this.fittings.add(key, m.position.x, m.position.z, fits);
     if (bulbs.length) { const all = new InterleavedBuffer(new Float32Array(bulbs), BULB_SIZE); m.add(new Points(new BufferGeometry().setAttribute('position', new InterleavedBufferAttribute(all, 3, 0)).setAttribute('aBulb', new InterleavedBufferAttribute(all, 2, 3)), this.lamps)); }
     this.outline();
   }
   remove(key: string) {
-    const m = this.pieces.get(key)?.m; if (!m) return;
-    m.geometry.dispose(); for (const o of m.children) (o as Points).geometry.dispose();
+    const piece = this.pieces.get(key); if (!piece) return; const { m, small } = piece;
+    m.geometry.dispose(); for (const { mesh } of small) mesh.geometry.dispose(); for (const o of m.children) (o as Points).geometry.dispose();
     m.removeFromParent(); this.pieces.delete(key); this.around.remove(key); this.fittings.remove(key); this.outline();
   }
   update(f: Frame) {
     this.around.update(f); this.fittings.update(f);
-    for (const { m, small } of this.pieces.values()) { const p = this.eye.copy(f.lens.position).sub(m.position); for (const { mesh, box } of small) mesh.visible = box.distanceToPoint(p) < CLOSE[this.fine ? 0 : 1]; }
+    for (const { m, small } of this.pieces.values()) { const p = this.eye.copy(f.lens.position).sub(m.position); for (const { mesh, box } of small) if (box.distanceToPoint(p) < CLOSE[this.fine ? 0 : 1]) { if (!mesh.parent) m.add(mesh); } else if (mesh.parent) m.remove(mesh); } // what hangs in the city costs time even while it is hidden
   }
   /** the wet ground shows the houses without them */
   hidden() { return [this.fittings.root]; }
