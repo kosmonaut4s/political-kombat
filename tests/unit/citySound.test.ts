@@ -5,6 +5,7 @@ import type { Desk } from '@/game/audio/AudioManager';
 import { CITY, CITY_IDS, type CityId, PASS } from '@/game/audio/city';
 import { readCity } from '@/world/city/City';
 import { MEMORIAL } from '@/world/city/format';
+import { FOUNTAIN } from '@/world/city/life';
 import { CITY_START, placesIn, WAR_MEMORIAL } from '@/world/city/places';
 import { STALLS } from '@/world/city/stalls';
 import { type Chunk, chunkOf, keyOf } from '@/world/core/chunk';
@@ -135,12 +136,26 @@ describe('the sounds of the city', () => {
     const [x, z] = [143, -521], y = ground.height(x, z)!, o = open(); expect(underfoot(ground, x, z)).toBe('cobble'); expect(underfoot(ground, 120, 300)).toBe(null);
     await stay(o, 1, () => [x, z]); expect(o.s.tread(x, y, z, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('cobble'); expect(o.s.tread(x, y + 3, z, 0.7, 0, 1)).toBe(false); expect(o.s.tread(120, ground.height(120, 300)!, 300, 0.7, 0, 1)).toBe(false);
   });
+  it('have grass below the feet on lawns, and the paths across them stay stone', async () => {
+    const lawn = (x: number, z: number, r: number) => { let n = 0, all = 0; for (let dx = -r; dx <= r; dx += 4) for (let dz = -r; dz <= r; dz += 4) { all++; if (underfoot(ground, x + dx, z + dz) === 'turf') n++; } return n / all; };
+    const [x, z] = [-700, 600]; expect(underfoot(ground, x, z)).toBe('turf'); expect(lawn(x, z, 20)).toBeGreaterThan(0.95); expect(lawn(CITY_START.x, CITY_START.z, 12)).toBe(0); expect(lawn(2340, -230, 20)).toBe(0);
+    // a strip of green at the kerb is drawn over the plates there
+    expect(underfoot(ground, 323, 274)).toBe('turf');
+    const o = open(), y = ground.height(x, z)!; await stay(o, 1, () => [x, z]); expect(o.s.tread(x, y, z, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('turf');
+  });
+  it('have the fountain of Alexanderplatz, louder the nearer it is, and only while water runs in it', async () => {
+    let runs = false; const o = open({ fountain: () => runs }), heard = () => o.c.on().find((m) => m.id === 'fountain')?.level ?? 0;
+    await stay(o, 1, () => [FOUNTAIN.x + 14, FOUNTAIN.z]); expect(heard()).toBe(0);
+    runs = true; await stay(o, 2, () => [FOUNTAIN.x + 14, FOUNTAIN.z]); const close = heard(); expect(close).toBeGreaterThan(0.3);
+    await stay(o, 1, () => [FOUNTAIN.x, FOUNTAIN.z + 35]); expect(heard()).toBeGreaterThan(0); expect(heard()).toBeLessThan(close / 2);
+    runs = false; await stay(o, 1, () => [FOUNTAIN.x + 14, FOUNTAIN.z]); expect(heard()).toBe(0);
+  });
   it('have plates of metal on squares and along the kerb, thrown with the same dice as the picture', async () => {
-    expect(underfoot(ground, 325, 267)).toBe('plate'); expect(underfoot(ground, 323, 274)).toBe('plate'); expect(underfoot(ground, 323, 274, false)).toBe(null); expect(underfoot(ground, 323, 281)).toBe(null);
+    expect(underfoot(ground, 325, 267)).toBe('plate'); expect(underfoot(ground, 323, 242)).toBe('plate'); expect(underfoot(ground, 323, 242, false)).toBe(null); expect(underfoot(ground, 323, 281)).toBe(null);
     // the shader gets the same out of it: whoever changes one of the two halves moves the plates away from their sound
     expect([[3, 5], [-1, -1], [-7, 12], [290, -310], [-41, 0]].map(([i, j]) => dice(i, j).map((v) => v * 65536))).toEqual([[55949, 29471], [17974, 17877], [34892, 12778], [20320, 34700], [8266, 50001]]);
     let n = 0, pink = 0; for (let i = 0; i < 90000; i++) { const [lot, colour] = dice((i % 300) - 150, Math.floor(i / 300) - 150); if (lot >= 0.86) { n++; if (colour >= 0.6) pink++; } } expect(n / 90000).toBeCloseTo(0.14, 2); expect(pink / n).toBeCloseTo(0.4, 1);
-    const o = open(), y = ground.height(323, 274)!; await stay(o, 1, () => [323, 274]); expect(o.s.tread(323, y, 274, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('plate');
+    const o = open(), y = ground.height(323, 242)!; await stay(o, 1, () => [323, 242]); expect(o.s.tread(323, y, 242, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('plate');
   });
   it('let the nearest of the others be heard walking, as fast as they do', async () => {
     const p = { x: 0, z: 334 }, o = open({ people: () => [p] }); await stay(o, 10, () => [0, 330], (t) => { p.x = Math.sin(t / 3) * 4; });

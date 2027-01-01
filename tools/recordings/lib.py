@@ -11,7 +11,7 @@ ARCHIVE = 'https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/{}/
 # The files of the game before there were recordings: every sound of the synthesiser, and the loudness each of them had in the mix.
 SYNTH = '61da4f9'
 # The same for what came later; only the sounds that are not in the one above are taken from here.
-LATER = ('0abedc76', '244d2882')
+LATER = ('0abedc76', '244d2882', 'fba04f8a')
 R = 44100
 
 

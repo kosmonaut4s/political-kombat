@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.21.0 – in Arbeit
+
+* **Der Brunnen am Alexanderplatz ist zu hören:** Aufnahmen von drei echten Springbrunnen, lauter, je näher man kommt, bis etwa 45 Meter vom Rand. Er klingt nur, solange Wasser läuft, also erst nach der Reparatur
+* **Schritte auf Gras:** Auf Wiesen klingen die eigenen Schritte nach nassem Gras, in sechs Fassungen. Wo ein Grünstreifen über einer Metallplatte am Bordstein liegt, klingt es jetzt nach Gras, wie man es sieht, und nicht mehr nach Metall
+* **Behoben:** Beim Fliegen blitzten schwarze Dreiecke über den Dächern auf. An 6.340 Ecken steiler Dächer teilte die Zeichnung durch null
+
 ## 0.20.0 – 1. Januar 2027
 
 * **Alexanderplatz: echte Blumen, Cafés und Marktstände:** Die einfachen Formen, die der Platz bisher zurückbekam, sind durch Modelle ersetzt: sechs Betonbeete mit Kante aus rostigem Stahl, Sitzbank und je rund 68 Pflanzen, fünf Kaffeetische mit Schirm und Lichterkette, eine Kreidetafel, vier Marktstände mit Obst, Körben und Laternen, drei Bänke mit einer Wand aus Licht. Die Bühne hat jetzt Traversen, Dach, LED-Wand, bewegliche Scheinwerfer, Schlagzeug, Gitarren, Verstärker und Boxen. Vor dem Erwachen liegen dort Sofa, Fernseher, Reifen, Säcke und Kartons, in den Beeten steht Vertrocknetes, die Stühle stehen auf den Tischen. 18 freie Modelle von Poly Haven und 8 von mint.gg (alle CC0), der Rest in Blender gebaut (`tools/plaza/`), zusammen 5,4 MB, geladen erst in der Nähe. Blumen und Obst erscheinen ab 50 Metern, auf NIEDRIG ab 32 und die Hälfte der Pflanzen

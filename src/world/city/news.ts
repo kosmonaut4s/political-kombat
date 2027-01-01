@@ -7,6 +7,18 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.21.0', title: 'Brunnen und Gras zum Hören',
+    points: [
+      'Der Brunnen der Völkerfreundschaft am Alexanderplatz rauscht und plätschert. Je näher Du kommst, desto lauter wird er. Solange er kaputt ist, bleibt er still: Bring ihm zuerst das Licht zurück.',
+      'Auf Wiesen klingen Deine Schritte weich und nass. Auf den Wegen daneben bleiben sie hart.',
+      'Am Himmel blitzen keine schwarzen Dreiecke mehr auf, wenn Du über die Dächer fliegst.',
+    ],
+    places: [
+      { id: 'klang-brunnen', x: 2387, z: -259, heading: -1.57, title: 'Brunnen hören', text: 'Geh auf den Brunnen zu und wieder weg. Wird das Wasser lauter und leiser? Bleibt es still, ist er noch nicht repariert.' },
+      { id: 'klang-gras', x: -34, z: 328, heading: 1.57, title: 'Schritte auf Gras', text: 'Lauf geradeaus vom Weg auf die Wiese. Hörst Du, wie die Schritte weich werden?' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Alexanderplatz: echte Blumen, Cafés und Marktstände',
     points: [
       'Was der Platz zurückbekommt, sind jetzt echte Modelle: Blumenbeete mit Sitzbank, Kaffeetische unter Schirmen mit Lichterketten, Marktstände mit Obst in Kisten und Bänke mit einer Wand aus Licht. Auf der Bühne stehen Schlagzeug, Gitarren, Verstärker und Boxen unter einem Dach mit Scheinwerfern.',

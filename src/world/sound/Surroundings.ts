@@ -87,7 +87,7 @@ export class Surroundings {
     for (const s of STALLS) if (s.kind !== 'kaffee') { const dx = s.x - x, dz = s.z - z; stall.put(near(Math.hypot(dx, dz), 2.5, 24), dx, dz); }
     for (const [sx, sz] of STATIONS) station.put(near(Math.hypot(sx - x, sz - z), 14, 110), sx - x, sz - z);
     this.clock.put(near(Math.hypot(SQUARE[0] - x, SQUARE[1] - z), 30, 170), SQUARE[0] - x, SQUARE[1] - z); this.track(x, z);
-    this.fountain.put(near(Math.max(0, Math.hypot(FOUNTAIN.x - x, FOUNTAIN.z - z) - BASIN.step), 4, 48), FOUNTAIN.x - x, FOUNTAIN.z - z);
+    this.fountain.put(near(Math.max(0, Math.hypot(FOUNTAIN.x - x, FOUNTAIN.z - z) - BASIN.step), 12, 55), FOUNTAIN.x - x, FOUNTAIN.z - z);
     this.walker = this.speaker = null; this.away = this.apart = 10;
     for (const p of people) {
       const dx = p.x - x, dz = p.z - z; if (Math.abs(dx) > 32 || Math.abs(dz) > 32) continue;
