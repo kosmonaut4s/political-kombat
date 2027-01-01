@@ -108,6 +108,7 @@ describe('assets', () => {
     const missing = files.filter((f) => !doc.includes(f) && !globs.some((p) => p.test(f)));
     expect(missing).toEqual([]);
   });
+  it('a link to one of them knows the name it has in the finished game', () => { expect(readdirSync(new URL('../../src/', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.tsx') && /(?:href|src)="assets\//.test(readFileSync(new URL(`../../src/${f.replaceAll('\\', '/')}`, import.meta.url), 'utf8')))).toEqual([]); });
   it('knows the width of every picture from its first bytes', () => {
     const wide = (f: string) => widthOf(bytes(f).subarray(0, 32));
     for (const f of files.filter((x) => x.endsWith('.webp') && x.startsWith('assets/textures/'))) expect(storyAsset(f) ? [64, 128, 256, 512, 1024, 2048] : [512, 1024, 2048], f).toContain(wide(f));
