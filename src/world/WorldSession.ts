@@ -184,6 +184,8 @@ export class WorldSession {
   readonly chunks: Chunks;
   /** set by the screen, for admins only */
   cheats = { fly: false, speed: 1, leap: false };
+  /** what a law of the city does to everybody who walks: how many times as fast, and how many times as strong a jump (guide/vote.ts) */
+  gait = { speed: 1, leap: 1 };
   /** a controller asks for their panel; also set by the screen, for admins only */
   onCheats: (() => void) | null = null;
   /** an admin wants to fly or to stop it: three quick jumps, and two to end it */
@@ -656,7 +658,7 @@ export class WorldSession {
     const { camera: { facing, high } } = this, asked = input.intent(), { right, ahead, up, run, jump } = this.brawl?.holds ? { ...asked, right: 0, ahead: 0, jump: false } : asked; this.goes = !!(right || ahead);
     if (this.course !== null) { const off = Math.atan2(Math.sin(facing - this.course), Math.cos(facing - this.course)); if (!this.goes || Math.abs(off) < 0.01) this.course = null; else if (!high) this.course += off * 0.1; }
     const yaw = this.course ?? facing, s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
-    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 };
+    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed * this.gait.speed, leap: (cheats.leap ? LEAP : 1) * this.gait.leap };
     if (this.seat && (cheats.fly || this.brawl?.holds)) this.rise(true); if (this.sinks) { if (cheats.fly || this.brawl?.holds) this.sinks = null; else { this.sink(this.sinks); return; } }
     if (this.seat) { this.sits(this.seat, wish, { right, ahead, up, run }); return; }
     // nobody climbs stairs in the air: the picture is always where the body is

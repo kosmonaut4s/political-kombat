@@ -19,10 +19,13 @@ import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARENAS } from '@/world/city/arenas';
 import { afterFight, arenaFilm, triumph, ARRIVAL, ARRIVAL_SPOT, FINALE, FINALE_SPOT, meeting, SIGHTS } from '@/world/cinema/scenes';
 import { BURST_SPOT, BURSTS, LIGHT, LIGHT_SPOT, MEET, MEET_SPOT } from '@/world/cinema/tale';
+import { VOTE } from '@/world/cinema/vote';
 import { readCity } from '@/world/city/City';
 import { BOARDS, placesIn } from '@/world/city/places';
 import { Ground } from '@/world/core/Ground';
 import { RIVALS } from '@/world/fight/rivalList';
+import { PLACES } from '@/world/guide/fests';
+import { spotOf } from '@/world/guide/vote';
 import { arenaSpot } from '@/world/fight/arenaSpot';
 import { nearMemorial, type Spot } from '@/world/fight/spot';
 import { Double, Puppet, readMotion } from './stage';
@@ -55,6 +58,8 @@ vi.mock('@/game/cinematic/things', async (original) => ({
 vi.mock('@/game/animation/motion', async (original) => ({ ...(await original<object>()), loadMotion: () => Promise.resolve(true) }));
 beforeAll(readMotion);
 
+/** on Platz der Republik; the other squares are in vote.test.ts */
+const VOTE_SPOT: Spot = { ...spotOf(PLACES[0]), y: 0.716, tilt: 0 };
 const IDS = RIVALS.map((r) => r.id), STEP = 1 / 20, HERO = 'pistorius';
 type Kind = 'meeting' | 'after' | 'sight' | 'arena' | 'triumph' | 'arrival' | 'finale' | 'tale';
 /** Seconds a scene of each kind may take. */
@@ -67,6 +72,7 @@ const ALL: [name: string, kind: Kind, scene: CityScene, rival: string, spot?: Sp
   ...ARENAS.flatMap(({ id }) => (['champion', 'owner'] as const).map((k): (typeof ALL)[number] => [`${k} ${id}`, 'triumph', triumph(id, k), HERO, id])),
   ['arrival', 'arrival', ARRIVAL, HERO, ARRIVAL_SPOT], ['finale', 'finale', FINALE, HERO, FINALE_SPOT],
   ['tale meet', 'tale', MEET, HERO, MEET_SPOT], ['tale burst', 'tale', BURSTS, HERO, BURST_SPOT], ['tale light', 'tale', LIGHT, HERO, LIGHT_SPOT],
+  ['vote', 'tale', VOTE, HERO, VOTE_SPOT],
 ];
 const open = ({ plan, text }: CityScene, rival: string) => Cutscene.open({ quality: PROFILES.LOW, prepare: () => Promise.resolve() } as unknown as GameRenderer, { plan, text, arena: 'brandenburg', hero: { id: HERO }, rival: { id: rival } });
 /** Plays a scene to its end and calls for every picture. */

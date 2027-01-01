@@ -17,8 +17,10 @@ export const EGGS = {
   funkloch: ['sued', 287.5, 2175, 11], zwerge: ['west', -695, 392.5, 9.5], pfand: ['west', -1945, 447.5, 10], feder: ['west', -1542.5, 85, 10], disco: ['west', -1410, 2145, 11],
 };
 /** The golden piggy bank of src/world/guide/fests.ts: seconds of the clock, metres, and the squares with x, z and how far they reach. */
-export const FEST = { every: 448, begins: 75, lasts: 180, after: 9, gap: 1.5, beside: 14, /** seconds from one file to the next, and how long each is there, in the air and on the ground */ sheet: { every: 1.1, stays: 17.5 }, /** whether it rains files in this one, as `kindOf` there says */ files: (n) => (n + Math.floor(n / 9)) % 3 === 1, goal: (people) => 4 + 6 * Math.max(1, Math.min(8, people)) };
+export const FEST = { every: 448, begins: 75, lasts: 180, after: 9, gap: 1.5, beside: 14, /** seconds from one file to the next, and how long each is there, in the air and on the ground */ sheet: { every: 1.1, stays: 17.5 }, /** whether it rains files in this one, or is a vote, as `kindOf` there says */ files: (n) => n % 4 === 1, votes: (n) => n % 4 === 3, /** seconds a law holds */ holds: 600, goal: (people) => 4 + 6 * Math.max(1, Math.min(8, people)) };
 export const SQUARES = [[-332, 34, 53], [-51, 996, 41], [1428, 281, 44], [2334, -214, 53], [-558, -332, 47], [802, 2336, 46], [2430, 1962, 48], [-1676, 2003, 36], [-1300, 502, 50]];
+/** The door that has won, as `resultOf` in src/world/guide/vote.ts: yes, no or abstention. */
+export const resultOf = ([yes, no, none]) => (none > yes && none > no ? 2 : yes > no ? 0 : 1);
 /** The show at a moment in milliseconds: its number, when it has begun, and where; null when there is none. */
 export function festOn(now) {
   const n = Math.floor(now / 1000 / FEST.every), began = (n * FEST.every + FEST.begins) * 1000, [x, z, r] = SQUARES[(n * 4) % SQUARES.length];

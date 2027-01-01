@@ -4,35 +4,42 @@ import { Disposer } from '@/game/arenas/kit';
 import type { SfxId } from '@/game/audio/sfx';
 import type { Solid } from '../core/chunk';
 import type { Ground } from '../core/Ground';
-import { AFTER, BEGINS, EVERY, type FestPlace, festAt, GAP, type Hunt, type Kind, kindOf, LASTS, PLACES, placeOf, REACH, runAt, Tally } from '../guide/fests';
+import { AFTER, BEGINS, EVERY, type FestPlace, festAt, GAP, type Hunt, type Kind, kindOf, LASTS, PLACES, placeOf, REACH, runAt, SOON, Tally } from '../guide/fests';
 import type { Hunted } from '../online/cityNet';
 import type { Extra } from '../WorldSession';
 import { callAt, NEAR, stageOf } from '../guide/bear';
 import type { Emote } from '../actor/wear';
 import type { RoofGuest } from '../people/roofGuests';
+import { type Enacted, type Gate, gateBetween, gaitOf, inLobby, type Law, lawOf, leftOf, powerOf, resultOf, spotOf, type Votes } from '../guide/vote';
 import { BearShow } from './BearShow';
 import type { Shared } from './city/shared';
 import { uStill } from './city/shared';
 import { hill, Kit, ramp } from './EggKit';
 import { beam, dressPig, type Pig } from './FestLook';
 import { FileRain } from './FileRain';
+import { Shreds } from './Shreds';
+import { VoteShow } from './VoteShow';
 
 /** Metres up to which its beam is seen, up to which the pig itself is there, from which on the plain one is enough, and up to which it is heard. */
-const FAR = 1300, SEEN = 260, PLAIN = 45, HEARD = 38;
+const FAR = 1300, SEEN = 260, PLAIN = 45, HEARD = 38, /** and where the film of the vote begins */ COMES = 34;
 /** Coins at most; how many fly at a touch and at the end; metres one is wide compared to the one in the file. */
 const COINS = 150, FEW = 11, MANY = 110, BIG = 1.35;
 /** Metres of a stride, and seconds: it falls from the sky before it begins, hops when it is touched, and is up and away after it has won. */
 const STRIDE = 2.05, FALL = 1.4, HOP = 0.6, DANCE = 6.4;
 
 /** What the player is told about it. `left`: seconds until it begins or is over; `mine`: how often they have touched it. */
-export interface FestState { phase: 'soon' | 'on' | 'won' | 'lost'; kind: Kind; n: number; place: FestPlace; left: number; sum: number; goal: number; mine: number; /** only this player sees it: the admin has a look at it */ test: boolean; /** the gesture the bear wants to see */ move?: Emote }
+export interface FestState { phase: 'soon' | 'on' | 'won' | 'lost'; kind: Kind; n: number; place: FestPlace; left: number; sum: number; goal: number; mine: number; /** only this player sees it: the admin has a look at it */ test: boolean; /** the gesture the bear wants to see */ move?: Emote; /** a vote: on what, how many have gone through each door, and whether the player has an opinion that they could carry through one */ vote?: { law: Law; votes: Votes; has: boolean } }
+/** What was decided and holds right now: `power` is 1 for all of it or 0.5 for half, `left` in seconds. */
+export interface LawState { law: Law; power: number; left: number }
+/** Seconds from one firework to the next while the law about them holds. */
+const ROCKETS = 24;
 interface Coin { x: number; y: number; z: number; vx: number; vy: number; vz: number; turn: number; spin: number; age: number; to: (() => { x: number; y: number; z: number } | null) | null }
 interface Show { n: number; kit: Kit; d: Disposer; root: Group; pig: Pig | null; coins: InstancedMesh | null; light: ReturnType<typeof beam>; halo: ReturnType<Kit['halo']>; hole: ReturnType<Kit['swirl']>; /** where it is going to land */ mark: ReturnType<Kit['clear']>; shade: Group; at: ReturnType<typeof runAt>; y: number; t: number; step: number }
 
-/** What the city does for everybody: the golden piggy bank on its run, the rain of files (FileRain.ts), or the bear that dances (BearShow.ts). Where it is follows from the clock (guide/fests.ts); how often it was touched the server says, or whoever is alone counts for themselves. */
+/** What the city does for everybody: the golden piggy bank on its run, the rain of files (FileRain.ts), the bear that dances (BearShow.ts), or the vote at the three doors (VoteShow.ts), with what the law does that was decided. Where it is follows from the clock (guide/fests.ts); how often it was touched the server says, or whoever is alone counts for themselves. */
 export class Fest implements Extra {
   private readonly root = new Group();
-  private show: Show | null = null; private rain: { n: number; view: FileRain } | null = null; private stage: { n: number; view: BearShow } | null = null;
+  private show: Show | null = null; private rain: { n: number; view: FileRain } | null = null; private stage: { n: number; view: BearShow } | null = null; private ballot: { n: number; view: VoteShow } | null = null;
   private hunt: Hunt | null = null; /** files of this show that somebody has: they are there for nobody any more */ private readonly gone = new Set<number>();
   private tally: Tally | null = null;
   private mine = 0; private last = -Infinity; private kick = 0; private shift = 0; private told = ''; private spread = 0;
@@ -48,38 +55,58 @@ export class Fest implements Extra {
   onEnd: ((s: FestState, paid: number | undefined) => void) | null = null;
   /** those who stand around the bear, for whoever draws the people */
   onCrowd: ((all: readonly RoofGuest[]) => void) | null = null;
+  /** another law holds from now on, or none any more: how everybody walks, and how merry they have to be */
+  onLaw: ((gait: { speed: number; leap: number }, merry: number) => void) | null = null;
+  /** there has to be a firework near the player */
+  onSky: ((x: number, z: number) => void) | null = null;
+  /** the player comes to a vote, with enough time left to be told what it is; asked again until it says yes */
+  onNear: ((s: FestState, show: VoteShow) => boolean) | null = null;
   /** `clock`: seconds of the server; `me`: the player, `wheels` when they ride; `who`: another player by their number; `clear`: people get out of its way */
   constructor(world: Object3D, private readonly shared: Shared, private readonly ground: Ground, private readonly clock: () => number, private readonly me: () => { x: number; y: number; z: number; wheels: boolean; /** the gesture they are making */ act?: string }, private readonly who: (id: number) => { x: number; y: number; z: number } | null, private readonly clear: (x: number, z: number, r: number) => void) { this.root.userData.layer = true; world.add(this.root); }
+
+  /** What holds in the city right now. */
+  get law(): LawState | null { const now = this.clock(), left = leftOf(this.decided, now); return left > 0 ? { law: lawOf(this.decided!.n), power: powerOf(this.decided, now), left } : null; }
+  /** It was decided: here, or in this city before one came in. */
+  enact(e: Enacted | null) { this.decided = e; this.rocket = 0; }
+  private decided: Enacted | null = null; private ruled = ''; private rocket = 0; private shreds: Shreds | null = null;
+  private obey(dt: number, x: number, z: number) {
+    const { law } = this, key = law ? `${law.law.id} ${law.power}` : ''; 
+    // again and again while it holds: the passers-by may only just have come
+    if (law || key !== this.ruled) { this.ruled = key; this.onLaw?.(gaitOf(this.decided, this.clock()), law?.law.id === 'merry' ? law.power : 0); }
+    if (law?.law.id === 'sky' && (this.rocket -= dt) < 0) { this.rocket = ROCKETS / law.power; this.onSky?.(x, z); }
+    const rains = law?.law.id === 'shreds' ? law.power : 0; if (rains && !this.shreds) this.shreds = new Shreds(this.root, this.shared); if (this.shreds) { const { y } = this.me(); this.shreds.update(dt, rains, x, y, z); if (!rains && this.shreds.over) { this.shreds.dispose(); this.shreds = null; } }
+  }
 
   private get now() { return festAt(this.clock() + this.shift); }
   /** Null while nothing is on. */
   get state(): FestState | null {
     const { n, place, t, phase } = this.now, { hunt } = this, won = hunt?.n === n ? hunt.won : null; if (!phase || (won !== null && t > won + AFTER)) return null;
     const is = won !== null ? 'won' : phase === 'after' ? 'lost' : phase;
-    return { phase: is, kind: kindOf(n), n, place, ...(is === 'on' && kindOf(n) === 'bear' && { move: callAt({ n }, t).move }), left: is === 'soon' ? -t : Math.max(0, LASTS - t), sum: hunt?.n === n ? hunt.sum : 0, goal: hunt?.n === n ? hunt.goal : 10, mine: this.mine, test: this.shift !== 0 };
+    return { phase: is, kind: kindOf(n), n, place, ...(is === 'on' && kindOf(n) === 'bear' && { move: callAt({ n }, t).move }), ...(kindOf(n) === 'vote' && { vote: { law: lawOf(n), votes: (hunt?.n === n && hunt.votes) || [0, 0, 0], has: this.has } }), left: is === 'soon' ? -t : Math.max(0, LASTS - t), sum: hunt?.n === n ? hunt.sum : 0, goal: hunt?.n === n ? hunt.goal : 10, mine: this.mine, test: this.shift !== 0 };
   }
   /** Where it is right now, for the maps. */
-  get spot(): { x: number; z: number; kind: Kind } | null { const s = this.state; if (!s) return null; const { kind } = s; if (kind === 'bear') { const { x, z } = stageOf(s.place); return { x, z, kind }; } if (s.phase === 'soon' || kind === 'files') return { x: s.place.x, z: s.place.z, kind }; const { n, place, t } = this.now, at = runAt({ n, place }, this.hunt?.won ?? t); return { x: at.x, z: at.z, kind }; }
+  get spot(): { x: number; z: number; kind: Kind } | null { const s = this.state; if (!s) return null; const { kind } = s; if (kind === 'bear') { const { x, z } = stageOf(s.place); return { x, z, kind }; } if (kind === 'vote') { const { x, z } = spotOf(s.place); return { x, z, kind }; } if (s.phase === 'soon' || kind === 'files') return { x: s.place.x, z: s.place.z, kind }; const { n, place, t } = this.now, at = runAt({ n, place }, this.hunt?.won ?? t); return { x: at.x, z: at.z, kind }; }
   /** For the admin: it begins at once on that square, for nobody else, and nobody is paid. */
   preview(place: string, kind: Kind = 'pig') {
     const i = PLACES.findIndex((p) => p.id === place), now = this.clock(); let n = Math.floor(now / EVERY); while (placeOf(n) !== PLACES[i] || kindOf(n) !== kind) n++;
-    this.end(); this.forget(); this.shift = n * EVERY + BEGINS - (kind === 'files' ? 12 : 7) - now;
+    this.end(); this.forget(); this.shift = n * EVERY + BEGINS - (kind === 'files' ? 12 : kind === 'vote' ? 24 : 7) - now;
   }
   /** What the server says after somebody has touched it. */
   hear(m: Hunted, self: number) {
     if (this.shift || m.n !== this.now.n) return;
     if (this.hunt?.n !== m.n) this.mine = 0;
-    this.hunt = { n: m.n, sum: m.sum, goal: m.goal, won: m.won ?? null }; if (m.by === self) this.mine++; else if (m.by !== undefined) this.struck(() => this.who(m.by!), m.file);
+    this.hunt = { n: m.n, sum: m.sum, goal: m.goal, won: m.won ?? null, ...(m.votes && { votes: m.votes }) }; if (m.by === self) this.mine++; else if (m.by !== undefined) this.struck(() => this.who(m.by!), m.file);
     for (const i of m.gone ?? []) this.gone.add(i); if (m.file !== undefined) this.gone.add(m.file);
     if (m.won !== undefined && m.by !== undefined) this.over(m.paid);
   }
 
-  private over(paid?: number) { const s = this.state; if (!s) return; if (s.phase === 'won') { this.burst(MANY); this.stage?.view.cheer(null, 60); this.ring('cheer', 1, 0.8, this.rain ? 1.9 : 0); this.ring('heal', 1.5, 0.8); if (this.rain) { const to = this.rain.view.aim(this.winner?.() ?? this.me()); this.clear(to.x, to.z, 9); this.ring('land', 0.45, 1.4, 1.75); this.ring('hitMetal', 0.5, 0.8, 1.77); } } this.onEnd?.(s, paid); }
+  private over(paid?: number) { const s = this.state; if (!s) return; if (s.phase === 'won') { this.burst(MANY); this.stage?.view.cheer(null, 60); if (s.vote) { this.enact({ n: s.n, gate: resultOf(s.vote.votes), at: this.clock() }); this.ring('gong', 0.8, 1); for (let i = 0; i < 12; i++) this.ring('land', 1.3 + (i % 3) * 0.2, 0.5, 1 + i * 0.35); this.ring('whoosh', 0.7, 1, 1.1); } this.ring('cheer', 1, 0.8, this.rain ? 1.9 : 0); this.ring('heal', 1.5, 0.8); if (this.rain) { const to = this.rain.view.aim(this.winner?.() ?? this.me()); this.clear(to.x, to.z, 9); this.ring('land', 0.45, 1.4, 1.75); this.ring('hitMetal', 0.5, 0.8, 1.77); } } this.onEnd?.(s, paid); }
   /** Heard the less the further away it is. */
-  private ring(id: SfxId, rate: number, gain: number, wait = 0) { const { x, z } = this.me(), at = this.show?.at ?? this.rain?.view.at ?? this.stage?.view.at; if (!at) return; const k = Math.max(0, 1 - Math.hypot(at.x - x, at.z - z) / (this.show ? HEARD : 2.5 * HEARD)) ** 1.5 * gain; if (k > 0.02) this.loud.push({ at: performance.now() + wait * 1000, id, rate, gain: k }); }
+  private ring(id: SfxId, rate: number, gain: number, wait = 0) { const { x, z } = this.me(), at = this.show?.at ?? this.rain?.view.at ?? this.stage?.view.at ?? this.ballot?.view.at; if (!at) return; const k = Math.max(0, 1 - Math.hypot(at.x - x, at.z - z) / (this.show ? HEARD : 2.5 * HEARD)) ** 1.5 * gain; if (k > 0.02) this.loud.push({ at: performance.now() + wait * 1000, id, rate, gain: k }); }
   private winner: Coin['to'] = null;
   private struck(to: Coin['to'], file = -1) {
     this.winner = to; if (this.rain) { if (to) this.rain.view.take(to, file); this.ring('tick', 1.4, 0.6); this.ring('heal', 2.1, 0.3, 0.12); return; }
+    if (this.ballot) { this.ballot.view.vote(file as Gate, to === this.me ? this.me() : null); this.ring('whoosh', 1.2, 0.7); this.ring('hitEnergy', 1.5, 0.35, 0.3); this.ring('heal', [1.9, 1.3, 1.6][file] ?? 1.6, 0.5, 0.55); return; }
     if (this.stage) { this.stage.view.cheer(to?.() ?? null); for (let i = 0; i < 3; i++) this.ring('tick', 1.2 + i * 0.4, 0.5, i * 0.09); this.ring('heal', 1.7, 0.35, 0.2); return; }
     this.kick = 1; this.burst(FEW, to); this.ring('hitMetal', 1.7, 0.35); for (let i = 0; i < 4; i++) this.ring('tick', 1.5 + i * 0.28, 0.5, i * 0.07);
   }
@@ -91,11 +118,11 @@ export class Fest implements Extra {
   update(dt: number, x: number, z: number) {
     const f = this.now, state = this.state;
     if (this.loud.length) { const t = performance.now(); for (const l of this.loud.filter((e) => e.at <= t)) { audio.play(l.id, { rate: l.rate, gain: l.gain }); this.loud.splice(this.loud.indexOf(l), 1); } }
-    if (this.hunt && this.hunt.n !== f.n) this.forget();
+    this.obey(dt, x, z); if (this.hunt && this.hunt.n !== f.n) this.forget();
     if (!state) { this.end(); this.gone.clear(); if (this.shift) { this.shift = 0; this.forget(); } return; }
     const key = `${f.n} ${this.shift !== 0}`, away = Math.hypot(f.place.x - x, f.place.z - z);
     if (this.told !== key && state.phase !== 'won' && state.phase !== 'lost') { this.told = key; this.onSoon?.(state); }
-    if (kindOf(f.n) === 'files') { this.files(f, away, dt); return; } if (kindOf(f.n) === 'bear') { this.bear(f, away, dt); return; }
+    if (kindOf(f.n) === 'files') { this.files(f, away, dt); return; } if (kindOf(f.n) === 'bear') { this.bear(f, away, dt); return; } if (kindOf(f.n) === 'vote') { this.votes(f, away, dt); return; }
     if (this.show?.n !== f.n) { this.end(); if (away > FAR) return; this.begin(f.n); } else if (away > FAR + 100) { this.end(); return; }
     const s = this.show!, won = this.hunt?.won ?? null, was = s.t; s.t = f.t; s.at = runAt(f, won ?? f.t); s.y = this.ground.height(s.at.x, s.at.z) ?? s.y;
     if (!s.pig && away < SEEN) this.dress(s);
@@ -127,10 +154,23 @@ export class Fest implements Extra {
     const call = callAt({ n }, t); if (me.act !== call.move.clip || callAt({ n }, this.last).round === call.round && this.last >= 0) return;
     this.last = t; this.struck(this.me); this.count(n, t);
   }
+  /** The three doors: an opinion from the lobby, and through one of them with it. */
+  private has = false; private seen: ReturnType<VoteShow['seen']> | null = null; private shown = '';
+  private votes({ n, place, t }: ReturnType<typeof festAt>, away: number, dt: number) {
+    if (this.ballot?.n !== n) { this.end(); if (away > FAR) return; this.ballot = { n, view: new VoteShow(this.root, this.shared, this.ground, { n, place }) }; this.was = t; } else if (away > FAR + 100) { this.end(); return; }
+    const { view } = this.ballot!, { was, hunt } = this, won = hunt?.won ?? null, me = this.me(), far = Math.hypot(view.at.x - me.x, view.at.z - me.z); this.was = t; view.update(dt, t, hunt, me, Math.min(far, away + 20));
+    if (was < 0 && t >= 0 && t < 1) { this.ring('gong', 1, 1); this.ring('hitMetal', 0.5, 0.7); this.ring('whoosh', 0.6, 1, 0.1); }
+    if (was < LASTS && t >= LASTS && won === null) { this.ring('land', 0.5, 1.2, 0.5); this.ring('noEnergy', 0.7, 0.8); this.over(); }
+    const key = `${n} ${this.shift !== 0}`; if (this.shown !== key && far < COMES && won === null && t > -SOON + 4 && t < LASTS - 75 && this.onNear?.(this.state!, view) !== false) this.shown = key;
+    const from = this.seen, at = (this.seen = Number.isFinite(far) ? view.seen(me.x, me.z) : null); if (!view.on || !at || Math.abs(me.y - view.at.y) > 4) { if (!view.on) view.opinion(this.has = false); return; }
+    if (!this.has && inLobby(at)) { view.opinion(this.has = true); this.ring('tick', 1.6, 0.6); this.ring('heal', 1.4, 0.3, 0.08); }
+    const gate = from && gateBetween(from, at); if (gate === null || !this.has || t - this.last < GAP) return;
+    this.last = t; this.has = false; this.struck(this.me, gate); this.count(n, t, gate);
+  }
   /** Where its music comes from while it plays. */
   get music(): { x: number; y: number; z: number } | null { return this.stage?.view.on ? this.stage.view.at : null; }
   /** Passers-by keep away from those who watch. */
-  get stands(): readonly Solid[] | undefined { return this.stage?.view.on ? this.stage.view.stands : undefined; }
+  get stands(): readonly Solid[] | undefined { return this.stage?.view.on ? this.stage.view.stands : this.ballot?.view.stands; }
 
   private begin(n: number) {
     const kit = new Kit(this.shared.q.id !== 'LOW'), d = new Disposer(), root = new Group(), light = beam(d, kit.time), shade = new Group(); kit.shade(2.6, 4.4); shade.add(...kit.group.children); kit.group.add(shade); root.userData.layer = true; root.add(kit.group, light.mesh); this.root.add(root);
@@ -146,7 +186,7 @@ export class Fest implements Extra {
       s.root.add(pig.root); const c = new InstancedMesh(pig.coin.shape, pig.coin.look, COINS); c.count = 0; c.frustumCulled = false; s.coins = s.d.add(c); s.root.add(c); s.pig = pig;
     }).catch((e: unknown) => console.warn('fest', e)).finally(() => { this.dressing = false; });
   }
-  private end() { const { show: s } = this; this.rain?.view.dispose(); this.rain = null; if (this.stage) { this.stage.view.dispose(); this.stage = null; this.onCrowd?.([]); } if (s) { s.kit.dispose(); s.d.dispose(); s.root.removeFromParent(); } this.show = null; this.fly.length = this.loud.length = 0; this.kick = 0; }
+  private end() { const { show: s } = this; this.rain?.view.dispose(); this.rain = null; if (this.stage) { this.stage.view.dispose(); this.stage = null; this.onCrowd?.([]); } this.ballot?.view.dispose(); this.ballot = null; this.has = false; this.seen = null; if (s) { s.kit.dispose(); s.d.dispose(); s.root.removeFromParent(); } this.show = null; this.fly.length = this.loud.length = 0; this.kick = 0; }
   private forget() { this.hunt = this.tally = null; this.gone.clear(); this.mine = 0; this.last = -Infinity; }
 
   private touch(n: number, t: number, won: number | null, s: Show) {
@@ -157,7 +197,7 @@ export class Fest implements Extra {
   /** One more: the server counts, or whoever is alone. */
   private count(n: number, t: number, file?: number) {
     if (this.net() && !this.shift) { this.onTouch?.(n, file); return; }
-    if (this.tally?.hunt.n !== n) this.tally = new Tally(n); if (!this.tally.hit(t)) return;
+    if (this.tally?.hunt.n !== n) this.tally = new Tally(n); if (!this.tally.hit(t, kindOf(n) === 'vote' ? (file as Gate) : undefined)) return;
     this.hunt = { ...this.tally.hunt }; this.mine++; if (this.hunt.won !== null) this.over();
   }
 
@@ -217,10 +257,10 @@ export class Fest implements Extra {
 
   /** It is not walked through. */
   solids(x: number, z: number): readonly Solid[] {
-    if (this.stage) return this.stage.view.solids(x, z);
+    if (this.stage) return this.stage.view.solids(x, z); if (this.ballot) return this.ballot.view.solids(x, z);
     const s = this.show; if (!s?.pig?.root.visible || s.t < 0 || s.t > LASTS || this.kick > 0.3 || (this.hunt?.won ?? null) !== null || Math.hypot(s.at.x - x, s.at.z - z) > 12) return [];
     const { x: ax, z: az, yaw } = s.at, c = Math.cos(yaw), n = Math.sin(yaw), at = (u: number, v: number) => [ax + u * c + v * n, az - u * n + v * c];
     return [{ ring: [...at(-0.6, -1.3), ...at(0.6, -1.3), ...at(0.6, 1.5), ...at(-0.6, 1.5)], base: s.y - 0.2, top: s.y + 2.1, thin: true }];
   }
-  dispose() { this.end(); this.root.removeFromParent(); }
+  dispose() { this.end(); this.shreds?.dispose(); this.root.removeFromParent(); }
 }

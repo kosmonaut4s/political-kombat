@@ -105,6 +105,8 @@ export class Others implements Extra {
   onEgg: ((id: string, ago: number, n: number) => void) | null = null;
   /** the piggy bank on the square: how it stands, and the own number */
   onFest: ((m: Hunted, self: number) => void) | null = null;
+  /** what was decided in this city before one came in, and still holds: the number of the vote, the door that won, seconds since then */
+  onLaw: ((law: NonNullable<Extract<CityMessage, { t: 'city' }>['law']>) => void) | null = null;
   fest(n: number, file?: number) { this.link?.send({ t: 'fest', n, file }); }
   /** Where somebody else is. */
   whereIs(id: number): { x: number; y: number; z: number } | null { return this.all.get(id)?.track.last ?? null; }
@@ -234,7 +236,7 @@ export class Others implements Extra {
     if (m.t === 'egg') { this.onEgg?.(m.id, m.ago, m.n); return; }
     if (m.t === 'fest') { this.onFest?.(m, this.self); return; }
     if (m.t === 'mission') { this.onMission?.(m); return; }
-    this.self = m.crowd ? m.you : 0; this.acts = !!m.acts; this.eggs = !!m.eggs; this.hunts = !!m.fests; if (m.now !== undefined) this.onTime?.(m.now);
+    this.self = m.crowd ? m.you : 0; this.acts = !!m.acts; this.eggs = !!m.eggs; this.hunts = !!m.fests; if (m.now !== undefined) this.onTime?.(m.now); if (m.law) this.onLaw?.(m.law);
     if (this.self && this.view?.props) { this.view.props.onMove = (what) => this.link?.send(kerbMessage(what)); if (this.view.cars) this.view.cars.taken.onMove = this.view.props.onMove; }
     this.you = m.you; this.mated = !!m.mates; this.lounge = !!m.lounge; this.pillion = !!m.pillion; if (m.shard !== this.shard) this.seats([]);
     if (!this.hulls || m.shard !== this.shard) this.fresh = true; this.shard = m.shard; this.hulls = !!m.hulls; if (this.view?.rides) this.view.rides.onMove = this.hulls ? (b) => this.link?.send(hullMessage(b)) : null; if (this.view?.sky) this.view.sky.taken.onMove = this.view.rides?.onMove ?? null;

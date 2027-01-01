@@ -23,8 +23,8 @@ const HANGS: Readonly<Record<string, string>> = { cone: 'box', reel: 'box', ches
 const bearOn = (p: string): string | null => HANGS[p] ?? HANGS[p.slice(0, -1)] ?? (p.startsWith('fore') ? `arm${p[4]}` : p.startsWith('shin') ? `thigh${p[4]}` : p.startsWith('foot') ? `shin${p[4]}` : null);
 
 const files = new Map<string, Promise<Map<string, Mesh>>>();
-/** Every file is only read once. */
-const read = (path: string) => { let f = files.get(path); if (!f) files.set(path, f = new GLTFLoader().loadAsync(assetUrl(path)).then(({ scene }) => { const all = new Map<string, Mesh>(); scene.traverse((o) => { if ((o as Mesh).isMesh) all.set(o.name, o as Mesh); }); return all; }).catch((e: unknown) => { files.delete(path); throw e; })); return f; };
+/** Every file is only read once. Its meshes by their names. */
+export const read = (path: string) => { let f = files.get(path); if (!f) files.set(path, f = new GLTFLoader().loadAsync(assetUrl(path)).then(({ scene }) => { const all = new Map<string, Mesh>(); scene.traverse((o) => { if ((o as Mesh).isMesh) all.set(o.name, o as Mesh); }); return all; }).catch((e: unknown) => { files.delete(path); throw e; })); return f; };
 
 /** `full`: how far it is filled, 0 to 1. `glad`: its eyes laugh. `gaze`: where they look, from its middle. `kick`: 1 when it was just touched. `foot`: the height it stands on, as the camera sees it. */
 export type PigState = Record<'uFull' | 'uGlad' | 'uKick' | 'uFoot' | /** metres from its middle to its skin: this close to the camera it dissolves */ 'uThick', { value: number }> & { uGaze: { value: [number, number] }; /** its middle, in the picture */ uMid: { value: Vector3 }; /** what its rings shine in; below 0 they fill up like the seams of the pig */ uRing: { value: Vector3 } };
@@ -198,11 +198,11 @@ function pigLook(s: Shared, state: PigState, /** what only the bear has, with wh
 }
 
 /** A beam of light that is seen over the roofs: brightest in its middle and at its foot. */
-export function beam(d: Disposer, time: { value: number }, shape: BufferGeometry = new CylinderGeometry(2.4, 1.5, 130, 36, 1, true).translate(0, 65, 0)): { mesh: Mesh; power: { value: number }; /** 1: it begins over the pig and not on the ground */ lifted: { value: number } } {
-  const power = { value: 0 }, lifted = { value: 0 }, look = d.add(new ShaderMaterial({ uniforms: { uTime: time, uPower: power, uLifted: lifted }, side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending,
+export function beam(d: Disposer, time: { value: number }, shape: BufferGeometry = new CylinderGeometry(2.4, 1.5, 130, 36, 1, true).translate(0, 65, 0), hue: readonly [number, number, number] = [1, 0.62, 0.16]): { mesh: Mesh; power: { value: number }; /** 1: it begins over the pig and not on the ground */ lifted: { value: number } } {
+  const power = { value: 0 }, lifted = { value: 0 }, look = d.add(new ShaderMaterial({ uniforms: { uTime: time, uPower: power, uLifted: lifted, uHue: { value: hue } }, side: DoubleSide, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: 'varying vec3 vN, vV; varying float vUp; void main() { vUp = uv.y; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vV = - p.xyz; gl_Position = projectionMatrix * p; }',
-    fragmentShader: `uniform float uTime, uPower, uLifted; varying vec3 vN, vV; varying float vUp;
+    fragmentShader: `uniform float uTime, uPower, uLifted; uniform vec3 uHue; varying vec3 vN, vV; varying float vUp;
       void main() { float flat_ = abs( dot( normalize( vN.xz ), normalize( vV.xz ) ) ), up = max( 0.0, 1.0 - vUp ) * mix( 1.0, smoothstep( 0.03, 0.12, vUp ), uLifted ), rise = 0.5 + 0.5 * sin( vUp * 60.0 - uTime * 2.4 );
-        gl_FragColor = vec4( vec3( 1.0, 0.62, 0.16 ) * flat_ * flat_ * flat_ * up * ( 0.62 + 0.38 * rise * rise ) * uPower, 1.0 ); }` }));
+        gl_FragColor = vec4( uHue * flat_ * flat_ * flat_ * up * ( 0.62 + 0.38 * rise * rise ) * uPower, 1.0 ); }` }));
   const mesh = new Mesh(d.add(shape), look); mesh.renderOrder = 2; mesh.frustumCulled = false; return { mesh, power, lifted };
 }

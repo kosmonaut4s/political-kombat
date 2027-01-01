@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.20.0 – in Arbeit
+
+* **Der große Hammelsprung:** Viertes Stadtereignis, im Wechsel mit Sparschwein, Aktensturm und Bär. Drei fast sechs Meter hohe Türen steigen auf einem von neun Plätzen aus dem Boden: Ja, Nein, Enthaltung. Wer in der Lobby eine Meinung holt und durch eine Tür läuft, hat abgestimmt, so oft er will. Jede Stimme lässt einen Widder aus Licht durch die Tür springen. Sind genug Stimmen da, steht das Ergebnis fest und eine ganze Herde läuft durch die Siegertür, sonst heißt es „Nicht beschlussfähig, vertagt“. 40 Credits wie bei den anderen, bei gleicher Tagesgrenze, verbucht nur vom Server
+* **Gesetze, die man spürt:** Fünf erfundene Gesetze stehen reihum zur Wahl. Angenommen gelten sie zehn Minuten in ganz Berlin, auch für alle, die erst später kommen: höher springen, schneller laufen, tanzende Passanten, Feuerwerk oder Aktenstreifen vom Himmel. Gewinnt die Enthaltung, gelten sie zur Hälfte. Bei Gleichstand ist abgelehnt, wie im echten Bundestag. An ruhigen Orten bleibt es ruhig
+* **Kurzfilm dazu:** Beim ersten Besuch erzählt ein Film von 24 Sekunden, was Odysseus unter dem Widder mit dem Bundestag zu tun hat. Er spielt mit den echten Türen auf dem echten Platz
+* **Widder und Tür:** Der Widder ist der 3D-Scan einer antiken Skulptur (Three D Scans), von 4 Millionen auf 34.000 Dreiecke verringert und vergoldet. Die Türen sind ein Modell von Poly Haven. Zusammen höchstens 2,8 MB, geladen nur in der Nähe einer Abstimmung
+
 ## 0.19.1 – in Arbeit
 
 * **Grafikstufe in Berlin wechseln, ohne dass das Bild steht:** Von „Niedrig“ auf eine höhere Stufe brauchen Straßen, Häuser und Figuren neue Shader, weil Schatten und Lichter dazukommen. Bisher entstanden alle in einem einzigen Bild. Jetzt erscheint die Stadt von oben wie beim Laden, bis alles bereit ist, und man steht danach da, wo man war. Bei einem Kampf oder Film bleibt alles, wie es war

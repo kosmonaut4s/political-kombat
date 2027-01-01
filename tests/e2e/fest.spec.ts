@@ -15,8 +15,8 @@ test('Berlin: the golden piggy bank breaks out on a square, whoever is alone fil
   // what it is about is said only once, so none may be on while the city loads: the day begins right after the end of one
   await page.addInitScript(() => { const now = Date.now.bind(Date), ahead = (4_000_000 * 448 + 75 + 180 + 9 + 5) * 1000 - now(); Date.now = () => now() + ahead; });
   const errors = await open(page, {}, BERLIN), fest = page.getByTestId('fest'), credits = page.getByTestId('world-credits'); await worldLive(page); await expect(credits).toContainText('100');
-  // the clock of the city is set to shortly before one begins: every 448 seconds, 75 after the full round. Every third one is a piggy bank, and number 4 000 023 runs on Platz der Republik
-  await page.evaluate(async () => { const w = (window as unknown as W).__world, n = 4_000_023, from = performance.now(); w.fest.clock = () => n * 448 + 75 - 12 + (performance.now() - from) / 1000; await w.jumpTo(-372, 60, 0.6); });
+  // the clock of the city is set to shortly before one begins: every 448 seconds, 75 after the full round. Every fourth one is a piggy bank, and number 4 000 032 runs on Platz der Republik
+  await page.evaluate(async () => { const w = (window as unknown as W).__world, n = 4_000_032, from = performance.now(); w.fest.clock = () => n * 448 + 75 - 12 + (performance.now() - from) / 1000; await w.jumpTo(-372, 60, 0.6); });
   await expect(fest).toHaveAttribute('data-phase', 'soon'); await expect(fest).toContainText(/Gleich geht es los/i); await expect(page.getByText(/Ein goldenes Sparschwein ist ausgebrochen/i)).toBeVisible();
   await follow(page); await expect(fest).toHaveAttribute('data-phase', 'on', { timeout: 40_000 * SLOW });
   await expect.poll(async () => Number(await fest.getAttribute('data-sum')), { timeout: 40_000 * SLOW }).toBeGreaterThan(1); await expect(fest).toContainText(/Mach es voll/i);
@@ -45,14 +45,29 @@ const dance = async (page: Page) => {
   }
 };
 
-for (const [kind, name, act] of [['pig', /Sparschwein-Jagd/i, follow], ['files', /Aktensturm/i, collect], ['bear', /Da steppt der Bär/i, dance]] as const) test(`Berlin: the admin starts the event at once (${kind}), finds it on the map, and gets nothing for the preview`, async ({ page }) => {
+/** Fetches an opinion in the lobby and runs through the door "Ja" with it, again and again. */
+const vote = async (page: Page) => {
+  await page.evaluate(() => {
+    interface Doors { at: { x: number; y: number; z: number; yaw: number } }
+    const w = (window as unknown as { __world: W['__world'] & { fest: { ballot: { view: Doors } | null; state: { phase: string; vote?: { has: boolean } } | null } } }).__world; let through = false;
+    setInterval(() => {
+      const at = w.fest.ballot?.view.at, s = w.fest.state; if (!at || s?.phase !== 'on') return; const go = (side: number, ahead: number) => Object.assign(w.mover, { x: at.x + side * Math.cos(at.yaw) + ahead * Math.sin(at.yaw), z: at.z - side * Math.sin(at.yaw) + ahead * Math.cos(at.yaw), y: at.y + 0.05, vx: 0, vz: 0 });
+      if (!s.vote?.has) { through = false; go(0, 3.9); } else { go(-5.8, through ? -8 : -6); through = !through; }
+    }, 250);
+  });
+  await expect(page.getByTestId('votes')).toContainText(/Ja [1-9]/i, { timeout: 40_000 * SLOW });
+};
+
+for (const [kind, name, act] of [['pig', /Sparschwein-Jagd/i, follow], ['files', /Aktensturm/i, collect], ['bear', /Da steppt der Bär/i, dance], ['vote', /Hammelsprung/i, vote]] as const) test(`Berlin: the admin starts the event at once (${kind}), finds it on the map, and gets nothing for the preview`, async ({ page }) => {
   test.setTimeout(150_000 * SLOW); await login(page);
   const errors = await open(page, {}, BERLIN), fest = page.getByTestId('fest'), panel = page.getByTestId('cheats'); await worldLive(page);
   await page.getByTestId('cheats-open').click(); await panel.getByTestId('cheats-tab-world').click(); await panel.getByTestId(`fest-${kind}`).click();
   await expect(fest).toContainText(/Vorschau/i, { timeout: 40_000 * SLOW }); await expect(fest).toHaveAttribute('data-phase', 'on', { timeout: 40_000 * SLOW }); await expect(fest).toHaveAttribute('data-kind', kind);
   await page.keyboard.press('KeyP'); await expect(page.getByTestId('world-map')).toHaveAttribute('data-ready', 'true', { timeout: 60_000 * SLOW });
   await page.getByTestId('map-fest').click(); await expect(page.getByTestId('map-route')).toContainText(name); await page.keyboard.press('Escape'); await expect(page.getByTestId('world-map')).toBeHidden();
-  await act(page); await expect(fest).toHaveAttribute('data-phase', 'won', { timeout: 60_000 * SLOW }); await expect(page.getByText(/nur die Vorschau/i)).toBeVisible(); await expect(page.getByTestId('world-credits')).toContainText('100');
+  await act(page); await expect(fest).toHaveAttribute('data-phase', 'won', { timeout: 60_000 * SLOW }); await expect(page.getByText(kind === 'vote' ? /Das Gesetz gilt sofort/i : /nur die Vorschau/i)).toBeVisible(); await expect(page.getByTestId('world-credits')).toContainText('100');
+  // what was decided stays on the display while it holds, also when the doors are gone again
+  if (kind === 'vote') { await expect(page.getByTestId('law')).toHaveAttribute('data-power', '1', { timeout: 40_000 * SLOW }); expect(await page.evaluate(() => { const { gait } = (window as unknown as { __world: { gait: { speed: number; leap: number } } }).__world; return gait.speed >= 1 && gait.leap >= 1; })).toBe(true); }
   expect(errors).toEqual([]);
 });
 

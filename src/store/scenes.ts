@@ -13,8 +13,8 @@ export interface Seen {
   /** films of the arenas: `arena-`, `champion-` and `owner-`, each with the id of one */
   films: readonly string[];
 }
-/** `fest`: no film, but what the piggy bank is about was said once */
-const FILMS = [...ARENAS.flatMap(({ id }) => [`arena-${id}`, `champion-${id}`, `owner-${id}`]), 'fest', 'fest-files'];
+/** `fest` and its like: no film, but what the piggy bank is about was said once; `vote`: the film about the three doors */
+const FILMS = [...ARENAS.flatMap(({ id }) => [`arena-${id}`, `champion-${id}`, `owner-${id}`]), 'fest', 'fest-files', 'fest-bear', 'fest-vote', 'vote'];
 const KEY = 'political-kombat/scenes/1';
 /** Only opponents there are, each of them once. */
 const rivals = (v: unknown): string[] => (Array.isArray(v) ? RIVALS.map((r) => r.id).filter((id) => v.includes(id)) : []);

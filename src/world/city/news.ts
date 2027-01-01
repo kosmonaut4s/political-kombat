@@ -7,6 +7,17 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Politik zum Anfassen',
+    points: [
+      'Der große Hammelsprung: Wenn im Bundestag niemand weiß, wer gewonnen hat, gehen alle durch drei Türen. Jetzt steigen die drei Türen auf neun Plätzen aus dem Boden. Etwa alle acht Minuten passiert etwas in der Stadt, und jedes vierte Mal ist es eine Abstimmung. Hol Dir in der Lobby eine Meinung und lauf mit ihr durch Ja, Nein oder Enthaltung.',
+      'Was herauskommt, gilt zehn Minuten lang für alle in Berlin: höher springen, schneller laufen, tanzende Leute, Feuerwerk oder geschredderte Akten vom Himmel. Gewinnt die Enthaltung, gilt das Gesetz zur Hälfte.',
+      'Der Widder mit Odysseus ist der 3D-Scan einer echten antiken Skulptur aus Rom. Ein kurzer Film erzählt beim ersten Mal, was er mit dem Bundestag zu tun hat.',
+    ],
+    places: [
+      { id: 'hammelsprung', x: -353, z: 33, heading: 1.57, title: 'Der große Hammelsprung', text: 'Als Admin sofort: Welt, Hammelsprung jetzt starten. Die Türen stehen mit dem Reichstag dahinter. Stell Dich in den goldenen Ring am Widder, dann hast Du eine Meinung. Lauf damit durch eine Tür und hol Dir die nächste.' },
+    ],
+  },
+  {
     version: '0.19.0', title: 'Berlin lebt wieder',
     points: [
       'Der Alexanderplatz ist dunkel, leer und kaputt, und Du bringst ihn zurück ins Licht, auch allein und in wenigen Minuten. 14 Stellen warten auf Dich. Was Du reparierst, bleibt für Dich hell, und jeder sieht seinen eigenen Fortschritt.',

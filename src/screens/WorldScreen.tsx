@@ -67,6 +67,7 @@ import type { Emote } from '@/world/actor/wear';
 import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, AWAKENING, AWAKENING_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
+import { VOTE } from '@/world/cinema/vote';
 import { ARENAS } from '@/world/city/arenas';
 import { ALIVE, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf } from '@/world/city/life';
 import { liftAt, ROOFS, upstairs } from '@/world/city/roofs';
@@ -93,6 +94,7 @@ import { CABINET, OFFICE, START as TALE_START, SWITCH } from '@/world/guide/tale
 import { type Duty, dutyOf, goalOf } from '@/world/guide/duties';
 import { EGGS } from '@/world/guide/eggs';
 import { FEST_TEXTS, type Kind, PLACES as FESTS } from '@/world/guide/fests';
+import { RESULTS, resultOf } from '@/world/guide/vote';
 import { lockOf } from '@/world/guide/ladder';
 import { JOB_KINDS, type JobKind, JOBS, type Plan, plan, RIDDLES } from '@/world/guide/jobs';
 import { cityUrl, type Say } from '@/world/online/cityNet';
@@ -430,14 +432,21 @@ export function WorldScreen() {
           const { shared } = s.view, nowhere = { x: Infinity, y: 0, z: 0, wheels: false }, fest = s.fest = new Fest(s.view.world, shared, s.ground, () => s.now, () => (covered.current ? nowhere : { x: s.mover.x, y: s.mover.y, z: s.mover.z, wheels: !!s.dials, act: s.gesture?.clip }), (id) => fellows?.whereIs(id) ?? null, (x, z, r) => s.view.people?.crowd.panic(x, z, r));
           s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n, file) => fellows?.fest(n, file); fest.onCrowd = (all) => { const { people } = s.view; if (people) people.watchers = all; };
           fest.onSoon = ({ place, kind, test: mine }) => { const { films: all, mark } = useScenes.getState(), told = kind === 'pig' ? 'fest' : `fest-${kind}`; if (all.includes(told) && !mine) return; if (!mine) mark({ films: [...all, told] }); audio.play('uiConfirm'); setNote(tr(FEST_TEXTS[kind].news, { place: tr(place.name) })); };
-          fest.onEnd = ({ phase, kind, mine, test: only }, paid) => {
+          fest.onLaw = (gait, merry) => { s.gait = gait; if (s.view.people) s.view.people.crowd.merry = merry; }; fest.onSky = (x, z) => s.view.celebrate?.(x, z);
+          fest.onNear = ({ test: mine }, show) => {
+            if (covered.current || s.dials || s.seated || s.aboard || s.cheats.fly || s.brawl?.active) return false; const seen = useScenes.getState().films.includes('vote'); if ((seen && !mine) || !filmed()) return true;
+            const { x, y, z, yaw } = show.at; covered.current = true; play({ ...VOTE, live: (t) => show.film(t) }, { x, y, z, yaw, tilt: 0 }, (done) => { show.film(null); const { films: all, mark } = useScenes.getState(); if (done && !all.includes('vote')) mark({ films: [...all, 'vote'] }); }); return true;
+          };
+          fest.onEnd = ({ phase, kind, mine, test: only, vote, place }, paid) => {
             if (phase === 'lost') { if (mine) setNote(FEST_TEXTS[kind].lost); return; }
-            const at = fest.spot; if (at) s.view.celebrate?.(at.x, at.z); if (!mine) return; audio.play('combo'); if (only) { setNote('Voll! Das war nur die Vorschau, dafür gibt es keine Credits.'); return; }
-            const { n, why } = shareOut(paid); setNote(`${tr(FEST_TEXTS[kind].won)} ${why ? tr(why) : tr('+{n} Credits', { n })}`);
+            const at = fest.spot; if (at) s.view.celebrate?.(at.x, at.z);
+            // what was decided holds for everybody, wherever they are
+            const gate = vote && resultOf(vote.votes), says = vote ? `${tr(vote.law.name)}: ${tr(RESULTS[gate!])}${gate === 1 ? '' : ` ${tr(vote.law.holds)}`}` : tr(FEST_TEXTS[kind].won); if (!mine) { if (vote) setNote(`${tr('Abstimmung, {place}', { place: tr(place.name) })}. ${says}`); return; } audio.play('combo'); if (only && vote) { setNote(says); return; } if (only) { setNote('Voll! Das war nur die Vorschau, dafür gibt es keine Credits.'); return; }
+            const { n, why } = shareOut(paid); setNote(`${says} ${why ? tr(why) : tr('+{n} Credits', { n })}`);
           };
         }
         const url = test ? null : cityUrl();
-        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.river = s.river; fellows.day = () => s.under.when; fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onRevival = (all) => useLife.getState().hear(all); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.onFest = (m, self) => s.fest?.hear(m, self); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.own = () => s.pose; s.gate = () => fellows?.gate() ?? 0; s.gates = () => fellows?.gates() ?? [0, 0]; s.onLift = (why) => setNote(why === 'taken' ? 'Das hat nicht geklappt. Da sitzt schon jemand, oder das Auto fährt los.' : 'Die Fahrt ist zu Ende.'); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
+        if (url) { fellows = new Others(url, useStoryAvatar.getState().avatar, gr, s.view.world, s.ground, s.mover); fellows.river = s.river; fellows.day = () => s.under.when; fellows.nick = useProfile.getState().nick; fellows.onCount = (n, shard) => { setOnline(n); setShard(shard ?? null); }; fellows.onTime = (now) => s.sync(now); fellows.onRevival = (all) => useLife.getState().hear(all); fellows.onEgg = (id, ago, n) => eggs?.hear(id, ago, n); fellows.onFest = (m, self) => s.fest?.hear(m, self); fellows.onLaw = ({ n, gate, ago }) => s.fest?.enact({ n, gate, at: s.now - ago }); fellows.view = s.view; fellows.act = () => s.brawl?.act(Math.hypot(s.mover.vx, s.mover.vz) < 0.25) ?? s.gesture; fellows.wear(useThings.getState().worn); fellows.onRival = (id, away) => { if (away) people?.hide(id); else people?.show(id); }; fellows.mine = () => (s.view.life?.taxi.aboard ? 'taxi' : s.coming ? null : s.seated); fellows.leaves = () => s.leaving; fellows.own = () => s.pose; s.gate = () => fellows?.gate() ?? 0; s.gates = () => fellows?.gates() ?? [0, 0]; s.onLift = (why) => setNote(why === 'taken' ? 'Das hat nicht geklappt. Da sitzt schon jemand, oder das Auto fährt los.' : 'Die Fahrt ist zu Ende.'); fellows.car = () => s.dials?.car ?? 0; fellows.onRefused = () => { s.lose(); setNote('Da war jemand schneller.'); }; s.extras.push(fellows); setOthers(fellows);
           const others = fellows;
           others.onDuel = (name, say) => {
             if (covered.current) return;
