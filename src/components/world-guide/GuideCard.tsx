@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { metres } from '@/i18n';
 import { useDevice } from '@/app/device';
 import { HintButton } from '@/components/ui/HintBar';
 import { Card } from '@/components/world-fight/Card';
@@ -8,6 +9,7 @@ import { useGuide } from '@/store/guide';
 import { pay } from '@/store/economy';
 import { CREDITS, useWallet } from '@/store/wallet';
 import { FILES, HELP, PRICE } from '@/world/guide/guide';
+import { EVEN, WHO } from '@/world/guide/deal';
 import { DRIFT, FAR, heat, type Job, type JobKind, JOBS, NEAR, RIDDLES } from '@/world/guide/jobs';
 import { PARCELS } from '@/world/guide/workerTexts';
 import { useNow } from './EnergyChip';
@@ -68,21 +70,22 @@ export function FileCard({ title, text, win, onClose }: { title: string; text: s
 /** How far it still is, while a robot shows the way. */
 export function WayChip({ title = 'Folge dem Roboter', name, far }: { title?: string; name: string; far(): number }) {
   const t = useT(); useNow(400);
-  return <p className="label border-l-4 border-[#4fe3ff] bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="guide-way" role="status">{t(title)}<span className="block text-[0.86rem] text-paper/80">{t(name)} · <span className="tabular-nums">{far()} m</span></span></p>;
+  return <p className="label border-l-4 border-[#4fe3ff] bg-ink/80 px-3 py-2 text-[0.98rem]" data-testid="guide-way" role="status">{t(title)}<span className="block text-[0.86rem] text-paper/80">{t(name)} · <span className="tabular-nums">{metres(far())}</span></span></p>;
 }
 
 /** What somebody on a job has to know now, besides the time. */
 function hint(t: ReturnType<typeof useT>, job: Job, d: number): string {
-  const { kind, wish, left, all } = job, far = `${Math.round(d)} m`, done = all > 1 ? `${all - left.length}/${all} · ` : '';
+  const { kind, wish, left, all } = job, far = metres(d), done = all > 1 ? `${all - left.length}/${all} · ` : '';
   if (job.waits) return t('Nimm ein Fahrzeug, dann läuft die Uhr.');
   // for a moment it is still there after its last stop
-  if (!left.length && kind !== 'drift') return done;
+  if (!left.length && kind !== 'drift' && kind !== 'deal') return done;
   switch (kind) {
     case 'lost': return t(heat(d));
     case 'drift': return t('Drift: {n} von {all} m', { n: Math.floor(job.drifted), all: DRIFT });
     case 'taxi': return left.length === 2 ? `${t('Zum Fahrgast')} · ${far}` : `${job.cross ? t('Der Fahrgast ist sauer!') : wish!.id === 'drift' && job.drifted > 8 ? t('Zum Ziel') : t(wish!.ask)} · ${far}`;
     case 'photo': return `${done}${d < 45 ? t('Schau den Ort an') : far}`;
     case 'drone': return `${t(d < NEAR ? 'Zu nah!' : d > FAR ? 'Zu weit weg!' : 'Abstand passt')} · ${far}`;
+    case 'deal': return WHO.map(({ short }, i) => `${t(short)} ${job.deal!.moods[i]}`).join(' · ') + ` · ${t('Ziel: alle auf {n}', { n: EVEN })}`;
     case 'clues': return `${done}${t(RIDDLES[left[0].id!])}`;
     default: return done + far;
   }

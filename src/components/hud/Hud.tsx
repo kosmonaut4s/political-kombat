@@ -9,7 +9,7 @@ import { useT } from '@/hooks/useT';
 interface Props { /** where it takes place */ place: { name: string; place: string }; /** what ends the entrance early */ skip: string; ref: Ref<HTMLDivElement>; chars: [CharacterConfig, CharacterConfig]; names: [string, string]; rounds: number; free: boolean; touch: boolean; labels: [string, string]; boss?: [boolean, boolean] }
 
 function Side({ i, c, name, rounds, label, boss }: { i: 0 | 1; c: CharacterConfig; name: string; rounds: number; label: string; boss: boolean }) {
-  const t = useT(), long = ems(name, 0.005), tag = boss ? 'Boss' : t(label);
+  const t = useT(), long = ems(name, 0.005), tag = t(boss ? 'Boss' : label);
   return (
     <div className="hud-side" data-side={i} data-boss={boss || undefined} data-long={long > 7 || undefined} data-hud={`side${i}`} style={{ '--accent': c.accent } as React.CSSProperties}>
       <img className="hud-face" src={portraitUrl(c.id)} alt="" draggable={false} />
@@ -21,7 +21,7 @@ function Side({ i, c, name, rounds, label, boss }: { i: 0 | 1; c: CharacterConfi
           <span className="hud-marks">{Array.from({ length: rounds }, (_, w) => <span key={w} className="hud-win" data-hud={`win${i}${w}`} data-state="off"><BallotMark className="size-full" /></span>)}</span>
         </div>
         <div className="hud-energy" data-hud={`enbox${i}`}><i data-hud={`en${i}`} /><b /><b /><b /></div>
-        <div className="hud-ready label" data-hud={`ready${i}`} style={{ opacity: 0 }}><kbd className="key" data-hud={`readyKey${i}`} />Ultimate</div>
+        <div className="hud-ready label" data-hud={`ready${i}`} style={{ opacity: 0 }}><kbd className="key" data-hud={`readyKey${i}`} />{t('Ultimate')}</div>
       </div>
       <div className="hud-buffs label"><span data-hud={`buffA${i}`} style={{ opacity: 0 }}>{t('Angriff +')}</span><span data-hud={`buffD${i}`} style={{ opacity: 0 }}>{t('Abwehr +')}</span></div>
     </div>
@@ -48,13 +48,13 @@ export function Hud({ place, skip, ref, chars, names, rounds, free, touch, label
       {([0, 1] as const).map((i) => <div key={i} className="hud-toast title" data-side={i} data-hud={`toast${i}`} style={{ '--accent': chars[i].accent } as React.CSSProperties} />)}
       {([0, 1] as const).map((i) => (
         <div key={i} className="hud-intro" data-side={i} data-hud={`intro${i}`} data-state="off" style={{ '--accent': chars[i].accent } as React.CSSProperties}>
-          <div className="title metal" style={{ '--len': names[i].length } as React.CSSProperties}>{names[i]}</div><div className="label">{boss[i] && <b className="hud-bosstag">Boss</b>}{t(chars[i].tagline)}</div>
+          <div className="title metal" style={{ '--len': names[i].length } as React.CSSProperties}>{names[i]}</div><div className="label">{boss[i] && <b className="hud-bosstag">{t('Boss')}</b>}{t(chars[i].tagline)}</div>
         </div>
       ))}
       <div className="hud-place" data-hud="place" data-state="off"><div className="title metal">{t(place.name)}</div><div className="label">{t(place.place)}</div></div>
       <div className="hud-skip label" data-hud="skip" data-state="off"><kbd className="key">{skip}</kbd>{t('Überspringen')}</div>
       {([0, 1] as const).map((i) => (
-        <div key={i} className="hud-great" data-side={i} data-hud={`great${i}`} style={{ '--accent': chars[i].accent } as React.CSSProperties}><div className="label">Ultimate</div><div className="title" data-hud={`greatN${i}`} /></div>
+        <div key={i} className="hud-great" data-side={i} data-hud={`great${i}`} style={{ '--accent': chars[i].accent } as React.CSSProperties}><div className="label">{t('Ultimate')}</div><div className="title" data-hud={`greatN${i}`} /></div>
       ))}
       <div className="hud-banner" data-hud="banner"><div className="title" data-hud="bannerText" /><div className="label" data-hud="bannerSub" /></div>
       <div className="hud-prompt" data-hud="prompt" style={{ opacity: 0 }}>

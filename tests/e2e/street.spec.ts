@@ -103,6 +103,8 @@ test('films: the first visit to Berlin, the first challenge, a famous place and 
   await walks(page);
   expect(await seen()).toMatchObject({ arrived: true, met: [] });
 
+  // the one about the news would come after the first win, wherever a wall is near; it has its own test
+  await page.evaluate(() => { const key = 'political-kombat/scenes/1'; localStorage.setItem(key, JSON.stringify({ ...(JSON.parse(localStorage.getItem(key)!) as object), films: ['news'] })); });
   await page.reload();
   await worldLive(page);
   // looked at once: a film that nobody wants would also be gone after a while

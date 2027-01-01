@@ -2,6 +2,7 @@ import { LIFE_GLSL, uLife } from './LifeField';
 import { BufferAttribute, BufferGeometry, FrontSide, type IUniform, Mesh, ShaderMaterial, UniformsLib, UniformsUtils } from 'three';
 import { CHUNK, type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { INK, RUNS } from './MediaArt';
+import { NEWS_GLSL, PAPER } from './MediaNews';
 
 /** Only towers wear one: metres of height and square metres of ground. Then how far it stands off the wall, how high it is and where its lower edge lies, as a part of the tower. */
 const TALL = 60, LARGE = 500, OFF = 1.1, HIGH = 3.4, AT = [0.3, 0.78];
@@ -54,17 +55,18 @@ void main() { vPower = pow( max( 0.0, lifeAt( position.xz ).r ), 2.0 ); vAt = aA
   fragmentShader: /* glsl */`
 #include <common>
 #include <fog_pars_fragment>
-uniform float uTime, uCalm, uGain; uniform sampler2D uInk; uniform vec4 uCell[ CELLS ]; uniform vec3 uNeon[ 6 ];
+uniform float uTime, uCalm, uGain; uniform sampler2D uInk; uniform vec4 uCell[ CELLS ]; uniform vec3 uNeon[ 6 ]; ${NEWS_GLSL}
 varying vec2 vAt; flat varying vec4 vSet; varying vec3 vN, vE; varying float vPower; const float ROWS = 26.0;
 void main() {
-  vec3 hue = uNeon[ int( vSet.z ) ], c = vec3( 0.02, 0.02, 0.035 ) + hue * 0.02; float power = ( 1.0 - uCalm ) * vPower;
+  // while there are news they run around the towers as well, in red
+  bool news = uFlash.z > 0.5; vec3 hue = news ? vec3( 1.0, 0.03, 0.05 ) : uNeon[ int( vSet.z ) ], c = vec3( 0.02, 0.02, 0.035 ) + hue * 0.02; float power = ( 1.0 - uCalm ) * vPower;
   if ( vAt.y > -0.5 && abs( vN.y ) < 0.5 ) {
     float pitch = vSet.w / ROWS; vec2 g = vec2( vAt.x, vAt.y * vSet.w ) / pitch, lamp = floor( g ), d = g - lamp - 0.5; float wide = max( fwidth( g.x ), fwidth( g.y ) );
     // the text goes around a whole number of times, so that it closes without a seam
-    vec4 at = uCell[ ${first} + int( vSet.y ) ]; float high = ROWS - 7.0, times = max( 1.0, floor( vSet.x / ( high * pitch * at.z * ${INK.w}.0 / ( at.w * ${INK.h}.0 ) ) + 0.5 ) );
+    vec4 at = news ? uTape : uCell[ ${first} + int( vSet.y ) ]; vec2 paper = news ? vec2( ${PAPER.w}.0, ${PAPER.h}.0 ) : vec2( ${INK.w}.0, ${INK.h}.0 ); float high = ROWS - 7.0, times = max( 1.0, floor( vSet.x / ( high * pitch * at.z * paper.x / ( at.w * paper.y ) ) + 0.5 ) );
     vec2 near = lamp + 0.5, q = mix( near, g, smoothstep( 0.4, 0.8, wide ) ); float v = ( q.y - 3.5 ) / high, m = 0.0;
-    vec2 uv = vec2( fract( ( q.x + floor( uTime * 16.0 ) ) * pitch / vSet.x ) * times, at.y + clamp( v, 0.0, 1.0 ) * at.w ); float lod = log2( max( at.w * ${INK.h}.0 / high * max( wide, 1.0 ), 1.0 ) );
-    if ( v > 0.0 && v < 1.0 ) m = smoothstep( 0.25, 0.7, textureLod( uInk, uv, lod ).r );
+    vec2 uv = vec2( fract( ( q.x + floor( uTime * 16.0 ) ) * pitch / vSet.x ) * times, at.y + clamp( v, 0.0, 1.0 ) * at.w ); float lod = log2( max( at.w * paper.y / high * max( wide, 1.0 ), 1.0 ) );
+    if ( v > 0.0 && v < 1.0 ) m = smoothstep( 0.25, 0.7, news ? textureLod( uPaper, uv, lod ).r : textureLod( uInk, uv, lod ).r );
     float dot_ = mix( ( 1.0 - smoothstep( 0.36 - wide * 0.5, 0.42 + wide * 0.5, length( d ) ) ) * 1.6 + 0.1, 1.0, smoothstep( 0.35, 0.8, wide ) ), rim = max( step( lamp.y, 0.5 ), step( ROWS - 1.5, lamp.y ) );
     c = vec3( 0.008 ) + ( hue * ( m * 1.05 + 0.035 + rim * ( 0.35 + 0.65 * step( 0.6, fract( ( lamp.x + floor( uTime * 16.0 ) ) / 40.0 ) ) ) ) + m * 0.12 ) * dot_ * uGain * power;
   } else if ( vAt.y > -1.5 ) c += hue * 0.5 * power * smoothstep( 0.8, 0.86, abs( vAt.y + 0.3 ) + 0.3 ) + hue * 0.1 * power;

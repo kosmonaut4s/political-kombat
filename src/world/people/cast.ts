@@ -14,7 +14,7 @@ export const CAST: readonly Avatar[] = [
 ];
 export const CLIPS = ['walk', 'stroll', 'hurry', 'run', 'idle', 'wait', 'look', 'talk', 'listen', 'laugh', 'phone', 'text', 'photo', 'cheer', 'clap', 'dance', 'drink', 'umbrella'] as const;
 /** Whoever sits: the legs are bent by PeopleBake.ts, and all above them does the same as in another clip. */
-export const SITS = { sit: 'idle', sittext: 'text' } as const satisfies Record<string, (typeof CLIPS)[number]>;
+export const SITS = { sit: 'idle', sittext: 'text', sittalk: 'talk', sitclap: 'clap' } as const satisfies Record<string, (typeof CLIPS)[number]>;
 export type SitClip = keyof typeof SITS;
 /** Those of a fight have a file of their own, see blows.ts. */
 export type Clip = (typeof CLIPS)[number] | BlowClip | SitClip;

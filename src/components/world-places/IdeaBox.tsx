@@ -1,3 +1,4 @@
+import { locale } from '@/i18n';
 import { useCallback, useEffect, useState } from 'react';
 import { adminToken } from '@/app/admin';
 import { useT } from '@/hooks/useT';
@@ -20,7 +21,7 @@ export function IdeaBox({ onVisit }: { onVisit(to: Visit): void }) {
   const load = useCallback(async () => { if (!token) return; const r = await readInbox(token); if (typeof r === 'string') setSaid(WRONG[r]); else { setBox(r); setSaid(''); } }, [token]);
   useEffect(() => { void load(); }, [load]);
   const change = async (what: Promise<unknown>) => { const r = await what; await load(); if (typeof r === 'string') setSaid('Speichern fehlgeschlagen.'); };
-  if (!token) return <p className="text-mute">{t('Melde dich zuerst im Hauptmenü als Admin an.')}</p>;
+  if (!token) return <p className="text-mute">{t('Melde Dich zuerst im Hauptmenü als Admin an.')}</p>;
   const fresh = box?.ideas.filter((i) => i.status === 'new').length ?? 0, shown = box?.ideas.filter((i) => (done || i.status !== 'done') && lies(part, i)) ?? [], rated = box?.places.filter((p) => lies(part, p)) ?? []; if (worst) rated.sort((a, b) => bad(b) - bad(a) || b.n - a.n);
   return (
     <div data-testid="idea-box">
@@ -31,7 +32,7 @@ export function IdeaBox({ onVisit }: { onVisit(to: Visit): void }) {
       {box && <div className="seg mt-2" data-testid="idea-parts">{PARTS.map(([id, name]) => <button key={id} type="button" aria-pressed={part === id} onClick={() => setPart(id)}>{t(name)} · {box.ideas.filter((i) => i.status !== 'done' && lies(id, i)).length} 💡 {box.places.filter((p) => lies(id, p)).reduce((n, p) => n + (p.votes.dislike ?? 0), 0)} 👎</button>)}</div>}
       {shown.map((i) => (
         <div key={i.id} className="mt-3 border-t border-edge pt-3" data-testid="idea">
-          <p className="label text-gold">{i.nick} · {t(i.name)} · {new Date(i.at).toLocaleString()}</p>
+          <p className="label text-gold">{i.nick} · {t(i.name)} · {new Date(i.at).toLocaleString(locale())}</p>
           <p className="mt-1 whitespace-pre-wrap wrap-anywhere">{i.text}</p>
           <div className="mt-2 flex flex-wrap gap-3">
             <button type="button" className="btn btn-red" onClick={() => onVisit(visitOf(i))}>{t('Dorthin teleportieren')}</button>

@@ -22,6 +22,38 @@ export const NEWS: readonly News[] = [
     ],
   },
   {
+    version: '0.20.0', title: 'Litauisch und Russisch',
+    points: [
+      'Das Spiel spricht jetzt auch Litauisch und Russisch, Litauisch so, wie junge Gamer reden. Die Sprache wählst Du in den Einstellungen.',
+      'Die ganze Stadt spricht mit: Leuchtschilder, Plakate, Anzeigen, Aufträge und Gespräche. Straßennamen und die Schilder der U-Bahnhöfe bleiben deutsch, wie in echt.',
+      'Auf Englisch klingt vieles jetzt natürlicher. Und in der Geschichte vom Licht sprechen auch Schalter, Zettel und Zurufe Deine Sprache.',
+    ],
+    places: [],
+  },
+  {
+    version: '0.20.0', title: 'Politik zum Anfassen',
+    points: [
+      'Der große Hammelsprung: Wenn im Bundestag niemand weiß, wer gewonnen hat, gehen alle durch drei Türen. Jetzt steigen die drei Türen auf neun Plätzen aus dem Boden. Etwa alle acht Minuten passiert etwas in der Stadt, und jedes fünfte Mal ist es eine Abstimmung. Hol Dir in der Lobby eine Meinung und lauf mit ihr durch Ja, Nein oder Enthaltung.',
+      'Was herauskommt, gilt zehn Minuten lang für alle in Berlin: höher springen, schneller laufen, tanzende Leute, Feuerwerk oder geschredderte Akten vom Himmel. Gewinnt die Enthaltung, gilt das Gesetz zur Hälfte.',
+      'Der Widder mit Odysseus ist der 3D-Scan einer echten antiken Skulptur aus Rom. Ein kurzer Film erzählt beim ersten Mal, was er mit dem Bundestag zu tun hat.',
+      'Eilmeldung: Was Du in Berlin tust, ist ab jetzt eine Staatsaffäre. Nach einem Kampf, einer Abstimmung, einem Auftrag oder einem Geheimnis brechen alle LED-Wände ihr Programm ab und berichten live, mit Deinem Gesicht groß auf der Hauswand. Auch Kleinigkeiten reichen: winken, tanzen, auf einer Bank sitzen, etwas essen.',
+      'Die Bilder auf den Wänden sind live: Eine unsichtbare Pressekamera filmt Dich, und wenn Du winkst, winkst Du auch dort. Auf der Stufe Niedrig ist es ein Foto. An ruhigen Orten bleibt die Presse weg. Der Film dazu kommt beim ersten Mal, vor der nächsten Wand.',
+      'Das Haushaltsloch: Mitten auf einem Platz fällt das Pflaster ein, und aus der Tiefe leuchten Zinsen und Altlasten. Ringsum liegen Goldbarren. Heb einen auf und wirf ihn vom Rand hinein. Das Loch bedankt sich und wird erst einmal größer, bevor es schrumpft.',
+      'Wer zu nah an den Rand kommt, wird eingespart: Es wirft Dich hoch und weit hinaus, und Du landest weich daneben. Verletzt wird niemand. Ein kurzer Film erzählt beim ersten Mal, warum jeder Haushalt ein Loch hat.',
+      'Koalitionsverhandlung: Vor dem Kanzleramt stehen drei Tische unter schwebenden Kronleuchtern. Frau Mehr will von allem mehr, Herr Weniger will von allem weniger, Dr. Später will das später klären. Nimm den Vertrag und lass unterschreiben. Jede Unterschrift freut den einen und ärgert den nächsten.',
+      'So viele Kerzenarme brennen, so zufrieden ist jemand. Der Vertrag steht, wenn bei allen dreien gleich viele brennen, nämlich wenige. Drei Kapitel, zweieinhalb Minuten, und beim ersten Mal ein kurzer Film.',
+      'Die Ernennung: Steigst Du in Berlin eine Stufe auf, wartet vor Schloss Bellevue eine Urkunde auf Dich. Riesige Messingleuchter entzünden sich Paar für Paar, die Urkunde schwebt vom Himmel, und der Amtsschimmel drückt den Stempel auf. Je höher das Amt, desto größer die Urkunde und desto kleiner die Aufgabe, die darauf steht.',
+      'Elf Ämter, elf kurze Filme, vom Praktikum bis zur Berliner Legende. Mit U geht es von überall zur Ernennung und danach genau dorthin zurück, wo Du warst.',
+    ],
+    places: [
+      { id: 'hammelsprung', x: -353, z: 33, heading: 1.57, title: 'Der große Hammelsprung', text: 'Als Admin sofort: Welt, Hammelsprung jetzt starten. Die Türen stehen mit dem Reichstag dahinter. Stell Dich in den goldenen Ring am Widder, dann hast Du eine Meinung. Lauf damit durch eine Tür und hol Dir die nächste.' },
+      { id: 'eilmeldung', x: -454.1, z: 1087.1, heading: -2.78, title: 'Eilmeldung!', text: 'Als Admin sofort: Welt, Eilmeldung, dann „Jetzt senden“ oder „Mit Film“. Du stehst vor einer großen LED-Wand. Ohne Admin: winken oder tanzen, kurz warten, hinschauen. Alle Ämter und Meldungen sind erfunden.' },
+      { id: 'haushaltsloch', x: -62, z: 1014, heading: 3.14, title: 'Das Haushaltsloch', text: 'Als Admin sofort: Welt, Haushaltsloch jetzt öffnen. Erst kommen die Risse, dann das Loch. Das Gold liegt ringsum unter kleinen Lichtsäulen. Alle Beträge und Ämter sind erfunden.' },
+      { id: 'koalition', x: -561, z: -139.5, heading: -1.57, title: 'Koalitionsverhandlung', text: 'Geh in die Lichtsäule vor den drei Tischen und drück E. Der Auftrag ist von Anfang an offen. Achte auf die Pfeile am Boden: Sie zeigen, wen die nächste Unterschrift ärgert. Alle drei Figuren sind erfunden.' },
+      { id: 'ernennung', x: -1706, z: 152.4, heading: -1.92, title: 'Die Ernennung', text: 'Auf der Wiese vor dem Schloss steht Deine Urkunde. Tritt davor und drück E. Je weiter Du in der Stadt bist, desto größer ist sie und desto mehr Kerzen brennen. Alle Ämter und Aufgaben sind erfunden.' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Roboter und Drohnen',
     points: [
       'Das Robotertaxi ist ein neues Auto: weißer Perlmuttlack, Flügeltüren, Glas, in dem sich die Stadt spiegelt, und ein echter Innenraum mit Ledersitzen. Der Roboter bleibt darin zu Hause: Seine Augen blinzeln vorn aus dem Kühler und aus dem Armaturenbrett.',
@@ -267,7 +299,7 @@ export const NEWS: readonly News[] = [
       { id: 'tiergarten-wald', x: -503, z: 460, heading: 0.6, title: 'Wald im Tiergarten', text: 'Bäume, Rinde, Büsche und Gras aus der Nähe: Sieht irgendwo ein Baum aus wie sein Nachbar?' },
       { id: 'tiergarten-wiese', x: -330, z: 420, heading: 2.2, title: 'Große Wiese', text: 'Durch das Gras laufen: Weichen die Halme aus, und läuft der Wind als Welle darüber?' },
       { id: 'linden-kuebel', x: 47, z: 265, heading: -2.4, title: 'Pflanzkübel Unter den Linden', text: 'Linden, Kübel und Hecken: Steht etwas im Weg oder schwebt?' },
-      { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst du den Gegner in die Lichtwand, fliegt er zurück?' },
+      { id: 'arena-plenum', x: -355.5, z: 11.0, heading: 1.57, title: 'Plenum im Freien', text: 'Zwischen Reichstag und Kanzleramt: Drängst Du den Gegner in die Lichtwand, fliegt er zurück?' },
       { id: 'arena-kolonnade', x: 1400.5, z: 211.0, heading: -2.75, title: 'Kolonnade der Zuschüsse', text: 'Neben der Museumsinsel: Fühlt man, dass Treffer hier heilen?' },
       { id: 'arena-sparpaket', x: -29.5, z: 1011.0, heading: -2.75, title: 'Das Sparpaket', text: 'Auf dem Leipziger Platz: Wird es am Ende richtig eng?' },
       { id: 'arena-aktenregen', x: 943.5, z: 624.0, heading: -2.75, title: 'Aktenregen', text: 'Mitten auf dem Gendarmenmarkt: Sieht man den Kreis am Boden früh genug?' },
@@ -312,7 +344,7 @@ export const NEWS: readonly News[] = [
     ],
   },
   { version: '0.17.0', title: 'Emojis in 3D', points: ['Vor jedem bewerteten Gebäude schwebt das Emoji, das dort gerade vorn liegt, mit eigener Lichtshow.', 'Die rechte Maustaste öffnet kein Menü des Browsers mehr.'], places: [] },
-  { version: '0.16.0', title: 'Ein Berlin für alle', points: ['Alle sehen dieselben Passanten und Fahrzeuge, auch Taxis.', 'Orte bewerten und Ideen hinterlassen, mit B oder dem Knopf 👍💡.', 'Kämpfe der anderen sehen und zuschauen.'], places: [] },
+  { version: '0.16.0', title: 'Ein Berlin für alle', points: ['Alle sehen dieselben Passanten und Fahrzeuge, auch Taxis.', 'Orte bewerten und Ideen hinterlassen, mit B oder dem Knopf 👍💡.', 'Bei den Kämpfen der anderen zuschauen.'], places: [] },
 ];
 /** The places of the updates that are described, for the map of the admin, who also gets the hidden things there. */
 export const NEW_PLACES: readonly NewPlace[] = [...NEWS.flatMap((n) => n.places), ...EGGS.map(({ id, x, z, turn, title, riddle }) => ({ id: `geheim-${id}`, x: x + Math.sin(turn) * 2.3, z: z + Math.cos(turn) * 2.3, heading: turn + Math.PI, title, text: riddle }))];

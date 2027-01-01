@@ -20,7 +20,7 @@ import { useGuide } from '@/store/guide';
 import { useWallet } from '@/store/wallet';
 import { type LiveMenuSetting, useSettings } from '@/store/settings';
 import { useT } from '@/hooks/useT';
-import type { Language } from '@/i18n';
+import { loadLanguage, type Language } from '@/i18n';
 
 const TABS = [['graphics', 'Grafik'], ['audio', 'Ton'], ['controls', 'Steuerung'], ['touch', 'Touch'], ['game', 'Spielregeln']] as const;
 type Tab = (typeof TABS)[number][0];
@@ -33,7 +33,7 @@ export function SettingsPanel() {
   const [tab, setTab] = useState<Tab>('graphics'), s = useSettings(), t = useT();
   return (
     <div>
-      <Field label="Sprache" hint="Menü, Texte und Ansage. 3D-Schilder wechseln beim nächsten Kampf und beim nächsten Besuch in Berlin."><Choice label="Sprache" value={s.general.language} options={[['de', 'Deutsch'], ['en', 'English']] as const} onChange={(language: Language) => s.patch('general', { language })} /></Field>
+      <Field label="Sprache" hint="Menü, Texte und Ansage. 3D-Schilder wechseln beim nächsten Kampf und beim nächsten Besuch in Berlin."><Choice label="Sprache" value={s.general.language} options={[['de', 'Deutsch'], ['en', 'English'], ['lt', 'Lietuvių'], ['ru', 'Русский']] as const} onChange={(language: Language) => void loadLanguage(language).then(() => s.patch('general', { language }))} /></Field>
       <div className="seg my-3" role="tablist" aria-label={t('Bereich')}>{TABS.map(([id, name]) => <button key={id} type="button" role="tab" aria-selected={tab === id} aria-pressed={tab === id} onClick={() => setTab(id)}>{t(name)}</button>)}</div>
       {tab === 'graphics' && <Graphics />}{tab === 'audio' && <Sound />}{tab === 'controls' && <Controls />}{tab === 'touch' && <Touch />}{tab === 'game' && <Rules />}
       <button type="button" className="btn mt-5" onClick={() => s.reset(tab)}>{t('Bereich zurücksetzen')}</button>
@@ -106,7 +106,7 @@ function Controls() {
       <p className="mb-3 text-[0.95rem] text-mute">{t('Feld anklicken und die neue Taste drücken. Gamepads werden erkannt, sobald ein Knopf gedrückt wurde.')}</p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[34rem] border-separate border-spacing-1 text-[0.95rem]">
-          <thead><tr className="label text-left text-mute"><th className="font-semibold">{t('Aktion')}</th><th>{t('Tastatur 1')}</th><th>{t('Tastatur 2')}</th><th>Gamepad</th></tr></thead>
+          <thead><tr className="label text-left text-mute"><th className="font-semibold">{t('Aktion')}</th><th>{t('Tastatur 1')}</th><th>{t('Tastatur 2')}</th><th>{t('Gamepad')}</th></tr></thead>
           <tbody>{ACTIONS.map((a) => <tr key={a}><td className="pr-3 font-semibold">{t(ACTION_LABEL[a])}</td><td>{cell('key', 0, a, c.keys[0][a].map((k) => t(keyName(k))).join(' / ') || '–')}</td><td>{cell('key', 1, a, c.keys[1][a].map((k) => t(keyName(k))).join(' / ') || '–')}</td><td>{cell('pad', 0, a, c.pad[a].map((b) => t(padName(b))).join(' / ') || '–')}</td></tr>)}</tbody>
         </table>
       </div>
@@ -142,9 +142,9 @@ function Rules() {
       <Field label="Stärke des Computers"><Choice label="Stärke" value={LEVELS.reduce((a, b) => (Math.abs(b[0] - g.difficulty) < Math.abs(a[0] - g.difficulty) ? b : a))[0]} options={LEVELS} onChange={(difficulty) => set({ difficulty })} /></Field>
       <Field label="Schlussworte" hint="Slapstick-Finisher nach dem letzten Rundensieg. Jeder Angriffsknopf überspringt sie."><Toggle label="Schlussworte" value={g.finishers} onChange={(finishers) => set({ finishers })} /></Field>
       <Field label="Erfundene Namen" hint="Zeigt Bezeichnungen wie „Der Schweiger“ statt der Namen."><Toggle label="Erfundene Namen" value={g.fictional} onChange={(fictional) => set({ fictional })} /></Field>
-      <Field label="Passanten sprechen mich an" hint="Fremde fordern dich heraus oder greifen an. Aus: Nur du fängst an."><Toggle label="Passanten sprechen mich an" value={g.encounters} onChange={(encounters) => set({ encounters })} /></Field>
-      <Field label="Berlin mit anderen Spielern" hint="Aus: Du spielst Berlin offline und allein. Nichts wird gesendet, und niemand sieht dich."><Toggle label="Berlin mit anderen Spielern" value={g.online} onChange={(online) => set({ online })} /></Field>
-      <Field label="Kombo-Hinweise im Kampf" hint="Eine kleine Zeile im unteren Teil des Bildes zeigt abwechselnd die Kombos deiner Figur, während du spielst."><Toggle label="Kombo-Hinweise" value={g.comboHints} onChange={(comboHints) => set({ comboHints })} /></Field>
+      <Field label="Passanten sprechen mich an" hint="Fremde fordern Dich heraus oder greifen an. Aus: Nur Du fängst an."><Toggle label="Passanten sprechen mich an" value={g.encounters} onChange={(encounters) => set({ encounters })} /></Field>
+      <Field label="Berlin mit anderen Spielern" hint="Aus: Du spielst Berlin offline und allein. Nichts wird gesendet, und niemand sieht Dich."><Toggle label="Berlin mit anderen Spielern" value={g.online} onChange={(online) => set({ online })} /></Field>
+      <Field label="Kombo-Hinweise im Kampf" hint="Eine kleine Zeile im unteren Teil des Bildes zeigt abwechselnd die Kombos Deiner Figur, während Du spielst."><Toggle label="Kombo-Hinweise" value={g.comboHints} onChange={(comboHints) => set({ comboHints })} /></Field>
       <Field label="Eingaben im Training zeigen"><Toggle label="Eingaben zeigen" value={g.inputDisplay} onChange={(inputDisplay) => set({ inputDisplay })} /></Field>
       <Field label="Spielstand" hint="Rekorde, Kapitel, Siege und Credits, auch im Profil."><button type="button" className="btn" onClick={() => { if (sure) { clear(); useWallet.getState().reset(); useGuide.getState().reset(); useEnergy.getState().fill(); } setSure(!sure); }}>{t(sure ? 'Wirklich löschen' : 'Spielstand löschen')}</button></Field>
     </>

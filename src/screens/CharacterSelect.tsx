@@ -36,7 +36,7 @@ const HINTS: Hint[] = ['navigate', 'confirm', 'back', 'outfit', 'moves'];
 const nearest = (v: number) => LEVELS.reduce((a, b) => (Math.abs(b[0] - v) < Math.abs(a[0] - v) ? b : a))[0];
 
 function Tile({ c, name, marks, active, onHover, onPick }: { c: CharacterConfig; name: string; marks: { p1: boolean; p2: boolean }; active: boolean; onHover: () => void; onPick: () => void }) {
-  const wasActive = useRef(false);
+  const wasActive = useRef(false), t = useT();
   return (
     <button
       type="button" className="tile group" data-sound="none" aria-label={name} aria-pressed={active} data-char={c.id} data-boss={c.boss} data-active={active} data-autofocus={active ? '' : undefined} style={{ '--accent': c.accent, '--ems': ems(name, -0.02) } as React.CSSProperties}
@@ -47,7 +47,7 @@ function Tile({ c, name, marks, active, onHover, onPick }: { c: CharacterConfig;
     >
       <img src={portraitUrl(c.id)} alt="" loading="eager" draggable={false} />
       <span className="title">{name}</span>
-      {c.boss && <b className="tile-boss label">Boss</b>}
+      {c.boss && <b className="tile-boss label">{t('Boss')}</b>}
       {marks.p1 && <b className="tile-tag tile-p1">P1</b>}
       {marks.p2 && <b className="tile-tag tile-p2">P2</b>}
     </button>
@@ -203,7 +203,7 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
           <h1 className="select-banner"><span>{t(browse ? 'Character Select' : TITLE[mode])}</span></h1>
           <p className="select-who label">{t(browse ? 'Kandidatenliste' : who)}</p>
         </header>
-        {error && <p className="mx-8 max-w-xl border-l-4 border-signal bg-panel p-3">{error} {t('Die Auswahl funktioniert trotzdem.')}</p>}
+        {error && <p className="mx-8 max-w-xl border-l-4 border-signal bg-panel p-3">{t(error)} {t('Die Auswahl funktioniert trotzdem.')}</p>}
         {wide && pair ? (
           <div className="grid min-h-0 flex-1 grid-cols-[1fr_minmax(20rem,44%)_1fr] low:grid-cols-[1fr_60%_1fr] grid-rows-[minmax(0,1fr)] items-end gap-4 px-4 pb-3 sm:px-6">
             <div className="@container min-w-0">{gone}{busy[0] && <Spinner />}{caption(0)}</div>

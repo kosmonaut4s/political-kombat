@@ -150,16 +150,16 @@ export const arenaFilm = (id: string): CityScene => {
 };
 
 const WORDS: Readonly<Record<string, readonly [champion: string, owner: string]>> = {
-  plenum: ['Alle fünf Ordnungsrufe überstanden. Das Protokoll verzeichnet stehenden Beifall.', 'Das Plenum gehört jetzt dir. Die Sitzordnung bestimmst du, die Unordnung kommt von allein.'],
+  plenum: ['Alle fünf Ordnungsrufe überstanden. Das Protokoll verzeichnet stehenden Beifall.', 'Das Plenum gehört jetzt Dir. Die Sitzordnung bestimmst Du, die Unordnung kommt von allein.'],
   kolonnade: ['Fünf Siege, voll gefördert. Der Verwendungsnachweis hebt gerade den Arm.', 'Die Kolonnade ist gekauft, ganz ohne Zuschuss. Fertig wird sie trotzdem nicht.'],
-  sparpaket: ['Fünfmal gekürzt und trotzdem noch da. Das hat der Haushalt nicht vorgesehen.', 'Das Sparpaket gehört jetzt dir. Der Kauf war nicht eingeplant, aber alternativlos.'],
-  aktenregen: ['Fünf Vorgänge abgeschlossen. Das ist in diesem Haus der erste Abschluss überhaupt.', 'Der Aktenregen gehört jetzt dir. Die Akten auch, und zwar alle.'],
-  schwebezeit: ['Fünf Verfahren, fünf Urteile. Damit schwebt hier nur noch das Konfetti.', 'Die Schwebezeit gehört jetzt dir. Der Kaufvertrag hängt irgendwo über dir.'],
-  umspannwerk: ['Fünf Gegner unter Strom gesetzt. Jetzt leuchtet nur noch eine Person.', 'Das Umspannwerk gehört jetzt dir. Die Stromrechnung kommt mit dem nächsten Blitz.'],
-  'gleis-null': ['Fünf Siege, alle pünktlich. Der Fahrplan nimmt jetzt Nachhilfe.', 'Gleis null gehört jetzt dir. Der Zug fährt weiterhin, wann er will.'],
-  rampenlicht: ['Fünf Vorstellungen, fünfmal Applaus. Das Licht weiß jetzt, wo es hingehört.', 'Die Bühne gehört jetzt dir. Die Kritik schreibst du am besten gleich mit.'],
-  gegenwind: ['Fünfmal gegen den Wind und nicht umgefallen. Das schafft sonst nur der Zaun.', 'Der Gegenwind gehört jetzt dir. Ab heute kommt er von deinen eigenen Leuten.'],
-  ladepark: ['Fünf Gegner entladen, der Akku ist noch grün. So sieht eine Wende aus.', 'Der Ladepark gehört jetzt dir. Das Kabel ist bestellt.'],
+  sparpaket: ['Fünfmal gekürzt und trotzdem noch da. Das hat der Haushalt nicht vorgesehen.', 'Das Sparpaket gehört jetzt Dir. Der Kauf war nicht eingeplant, aber alternativlos.'],
+  aktenregen: ['Fünf Vorgänge abgeschlossen. Das ist in diesem Haus der erste Abschluss überhaupt.', 'Der Aktenregen gehört jetzt Dir. Die Akten auch, und zwar alle.'],
+  schwebezeit: ['Fünf Verfahren, fünf Urteile. Damit schwebt hier nur noch das Konfetti.', 'Die Schwebezeit gehört jetzt Dir. Der Kaufvertrag hängt irgendwo über Dir.'],
+  umspannwerk: ['Fünf Gegner unter Strom gesetzt. Jetzt leuchtet nur noch eine Person.', 'Das Umspannwerk gehört jetzt Dir. Die Stromrechnung kommt mit dem nächsten Blitz.'],
+  'gleis-null': ['Fünf Siege, alle pünktlich. Der Fahrplan nimmt jetzt Nachhilfe.', 'Gleis null gehört jetzt Dir. Der Zug fährt weiterhin, wann er will.'],
+  rampenlicht: ['Fünf Vorstellungen, fünfmal Applaus. Das Licht weiß jetzt, wo es hingehört.', 'Die Bühne gehört jetzt Dir. Die Kritik schreibst Du am besten gleich mit.'],
+  gegenwind: ['Fünfmal gegen den Wind und nicht umgefallen. Das schafft sonst nur der Zaun.', 'Der Gegenwind gehört jetzt Dir. Ab heute kommt er von Deinen eigenen Leuten.'],
+  ladepark: ['Fünf Gegner entladen, der Akku ist noch grün. So sieht eine Wende aus.', 'Der Ladepark gehört jetzt Dir. Das Kabel ist bestellt.'],
 };
 /** How the camera goes round whoever has won: in a circle, up into the air, or from high above down to them. Each has a shot of the sign before that or after it. */
 const TRIUMPHS: readonly ((low: V3) => Moment[])[] = [

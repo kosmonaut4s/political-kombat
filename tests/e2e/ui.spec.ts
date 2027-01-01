@@ -258,7 +258,7 @@ for (const wide of [false, true]) test(`with larger letters set in the browser e
   }
 });
 
-for (const language of ['de', 'en']) test(`the same with invented names and the wider letters of many computers (${language})`, async ({ page }) => {
+for (const language of ['de', 'en', 'lt', 'ru']) test(`the same with invented names and the wider letters of many computers (${language})`, async ({ page }) => {
   await open(page, { general: { language }, game: { fictional: true } });
   await menu(page);
   await wideFont(page);

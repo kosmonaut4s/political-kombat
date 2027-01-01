@@ -51,7 +51,11 @@ import type { Boarding } from './view/city/Rides';
 import type { Shared } from './view/city/shared';
 import { Below } from './under/Below';
 import { across, doorNear, DOORS, type End, STANDS } from './under/doors';
+import type { Front } from './cinema/news';
+import type { Flash } from './guide/headlines';
 import { type Held, held, hold, lay, LOOKS, seatIn } from './play/cabin';
+import type { Newsdesk } from './view/Newsdesk';
+import type { Aim, Face } from './view/press';
 import { ashore, atDoor, beside, type Climb, climbOn, during, platform, sided } from './play/climb';
 import { type Adrift, type Cab, type CarRide, type DoorRide, type Driven, type Gates, type Host, type HullRide, hasDoor, isBoat, isCar, isHull, isShut, isSky, type KerbRide, type Pillion, type Lent, type Moved, type Moving, type Place, type Pose, type Ride, type SkyRide, type Seat, takesGuests } from './play/seat';
 
@@ -74,6 +78,9 @@ export interface View extends Keeper {
   stage?(at: Stage | null): void;
   /** somebody has won here */
   celebrate?(x: number, z: number): void;
+  /** the walls of lamps, and how they report something about the player, see guide/headlines.ts */
+  readonly fronts?: readonly Front[];
+  report?(news: Flash, aim: (seconds: number) => Aim): void;
   /** the arenas of the city: which of them is fought in, and the frames of that fight; null when it is over */
   readonly arenas?: { fight(id: string | null, pf: number): void };
   /** how far the districts have come back to life, and what stands there because of it */
@@ -192,6 +199,8 @@ export class WorldSession {
   readonly chunks: Chunks;
   /** set by the screen, for admins only */
   cheats = { fly: false, speed: 1, leap: false };
+  /** what a law of the city does to everybody who walks: how many times as fast, and how many times as strong a jump (guide/vote.ts) */
+  gait = { speed: 1, leap: 1 };
   /** a controller asks for their panel; also set by the screen, for admins only */
   onCheats: (() => void) | null = null;
   /** an admin wants to fly or to stop it: three quick jumps, and two to end it */
@@ -218,6 +227,8 @@ export class WorldSession {
   brawl: Brawl | null = null;
   /** what happens in the city for everybody, see view/Fest.ts */
   fest: Fest | null = null;
+  /** tells the walls of lamps what the player has done */
+  press: Newsdesk | null = null;
   /** only there while the world is live: nobody who still waits for it, or is already somewhere else, loses a key to it */
   private input: WorldInput | null = null;
   /** The pointer of the mouse has been given free with the wheel. */
@@ -334,12 +345,16 @@ export class WorldSession {
   async resume(at?: { x: number; z: number; heading: number }): Promise<void> {
     try { if (at) await this.jumpTo(at.x, at.z, at.heading); } finally { this.hold(false); }
   }
+  /** Whether somebody else has the picture. When that ends, a jump that was begun before is given up. */
+  get paused(): boolean { return this.still; }
   /** Seconds the world has been running. */
   get time() { return this.day; }
   /** Seconds by the clock of the server, or of this device for whoever is alone. */
   get now(): number { return this.ahead === null ? Date.now() / 1000 : performance.now() / 1000 + this.ahead; }
   /** From now on the city runs as it does for everybody: `now` is the time of the server in milliseconds. Null: alone, and it just goes on. The message that has come fastest is right. */
   sync(now: number | null) { this.ahead = now === null ? null : Math.max(this.ahead ?? -Infinity, (now - performance.now()) / 1000); this.view.together = now !== null; }
+  /** Where their head is, for the camera of the press. It keeps its distance from a car, and from what flies even more. */
+  get face(): Face { const { x, y, z, heading } = this.mover, sits = !!this.seated || !!this.along, rides = sits && this.seated !== 'bench'; return { x, y: y + (sits ? 1.15 : 1.6 * this.walker.view.body.anim.stature.scale), z, heading, far: this.aboard ? 4 : rides ? 2.6 : 1 }; }
   /** The own figure with its shadow. There is none any more when a film ends because the world has ended. */
   figure(visible: boolean) { const { parent } = this.walker.view.group; if (parent) parent.visible = visible; }
   /** Puts the player on the nearest free place there, once its ground is loaded; false if nobody waits for it any more. Fails where there is none; the player then stays where they are. */
@@ -670,7 +685,7 @@ export class WorldSession {
     const { camera: { facing, high } } = this, asked = input.intent(), away = this.scout?.steers; if (away) this.scout!.reins = { gas: asked.ahead, right: asked.right, up: asked.up, turbo: asked.run }; const { right, ahead, up, run, jump } = this.brawl?.holds || away ? { ...asked, right: 0, ahead: 0, jump: false } : asked; this.goes = !!(right || ahead);
     if (this.course !== null) { const off = Math.atan2(Math.sin(facing - this.course), Math.cos(facing - this.course)); if (!this.goes || Math.abs(off) < 0.01) this.course = null; else if (!high) this.course += off * 0.1; }
     const yaw = this.course ?? facing, s = Math.sin(yaw), c = Math.cos(yaw), { cheats } = this;
-    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed, leap: cheats.leap ? LEAP : 1 }, { mover: me } = this;
+    const wish = { x: s * ahead - c * right, z: c * ahead + s * right, run, jump, speed: cheats.speed * this.gait.speed, leap: (cheats.leap ? LEAP : 1) * this.gait.leap }, { mover: me } = this;
     // in a jump nothing is gathered, and nothing is lost
     if (!run || !this.goes || me.grounded || !this.light) this.light = glide(this.light, run && this.goes && me.grounded && !this.seat && !cheats.fly && !this.brawl?.active && onLine(this.ground.kerb(me.x, me.z)) && !calm(me.x, me.z) && (this.view.districts?.at(me.x, me.z, 'strom') ?? 1) > LIT);
     if (run && !this.seat) wish.speed *= lifted(this.light);

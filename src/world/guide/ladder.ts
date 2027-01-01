@@ -11,7 +11,7 @@ import { JOB_KINDS, type JobKind, JOBS } from './jobs';
 /** Where each kind of job can be had at any time: on the pavement, away from everything else that has a button. tests/unit/ladder.test.ts holds them against the city. */
 export const DESKS: Readonly<Record<JobKind, { x: number; z: number }>> = {
   parcel: { x: 35, z: 319 }, race: { x: -300, z: 112 }, sign: { x: -159, z: 1072.5 }, lost: { x: 642.5, z: -1.5 }, photo: { x: 1294.5, z: 121.5 },
-  rally: { x: 597.5, z: 898.5 }, taxi: { x: -590, z: -535 }, drift: { x: -1948, z: 511 }, drone: { x: 865, z: 2294 }, clues: { x: 1634, z: -501.5 },
+  rally: { x: 597.5, z: 898.5 }, taxi: { x: -590, z: -535 }, drift: { x: -1948, z: 511 }, drone: { x: 865, z: 2294 }, clues: { x: 1634, z: -501.5 }, deal: { x: -568, z: -141 },
 };
 const CLIP = 'M5 4h4V2h6v2h4v18H5z M8 9v1.800h8V9z M8 13v1.800h8V13z M8 17v1.800h5V17z', FOLDER = 'M3 5h6.500l2 2.500H21V19.500H3z M7 11.500v1.800h10v-1.800z', QUERY = 'M7.600 8.600a4.400 4.400 0 1 1 6.200 4c-.4.2-.6.500-.6 1v1.200h-2.400v-1.300c0-1.500.9-2.500 2.100-3A2 2 0 1 0 10 8.600z M10.800 16.800h2.400v2.600h-2.400z';
 export const TASK_MARKS: readonly Mark[] = JOB_KINDS.map((kind) => ({ id: `auftrag-${kind}`, layer: 'tasks', ...DESKS[kind], title: JOBS[kind].name, text: JOBS[kind].say, calm: false, icon: CLIP }));
@@ -23,7 +23,8 @@ const count = (all: readonly { id: string }[], had: readonly string[]) => all.fi
 export const PARTS = [
   { layer: 'rivals', share: 30, all: RIVALS.length, n: (d: Done) => count(RIVALS, d.beaten) },
   { layer: 'arenas', share: 20, all: ARENAS.length * 5, n: (d: Done) => ARENAS.reduce((n, a) => n + Math.min(5, d.arenas[a.id]?.wins ?? 0), 0) },
-  { layer: 'tasks', share: 15, all: JOB_KINDS.length, n: (d: Done) => d.done.length },
+  // one more came later: whoever had all of them keeps their hundred per cent, so one of them may be left out
+  { layer: 'tasks', share: 15, all: JOB_KINDS.length - 1, n: (d: Done) => Math.min(JOB_KINDS.length - 1, d.done.length) },
   { layer: 'places', share: 15, all: OPEN.length, n: (d: Done) => count(OPEN, d.seen) },
   { layer: 'roofs', share: 5, all: ROOFS.length, n: (d: Done) => count(ROOF_MARKS, d.seen) },
   { layer: 'files', share: 7, all: FILES.length, n: (d: Done) => count(FILES, d.found) },
@@ -33,7 +34,7 @@ export const percentOf = (d: Done): number => Math.floor(PARTS.reduce((s, p) => 
 
 /** From how many per cent on somebody is what, and what opens for them with it. The memorials are always there. */
 export const STEPS: readonly { at: number; name: string; opens: readonly string[] }[] = [
-  { at: 0, name: 'Zugezogen', opens: ['gate', 'reichstag', 'kanzleramt', 'potsdamer', 'friedrichstrasse', 'alexanderplatz', 'arena-plenum', 'arena-sparpaket', 'dach-zwanglos', 'auftrag-parcel', 'auftrag-race', 'auftrag-sign'] },
+  { at: 0, name: 'Zugezogen', opens: ['gate', 'reichstag', 'kanzleramt', 'potsdamer', 'friedrichstrasse', 'alexanderplatz', 'arena-plenum', 'arena-sparpaket', 'dach-zwanglos', 'auftrag-parcel', 'auftrag-race', 'auftrag-sign', 'auftrag-deal'] },
   { at: 3, name: 'Praktikum', opens: ['gendarmenmarkt', 'auftrag-lost', 'dach-haushaltsloch'] },
   { at: 6, name: 'Sachbearbeitung', opens: ['museumsinsel', 'hkw', 'arena-aktenregen', 'auftrag-photo'] },
   { at: 10, name: 'Referat', opens: ['hauptbahnhof', 'arena-gleis-null', 'dach-hauptbahnhof', 'auftrag-taxi'] },

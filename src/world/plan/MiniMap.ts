@@ -1,6 +1,7 @@
 import { type Atlas, OUTSIDE, type Pen, type Sheet, work } from './Atlas';
 import { face } from './faces';
 import type { Kind } from '../guide/fests';
+import { metres, north } from '@/i18n';
 import { ARROW, FEST_ICONS, type Layer, LOCK } from './marks';
 import type { Sign } from '../guide/ladder';
 import { FLIGHTS, inRoom, ROOMS, STAIR } from '../under/area';
@@ -28,7 +29,7 @@ export class MiniMap {
   private signs: { x: number; z: number; layer: Layer; locked: boolean; path: Path2D }[] = [];
   private readonly paths = new Map<string, Path2D>();
   private readonly arrow = new Path2D(ARROW);
-  private readonly fests = { pig: new Path2D(FEST_ICONS.pig), files: new Path2D(FEST_ICONS.files), bear: new Path2D(FEST_ICONS.bear) };
+  private readonly fests = { pig: new Path2D(FEST_ICONS.pig), files: new Path2D(FEST_ICONS.files), bear: new Path2D(FEST_ICONS.bear), vote: new Path2D(FEST_ICONS.vote), hole: new Path2D(FEST_ICONS.hole) };
   private w = 0;
   private h = 0;
   /** pixels for a metre, and metres from whoever plays to the corner of the map that is furthest away */
@@ -147,13 +148,13 @@ export class MiniMap {
       const dx = (goal.x - x) * zoom, dz = (goal.z - z) * zoom, at = atRim(dx * cos - dz * sin, dx * sin + dz * cos, rim);
       c.lineWidth = 3; c.strokeStyle = NORTH; disc(at.x, at.y, 9 + Math.sin(time / 180) * 2); c.stroke(); c.fillStyle = NORTH; disc(at.x, at.y, 3.5); c.fill();
       // and how far it is, in the free corner
-      const says = `${Math.round(Math.hypot(goal.x - x, goal.z - z))} m`;
+      const says = metres(Math.hypot(goal.x - x, goal.z - z));
       c.font = `700 ${h < 110 ? 11 : 14}px ${FONT}`; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = 'rgb(7 5 15 / 0.9)'; c.strokeText(says, -side + 7, down - 7); c.fillText(says, -side + 7, down - 7);
     }
 
     const { x: nx, y: ny } = atRim(sin * 1e4, -cos * 1e4, { side: side - 1, up: up - 1, down: down - 1 });
     c.fillStyle = '#0b0818'; c.beginPath(); c.moveTo(nx, ny - 10); c.lineTo(nx + 10, ny); c.lineTo(nx, ny + 10); c.lineTo(nx - 10, ny); c.closePath(); c.fill(); c.lineWidth = 1.2; c.strokeStyle = NORTH; c.stroke();
-    c.fillStyle = NORTH; c.font = `800 11px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', nx, ny + 0.8);
+    c.fillStyle = NORTH; c.font = `800 11px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(north(), nx, ny + 0.8);
 
     c.save(); c.rotate(yaw - heading); c.scale(big, big); c.translate(-12, -13.5);
     c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#0b0818'; c.stroke(this.arrow); c.fillStyle = NORTH; c.fill(this.arrow);
