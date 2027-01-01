@@ -92,7 +92,7 @@ struct PkWin {
   bool door;     // the entrance
 };`;
 const FRAG_HEAD = /* glsl */`
-${GLOW_GLSL}${TENT_GLSL}${LIFE_GLSL}${WAKE_GLSL}
+${GLOW_GLSL}${LIFE_GLSL}${TENT_GLSL}${WAKE_GLSL}
 uniform sampler2D uGrain; uniform float uTime, uCalm; uniform vec3 uNeon[ ${NEON.length} ];
 varying vec4 vAt; varying vec3 vRay;
 flat varying vec4 vGrid, vWall, vHouse, vRnd; flat varying vec3 vTone, vOut; flat varying vec4 vForm; flat varying int vBits;

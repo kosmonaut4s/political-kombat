@@ -14,11 +14,31 @@
 * **Eine Haustür je Haus:** Nebeneingänge stehen mindestens 14 m auseinander, Schuppen haben Rolltore, Terrassenmauern keine Tür
 * **Licht im Haus statt davor:** Lichtbilder über die ganze Front nur noch an einzelnen Häusern, sonst verstecktes Licht hinter Gesimsen und in Fugen. Lichtrahmen nur noch um einen Teil der Schaufenster
 * **Behoben:** An Häusern mit gerader Fensterzahl hing das Vordach ein Fenster neben der Tür
-
-## 0.19.1 – in Arbeit
-
+* **Die Lichtlinie am Bordstein hat drei Aufgaben:** Sie zeigt den Weg (grün, mit Lichtern, die zum Ziel laufen; ohne Ziel zur nächsten Stelle, die noch dunkel ist, bis 320 m), sie pocht rot im Umkreis von 34 m um einen Gegner, den man noch nicht besiegt hat, und sie macht Läufer schneller: nach einer Sekunde auf der Linie bis zu 45 %. Nur zu Fuß, nur wo die Stadt Strom hat, nicht an Orten der Stille
+* **Neuer Boden:** Asphalt, Mosaik, Großsteinpflaster, Abrieb und Metallplatten aus fünf freien Fotomaterialien (CC0, 2,9 MB auf HOCH und ULTRA, sonst 1,1 MB), berechnet wie bisher, wenn ein Bild fehlt. Kopfsteinpflaster in kleinen Straßen und unter aufgebrochenem Asphalt
+* **Technik im Boden:** Metallmodule mit Licht von unten, Leuchtsteine im Bordstein, Lichtpunkte in den Fahrbahnstrichen (ab MITTEL)
+* **Minikarte neu:** quer und größer, am Computer unten rechts, am Handy oben rechts über den Daumenknöpfen. Blickfeld, 50-Meter-Raster, Ringe bei 50 und 100 m, Himmelsrichtungen am Rahmen, Meter bis zum Ziel. Alle Ebenen und Filter bleiben
 * **Grafikstufe in Berlin wechseln, ohne dass das Bild steht:** Von „Niedrig“ auf eine höhere Stufe brauchen Straßen, Häuser und Figuren neue Shader, weil Schatten und Lichter dazukommen. Bisher entstanden alle in einem einzigen Bild. Jetzt erscheint die Stadt von oben wie beim Laden, bis alles bereit ist, und man steht danach da, wo man war. Bei einem Kampf oder Film bleibt alles, wie es war
 * **Schaufenster werden scharf:** Wer mit „Niedrig“ geladen hat und höher stellt, bekommt die Bilder der Läden sofort in voller Größe statt erst beim nächsten Besuch
+* **Figuren der Lichtgeschichte neu gebaut:** Laterne Nummer 1826, die Hauptsicherung und Herr Lampe vom Amt für Licht stehen jetzt fast realistisch in Berlin: Gusseisen mit Patina, dickes schmutziges Glas, Messing, Porzellan mit Haarrissen, Strick, Leder und Tweed, dazu sichtbare Technik wie Kabel, Gelenke, Druckanzeige und Funkkasten. Die Flamme und der Glühfaden beleuchten die Figur von innen
+* **Sie leben:** Schritte mit Gewicht, ohne zu rutschen, federnde Knie und Koffer, Augen mit Blende und Lidern, Brauen, Bart und Mund. Sie sehen an, wer gerade spricht, und wer auf der Karte redet, bewegt den Mund. Am Schalter stempelt ein Beamter mit Lampenkopf
+* Nah und fern je ein Modell, auf NIEDRIG mit kleineren Bildern. Das Ladebild wartet auf die Figuren, die in der Nähe stehen, und auf die Modelle der noch offenen Kapitel; die Bilder werden neben der Seite entpackt
+* Sprechblasen der Figuren füllen nicht mehr den Bildschirm, wenn jemand direkt vor der Kamera spricht.
+* Der Lichtschein am Stromkasten der Geschichte hat auf Tür und Dach keine harte Kante mehr
+* **Weltzeituhr nach echtem Vorbild:** Neu gebaut in Blender nach Fotos des Originals von Erich John: Säule mit vier kleinen Uhren, Trommel mit 24 Feldern, gebürstetes Aluminium mit eingeätzter Weltkarte und 152 ausgeschnittenen Städtenamen, Stundenring aus farbigem Email mit goldenen Ziffern, Drahtkugel mit Planeten, Windrose im Pflaster. Der Ring zeigt die echte Zeit in allen Zonen, Sommerzeit wie in Berlin
+* **Erde aus Licht:** Über der Uhr schwebt eine Weltkugel aus bis zu 16 384 Lichtpunkten mit genauen Küsten nach Natural Earth, echtem Tag, echter Nacht, Städten, Lichtbögen und einem Band mit 24 Städten und ihrer Uhrzeit. Sie neigt sich jedem Betrachter zu
+* **Große Show alle fünf Minuten**, für alle zur gleichen Zeit: Countdown, 13 Wahrzeichen, Strahlen aus allen Feldern, Windrose über den Platz. Zur vollen Stunde die Stadt, in der ein neuer Tag beginnt, in der Silvesternacht mit Jahreszahl und Feuerwerk. Mit reduzierter Bewegung eine ruhige Fassung
+* **Weltzeituhr fragen** mit E an der Säule: Stadt für Stadt mit Uhrzeit
+* **Uhrwerk aufziehen** weckt alles: Vorher steht die Uhr auf fünf vor zwölf, und das Hologramm stottert
+* **Deine Lichtspur (zuerst nur am Alexanderplatz):** Wo jemand läuft, fährt oder tiefer als 40 m fliegt, geht die Stadt rechts und links von selbst ins Licht und bleibt es. Kostenlos, endlos, jeder mit eigenem Stand. Der Stand steht als kleines Raster von 12,5 m im Spielstand (höchstens 200 Zeichen je Viertel) und wird zwischen Geräten zusammengeführt
+* **Spur aus Code:** Zeichen, Leiterbahnen und Raster laufen vom Weg aus über den Boden und klettern an allem hoch, was dort steht. Erst das Muster, dann das fertige Objekt mit Licht. Gerechnet in einem Durchgang über dem fertigen Bild, nur solange eine Spur zu sehen ist
+* **Es steigert sich:** Fünf Stufen, je länger jemand am Stück auf neuem Boden unterwegs ist. Reichweite, Tempo, Farben, Klang und Lichtstöße wachsen mit, auf der höchsten Stufe mit Suchscheinwerfern und Feuerwerk
+* **Lichtshows:** Weltzeituhr, Brunnen, Bühne, Arena und Markt bekommen ihre Show zurück, wenn jemand dort ankommt. Ist das Viertel zu 90 % erkundet, kommt der Rest von selbst, und der ganze Platz feiert
+* **Zweites Viertel: Potsdamer Platz und Leipziger Platz.** Dunkel, weil Rot, Gelb und Grün in der Ampel über den Haushalt streiten. 14 Stellen, fünf Lichtshows, dieselben sieben Bereiche, eigene Farben (Rot, Gelb, Grün) für Spur, Wellen, Funken und Strahlen, eigene Zeichen in der Spur (§ % €, JEIN, HAUSHALT). Bär, Laser, Zeltdach, Lichtbrunnen und Bodenlinien schlafen, bis sie geweckt werden. Das Mahnmal im Norden liegt außerhalb und bleibt hell und ruhig. Wer den Alexanderplatz schon hell hat, behält ihn. Die Geschichte vom Licht führt am Ende dorthin. Einmal 100 Credits, geprüft vom Server
+* **Die erste Ampel Berlins** ist neu in Blender gebaut (`tools/signal`): Granitsockel, genietetes Blech, Tür, fünf Uhren mit gehenden Zeigern, Kabine mit drei Hebeln, 15 Lichter mit Blenden, Kupferdach. Kaputt reden die drei Farben durcheinander und die Uhren stehen auf fünf vor zwölf, repariert schaltet sie im Takt. 1,8 MB, geladen nur in der Nähe. Man läuft auch nicht mehr durch sie hindurch
+* **Höhepunkt am Potsdamer Platz:** Bei 14 von 14 steigt eine 58 m hohe Ampel aus Licht über den Turm, geht von Rot über Gelb auf Grün, zerspringt und regnet herab, während der Code über das ganze Viertel läuft. Mit reduzierter Bewegung langsam und ohne Zerspringen
+* **Anzeige:** Karte, Minikarte, „Dein Licht“ und „Dein Berlin“ zeigen, was erkundet ist
+* **Ruhig, wo es ruhig sein soll:** An Orten der Stille keine Muster und keine Show. Mit reduzierter Bewegung nur ein warmer Schimmer ohne Wackeln
 
 ## 0.19.0 – 1. Januar 2027
 

@@ -65,7 +65,7 @@ export class RevivalWorks {
       }
       this.net = netLook(this.s, this.lamps); this.front = new Scaffold(BAYS, kit, { own: look, raw: look }, this.net, this.s.q.detail ? 24 : 13, this.s.q.shadow > 0); this.s.world.add(this.front.group);
       this.kit = kit;
-    } catch (e) { console.error('Alexanderplatz: Modelle fehlen', e); }
+    } catch (e) { console.error('Baustellen: Modelle fehlen', e); }
   }
 
   /** `at`: where each site stands and how far it has grown (w); 0 is away. */
@@ -91,7 +91,7 @@ export class RevivalWorks {
   }
   /** The tower with floodlights lights up what stands around it. */
   private shine(at: readonly Vector4[]) {
-    let n = 0; for (const { item, i } of this.items) if (item.name === 'lights' && n < LAMPS) {
+    let n = 0; this.pool.material.uniforms.uOn.value = 0; for (const { item, i } of this.items) if (item.name === 'lights' && at[i].w > 0) {
       const v = at[i], m = this.m.compose(this.v.set(v.x, v.y, v.z), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), this.yards[i].turn), new Vector3(1, 1, 1)).multiply(item.at);
       this.lamps.uLampAt.value[n].set(...new Vector3(0, 3.7, 0.4).applyMatrix4(m).toArray(), v.w > 0.9 ? 3 : 0); this.lamps.uLampWay.value[n].set(...new Vector3(0, -0.6, 0.8).transformDirection(m).toArray(), 0.1); this.lamps.uLampHue.value[n].setRGB(...WHITE); n++;
       this.pool.position.setFromMatrixPosition(m); this.pool.rotation.y = this.yards[i].turn - Math.PI / 2; this.pool.material.uniforms.uOn.value = Math.max(0, v.w * 5 - 4);
@@ -99,6 +99,7 @@ export class RevivalWorks {
     // and the lowest of those that hang on the scaffold what is behind them
     const up = at[this.yards.findIndex((y) => y.kind === 'front')].w > 0.9, way = new Vector3(0, -0.6, 0.8).applyAxisAngle(new Vector3(0, 1, 0), SCAFFOLD.turn);
     for (const { at: p } of this.front!.spots.filter((l) => l.at.y < 9).slice(0, LAMPS - n)) { this.lamps.uLampAt.value[n].set(p.x, p.y + SCAFFOLD.y, p.z, up ? 1.8 : 0); this.lamps.uLampWay.value[n].set(...way.toArray(), 0.35); this.lamps.uLampHue.value[n].setRGB(...WHITE); n++; }
+    for (; n < LAMPS; n++) this.lamps.uLampAt.value[n].w = 0;
   }
   dispose() { this.gone = true; this.pool.removeFromParent(); this.pool.geometry.dispose(); this.pool.material.dispose(); for (const m of this.made.values()) { m.removeFromParent(); m.dispose(); m.geometry.dispose(); } this.look?.dispose(); this.net?.dispose(); this.front?.group.removeFromParent(); this.front?.group.traverse((o) => { if ((o as InstancedMesh).isInstancedMesh) { (o as InstancedMesh).geometry.dispose(); (o as InstancedMesh).dispose(); } }); this.kit?.sheets.own.forEach((t) => t.dispose()); this.made.clear(); }
 }

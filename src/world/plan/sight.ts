@@ -32,10 +32,12 @@ export function approach(from: Sight, to: Sight, k: number): Sight {
   return { x: from.x + (to.x - from.x) * u, z: from.z + (to.z - from.z) * u, zoom };
 }
 
-/** On a round map something is shown where it is, or at the rim in its direction. */
-export function atRim(x: number, y: number, r: number): { x: number; y: number; far: boolean } {
-  const d = Math.hypot(x, y);
-  return d > r ? { x: (x / d) * r, y: (y / d) * r, far: true } : { x, y, far: false };
+/** How far the rim of the small map is from whoever stands on it: to each side, up and down. */
+export interface Rim { side: number; up: number; down: number }
+/** On the small map something is shown where it is, or at the rim in its direction. */
+export function atRim(x: number, y: number, { side, up, down }: Rim): { x: number; y: number; far: boolean } {
+  const k = Math.max(Math.abs(x) / side, y < 0 ? -y / up : y / down);
+  return k > 1 ? { x: x / k, y: y / k, far: true } : { x, y, far: false };
 }
 /** The longest round distance that is not wider than this many pixels. */
 export const roundLength = (zoom: number, most: number): number => [1000, 500, 200, 100, 50, 20].find((m) => m * zoom <= most) ?? 10;
