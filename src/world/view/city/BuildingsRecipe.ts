@@ -74,7 +74,7 @@ export const RECIPES: Record<keyof typeof LOOK, Recipe> = {
     walls: [['#9b9da0', 'concrete'], ['#baa986', 'gravel'], ['#8e684a', 'render'], ['#cdcfcc', 'gravel'], ['#dfc370', 'rough'], ['#98c492', 'rough'], ['#82a0c0', 'rough'], ['#d99a7c', 'rough']],
     // as it is; a ribbon from end to end; small square holes; wide ones in dark bands
     ways: [[0, 0, -1, BARS * BAR.one], [-0.14, 1.35, 1, BARS * BAR.three], [1.2, 1.3, 1, 0], [2.4, 1.5, 0.85, ACROSS + BARS * BAR.three]],
-    made: ['gravel', 'concrete', 'sheet', 'sheet'], relief: [0, 0, 0, 0], crown: [0, 0, 0, 0], cyber: [0.25, 0.35, 0.5, 0.07],
+    made: ['gravel', 'concrete', 'sheet', 'sheet'], relief: [0.06, 0.02, 0.02, 0.07], crown: [0, 0, 0, 0], cyber: [0.25, 0.35, 0.5, 0.07],
   },
   // what holds the glass: graphite, steel blue, bronze, silver, bottle green, copper, teal, warm grey
   glass: {

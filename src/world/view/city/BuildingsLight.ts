@@ -86,7 +86,7 @@ void ltParts( int matter, vec2 at, vec2 w, vec3 base, inout vec3 glow ) {
 void ltPart( int matter, vec2 at, vec2 w, inout vec3 base, inout vec3 glow ) {
   vec3 own = ltOwn(); vec4 hue = ltHue( own.y ); vec3 c = hue.rgb * hue.a; float light;
   base = vec3( 0.03, 0.03, 0.036 );
-  if ( matter == ${FIN} ) light = 1.1 + ( 1.0 - uCalm ) * exp( - 6.0 * fract( at.y / 44.0 - uTime * 0.13 + own.y ) ); // a blade that shines, and the swell of the lines runs up it
+  if ( matter == ${FIN} ) light = 0.42 + 0.8 * ( 1.0 - uCalm ) * exp( - 6.0 * fract( at.y / 44.0 - uTime * 0.13 + own.y ) ); // a blade that shines, and the swell of the lines runs up it
   else if ( matter == ${PORCH} ) light = vOut.y < -0.5 ? 0.9 + 1.1 * joint( at.x - 0.475, 0.95, 0.5, w.x ) : vOut.y > 0.5 ? 0.0 : 1.8 * within( at.y - 3.25, 0.03, w.y ); // panels of light below it, a line along its edge
   else {
     // slats that are lit from below, with a line at their foot; or the points of a crown, outlined, with a glimmer in them
@@ -110,7 +110,7 @@ export const ltExtra: Extra = {
     // the bays and the ground floor as BuildingsShape and the shader count them
     const f = FORM[look], t = ((seed >> 5) & 31) / 31, ground = f[4] * (0.94 + 0.12 * t), n = Math.max(1, Math.floor(wide / (f[0] * (0.88 + 0.3 * t)) + 0.4)), bay = wide / n;
     // fins of light up the front of one new house in four, where no sign hangs
-    if (look >= LOOK.slab && look !== LOOK.state && chance(seed, 313) < 0.12) for (let c = bay < 2 ? 4 : 2; c < n; c += bay < 2 ? 4 : 2) { const x = c * bay, y = foot + Math.max(low, ground) + 0.3; if (x > a + 0.3 && x < b - 0.3 && !hides(true, x - 1, x + 1, y) && !hides(false, x - 0.3, x + 0.3, y)) out.box(p, h, FIN, ENDS, x - 0.06, x + 0.06, y, foot + eaves - 0.6, 0, 0.5); }
+    if (look >= LOOK.slab && look !== LOOK.state && chance(seed, 313) < 0.12) for (let c = bay < 2 ? 4 : 2; c < n; c += bay < 2 ? 4 : 2) { const x = c * bay, y = foot + Math.max(low, ground) + 0.3; if (x > a + 0.3 && x < b - 0.3 && !hides(true, x - 1, x + 1, y) && !hides(false, x - 0.3, x + 0.3, y)) out.box(p, h, FIN, ENDS, x - 0.035, x + 0.035, y, foot + eaves - 0.6, 0, 0.26); }
     // a canopy with light below it over the entrance of six houses of state and culture in ten; the door is in the middle bay
     if (look >= LOOK.state && front && low < 1.5 && chance(seed, 317) < 0.6) { const x = (Math.floor(n / 2) + 0.5) * bay; if (x - 1.9 >= a && x + 1.9 <= b && !hides(false, x - 2, x + 2, foot + 2.5, foot + 4.5) && !hides(true, x - 2.5, x + 2.5, foot + 2.5, foot + 4.5)) out.box(p, h, PORCH, ALL, x - 1.9, x + 1.9, foot + 3.2, foot + 3.42, 0, 1.7); }
   },

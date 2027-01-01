@@ -269,7 +269,7 @@ const FRAG = /* glsl */`
     // windows
     bool fits = ! edge && ( look == ${LOOK.glass} || vWall.x > 1.2 && ! has( ${BLIND} ) ), open = fits && level >= 0.0 && level < floors;
     bool door = false;
-    if ( ! shops && y < ground && ground < eaves ) { level = -1.0; in2.y = y - 0.55; open = fits; door = fits && has( ${FRONT} ) && vWall.z < 1.5 && vWall.x > 7.0 && look != ${LOOK.plain} && col == floor( vWall.x / bay * 0.5 ); }
+    if ( ! shops && y < ground && ground < eaves ) { level = -1.0; in2.y = y - 0.55; open = fits; door = fits && has( ${FRONT} ) && vWall.z < 1.5 && vWall.x > 7.0 && look != ${LOOK.plain} && col == floor( vWall.x / bay * 0.5 + 0.01 ); } // the middle bay, and of an even number the right one of the two, as porch and door frame have it
     vec2 half2 = vGrid.zw, mid = vec2( 0.0, vForm.z + half2.y ), size = half2; float depth = vForm.y * near; bool shop = false;
     if ( low ) {
       // shop fronts are wider than the bays above them

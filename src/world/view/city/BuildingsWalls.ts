@@ -149,6 +149,8 @@ vec3 wlWall( PkWall F, vec3 base ) {
     // insulation under new render hides the joints of the renovated ones
     if ( pick < 3.5 ) base *= ( 1.0 - 0.6 * max( wlFloor( F, 0.025 ), wlPier( F, 0.025 ) ) ) * ( 1.0 - 0.3 * g.b * ( 1.0 - smoothstep( 0.0, 1.0, in2.y / storey ) ) );
     #ifndef PLAIN
+    // the joints are as wide as two fingers, and the edges of the slabs beside them catch the light
+    if ( pick < 3.5 ) base *= 1.0 + 1.2 * wlLip( y - ground, storey, 0.06, w.y ) - 0.8 * wlLip( at.x, bay, 0.06, w.x );
     // small glazed tiles
     if ( pick == 2.0 ) base *= 1.0 - 0.4 * near * max( joint( at.x, 0.15, 0.015, w.x ), joint( y, 0.15, 0.015, w.y ) );
     #endif
