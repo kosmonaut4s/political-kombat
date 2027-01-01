@@ -38,6 +38,8 @@ for (const [language, ...words] of [['en', 'UNDER REVIEW.', 'WE DO NOTHING.'], [
   const errors = await open(page, { general: { language } }, { path: '#/berlin', shows: 'world' }), said = () => page.evaluate(() => [...(window as unknown as { __said: Set<string> }).__said]); await worldLive(page);
   // one from the stalls and one from the walls of lamps; the shops are written letter by letter, and would report an error if they had no room
   for (const text of words) await expect.poll(said, { timeout: 30_000 * SLOW }).toContain(text);
-  expect((await said()).filter((t) => t.length > 1 && t !== 'DÖNER' && /[äöüÄÖÜß]|\b(der|die|das|nicht|bitte)\b/i.test(t))).toEqual([]);
+  // a station keeps its name in every language
+  const names = ['DÖNER', 'Friedrichstraße', 'Kochstraße', 'Wilhelmstraße', 'Märkisches Museum', 'Klosterstraße'];
+  expect((await said()).filter((t) => t.length > 1 && !names.includes(t) && /[äöüÄÖÜß]|\b(der|die|das|nicht|bitte)\b/i.test(t))).toEqual([]);
   expect(errors).toEqual([]);
 });
