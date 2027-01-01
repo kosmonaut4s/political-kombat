@@ -82,8 +82,8 @@ export function rigOf(parts: readonly string[], boxOf: (name: string) => readonl
       const start = m?.at ?? wheel!.at, takes = m?.takes ?? WHEEL.takes, k = whole ? 1 : hold((s.morph - start) / takes), home = start + takes, since = whole ? -1 : (s.way < 0 ? home - s.morph : s.morph - home) * seconds, flash = since < 0 || uStill.value ? 0 : Math.exp(-since * 7);
       if (wheel) {
         // it rolls out of the robot lying flat, stands up where it belongs, and lies down again to fly
-        const out_ = glide(k / 0.7), up = swing((k - 0.45) / 0.5), flat = Math.max(1 - up, s.lift), { side, front } = wheel, tuck = 0.12 * s.lift;
-        at.set(hinge.x * (0.3 + 0.7 * out_) - side * tuck, hinge.y + (0.06 * s.lift - 0.12 * (1 - out_)), hinge.z * (0.22 + 0.78 * out_)); q.setFromEuler(lie.set(0, 0, -side * flat * Math.PI / 2, 'XYZ')); size.setScalar(0.5 + 0.5 * out_);
+        const out_ = glide(k / 0.7), up = swing((k - 0.45) / 0.5), flat = Math.max(1 - up, s.lift), { side, front } = wheel, aside = 0.07 * s.lift;
+        at.set(hinge.x * (0.3 + 0.7 * out_) + side * aside, hinge.y - 0.1 * s.lift - 0.12 * (1 - out_), hinge.z * (0.22 + 0.78 * out_)); q.setFromEuler(lie.set(0, 0, -side * flat * Math.PI / 2, 'XYZ')); size.setScalar(0.5 + 0.5 * out_);
         one.compose(at, q, size); q.setFromAxisAngle(at.set(1, 0, 0), side * front * (1 - out_) * 5 + side * s.spin); one.multiply(back.makeRotationFromQuaternion(q));
         write(out, o, one.premultiply(car), Math.min(1, k * 5), flash, k, since); return;
       }

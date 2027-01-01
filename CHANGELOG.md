@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.20.0 – in Arbeit
+
+* **Neues Robotertaxi:** Ein echtes Auto statt des alten Taxis, nach dem freien Modell „Car Concept“ (CC BY 4.0) ohne dessen Logos: Perlmuttlack, Kohlefaser, spiegelndes Glas, Innenraum mit Ledersitzen, Lichtlinien an jeder Fuge, Schachbrettband, Augen des Roboters im Kühler und im Armaturenbrett. Türen öffnen sich nach oben, sobald jemand herankommt. Im Flug liegen die Räder flach und blasen, die Scheiben werden dunkel, hinten steht BESETZT. Dachzeichen und Laufschrift sind ein Hologramm und drehen sich zu jedem, der hinsieht
+* **Verwandlung in 38 Platten:** Boden, Räder, Sitze, Türen, Haube, Dach und Scheiben schieben, klappen und rasten einzeln ein, mit Lichtkante, Blitz und Funken. Ein Umriss aus Licht läuft voraus, am Boden zeichnet sich der Grundriss, Staub weht weg, am Ende läuft der Lack von vorn nach hinten darüber. Alles folgt aus einer einzigen Zahl, deshalb sehen Mitspieler dasselbe und der Rückweg ist derselbe rückwärts. Mit reduzierter Bewegung ohne Blitze, Funken und Flackern
+* **Aufwand:** ein Zeichenaufruf für die Karosserie, einer für das Glas, einer für das Licht, ab 26 m Entfernung ein Drittel der Dreiecke. „Niedrig“ lädt nur die einfache Form (217 KB). Ablauf, Preise, Mitfliegen und Server sind unverändert
+
 ## 0.19.1 – in Arbeit
 
 * **Grafikstufe in Berlin wechseln, ohne dass das Bild steht:** Von „Niedrig“ auf eine höhere Stufe brauchen Straßen, Häuser und Figuren neue Shader, weil Schatten und Lichter dazukommen. Bisher entstanden alle in einem einzigen Bild. Jetzt erscheint die Stadt von oben wie beim Laden, bis alles bereit ist, und man steht danach da, wo man war. Bei einem Kampf oder Film bleibt alles, wie es war

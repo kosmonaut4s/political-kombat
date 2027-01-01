@@ -7,6 +7,15 @@ export interface News { version: string; title: string; points: readonly string[
 
 export const NEWS: readonly News[] = [
   {
+    version: '0.20.0', title: 'Roboter bei der Arbeit',
+    points: [
+      'Das Robotertaxi ist ein neues Auto: weißer Perlmuttlack, Flügeltüren, Glas, in dem sich die Stadt spiegelt, und ein echter Innenraum mit Ledersitzen. Der Roboter bleibt darin zu Hause: Seine Augen blinzeln vorn aus dem Kühler und aus dem Armaturenbrett.',
+      'Aus 38 Platten wird ein Taxi: Zuerst zeichnet der Roboter den Umriss aus Licht auf den Boden. Dann schieben sich Boden, Räder, Sitze, Heck und Front heraus, die Türen schwingen von oben herab, und der Lack läuft von vorn nach hinten darüber. Jede Platte rastet mit Funken ein. Alle Mitspieler sehen dasselbe.',
+      'Im Flug klappen die Räder flach und werden zu leuchtenden Triebwerken. Auf dem Dach steht TAXI als Hologramm, darum läuft eine Schrift mit den Versprechen vom Amt für Fortbewegung. Wer einsteigt, fährt hinter dunklem Glas: Hinten steht dann BESETZT.',
+    ],
+    places: [],
+  },
+  {
     version: '0.19.0', title: 'Berlin lebt wieder',
     points: [
       'Der Alexanderplatz ist dunkel, leer und kaputt, und Du bringst ihn zurück ins Licht, auch allein und in wenigen Minuten. 14 Stellen warten auf Dich. Was Du reparierst, bleibt für Dich hell, und jeder sieht seinen eigenen Fortschritt.',

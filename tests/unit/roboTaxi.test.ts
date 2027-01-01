@@ -20,7 +20,7 @@ describe('the robot taxi', () => {
       for (let t = 0; t < index.length; t += 3) { const [a, b, c] = index.subarray(t, t + 3); seen = Math.max(seen, a, b, c); expect(rows[a * 11 + 3] === rows[b * 11 + 3] && rows[b * 11 + 3] === rows[c * 11 + 3] && (rows[a * 11 + 4] === KIND.glass) === t >= solid).toBe(true); }
       expect(seen).toBe(n - 1);
     }
-    expect(near.levels[0].index.length / 3).toBeLessThan(75000); expect(mid.levels[0].index.length / 3).toBeLessThan(21000);
+    expect(near.levels[0].index.length / 3).toBeLessThan(75000); expect(mid.levels[0].index.length / 3).toBeLessThan(24000);
   });
   it('stands on four wheels, and their outer side looks out on both sides', () => {
     const { solid } = shapeTaxi(mid, mid.levels[0], 1), { position, aWhat, aLie } = solid.attributes, out = pose({}), low = new Map<string, number>(), outer = new Map<string, number>();

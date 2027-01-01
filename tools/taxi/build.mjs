@@ -19,7 +19,7 @@ const MATS = { 0: ['works', 4, 4], 1: ['glass'], 2: ['black'], 3: ['hide', 200, 
 /** Logos, and what nobody ever sees. */
 const DROP = /License|Emblem|WheelFront|WheelRearR|Pedal|Engine|InteriorSteeringHandle/;
 /** Share of the triangles that stay, near and for everybody else. */
-const KEEP = [[/Wipers$/, 0.02, 0.008], [/Rim$/, 0.17, 0.05], [/BrakePad/, 0.1, 0.03], [/BodyHood$|BodyRearPanelsColor1|BodyPillars/, 0.62, 0.17], [/BodyPanelsColor2/, 0.42, 0.12], [/BodyDoor.Color/, 0.8, 0.22], [/Mirror|Handle/, 0.35, 0.12], [/Windshield$|Window|RoofPanel|Topgrill/, 0.42, 0.13], [/Seats/, 0.42, 0.1], [/Interior/, 0.42, 0.1], [/./, 0.6, 0.25]];
+const KEEP = [[/Wipers$/, 0.02, 0.008], [/Rim$/, 0.17, 0.05], [/BrakePad/, 0.1, 0.03], [/^Tire$/, 0.7, 0.45], [/BodyPillars/, 0.75, 0.36], [/BodyHood$|BodyRearPanelsColor1/, 0.62, 0.22], [/BodyPanelsColor2/, 0.42, 0.12], [/BodyDoor.Color/, 0.8, 0.22], [/Mirror|Handle/, 0.35, 0.12], [/Windshield$|Window|RoofPanel|Topgrill/, 0.42, 0.13], [/Seats/, 0.42, 0.1], [/Interior/, 0.42, 0.1], [/./, 0.6, 0.25]];
 /** The plates: which parts they are made of, and where these are cut, in metres (x to the left, y up, z ahead). */
 const side = (x) => (x > 0 ? 'L' : 'R'), PLATES = [
   [/BodyDoorL|InteriorDoorL/, {}, () => 'doorL'], [/BodyDoorR|InteriorDoorR/, {}, () => 'doorR'],
