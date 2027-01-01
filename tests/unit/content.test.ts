@@ -120,7 +120,8 @@ describe('assets', () => {
     // everything together; a fight only loads its two figures and one arena. The last seven of them are sounds and coarser triangles, which every
     // phone had to work out for itself before, right when the menu was to move
     // 0.9.2: one more for the instruments of the new tunes; a file is only fetched for the tune that needs it
-    expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !carAsset(f) && !robotAsset(f) && !worksAsset(f) && !festAsset(f) && !taleAsset(f) && !skyAsset(f) && !underAsset(f) && !domesAsset(f) && !fountainAsset(f) && !photoAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(41);
+    // 0.20: three more for the recordings under the sounds (see below); a place or a car is only fetched once it is to be heard
+    expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !carAsset(f) && !robotAsset(f) && !worksAsset(f) && !festAsset(f) && !taleAsset(f) && !skyAsset(f) && !underAsset(f) && !domesAsset(f) && !fountainAsset(f) && !photoAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(44);
     // the city is only loaded by whoever goes there, piece by piece around the player
     expect(size(files.filter(cityAsset))).toBeLessThan(27);
     // the vehicles: the cars in one file and one picture, tram and boats (0.18.0, some 1.2) in another; four more of our own (0.18.0) take 0.9;
@@ -155,7 +156,8 @@ describe('assets', () => {
     // The optional editor does not load all variants. Limit its total footprint and each selectable GLB.
     expect(size(files.filter(storyAsset))).toBeLessThan(15);
     for (const f of avatarModels) expect(size([f]), f).toBeLessThan(2.1);
-    expect(size(files.filter((f) => f.startsWith('assets/audio/')))).toBeLessThan(6.5);
+    // 6.5 until 0.20. Recordings need more than computed noise: rain that was recorded does not come round after seven seconds, and it has more in it than one filter lets through
+    expect(size(files.filter((f) => f.startsWith('assets/audio/')))).toBeLessThan(10);
     for (const c of ROSTER) expect(size(files.filter((f) => f === c.model || f.includes(`/sculpt_${c.id}_`))), c.id).toBeLessThan(2.3);
     expect(size(files.filter((f) => f.startsWith('assets/textures/env/')))).toBeLessThan(3);
   });

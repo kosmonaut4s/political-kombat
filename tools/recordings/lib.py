@@ -252,7 +252,13 @@ def mix(seconds, *layers):
 def level(x, lo=1.2):
     """Evens out what swells by chance in a bed of sound: the slower half of what the level does is taken away."""
     n = int(lo * R); e = np.sqrt(fftconvolve(np.pad(x[:, 0] ** 2, n, 'reflect'), np.hanning(2 * n + 1) / n, 'valid')[:len(x)] + 1e-10)
-    return (x * (np.median(e) / e)[:, None] ** .7).astype('f4')
+    return (x * np.clip(np.median(e) / e, .1, 6)[:, None] ** .7).astype('f4')
+
+
+def steady(x):
+    """`level` for the deep, the middle and the high tones one by one: a lorry far away in one half of a loop would come back with every round."""
+    a = sosfiltfilt(butter(2, 220, 'lowpass', fs=R, output='sos'), x, axis=0); c = sosfiltfilt(butter(2, 1800, 'highpass', fs=R, output='sos'), x, axis=0)
+    return level(a) + level(x - a - c) + level(c)
 
 
 def loop(x, seconds, over=1.):
@@ -263,13 +269,43 @@ def loop(x, seconds, over=1.):
     return y
 
 
-def longer(x, seconds, over=.6, seed=1):
+def longer(x, seconds, over=.6, seed=1, always=False):
     """A bed of sound that is longer than its recording: pieces of it in another order, laid over each other."""
     need = int(seconds * R); o = int(over * R)
-    if len(x) >= need: return x[:need]
-    r = np.random.default_rng(seed); size = min(len(x), int(4.5 * R)); t = np.linspace(0, np.pi / 2, o, dtype='f4')[:, None]; y = x[:size].copy()
+    if len(x) >= need and not always: return x[:need]
+    r = np.random.default_rng(seed); size = min(len(x), int(4.5 * R)); t = np.linspace(0, np.pi / 2, o, dtype='f4')[:, None]; a = int(r.integers(0, max(1, len(x) - size))) if always else 0; y = x[a:a + size].copy()
     while len(y) < need: a = int(r.integers(0, max(1, len(x) - size))); p = x[a:a + size]; y = np.vstack([y[:-o], y[-o:] * np.cos(t) + p[:o] * np.sin(t), p[o:]])
     return y[:need]
+
+
+def even(x, n):
+    """Where in `x` the most even stretch of `n` samples begins: nobody walks past, nothing falls."""
+    h = R // 10; e = np.maximum(envelope(x, 100), -90); w = n // h
+    if len(e) <= w + 1: return 0
+    s = np.lib.stride_tricks.sliding_window_view(e, w); return int(np.argmin(s.std(1) + .25 * (s.max(1) - np.median(s, 1)))) * h
+
+
+def bed(id, seconds, k=1., lo=None, hi=None, at=None, flat=True, clean=False, other=False):
+    """A stretch of a place, as loud as every other one (-23 LUFS). `at`: where it begins, otherwise where it is most even; `other`: in another order, for the second ear."""
+    x = rec(id); x = quiet(x) if clean else x; x = band(pitch(x, k), lo, hi); n = int(seconds * R)
+    if other: x = longer(x, seconds, seed=2, always=True)
+    elif len(x) < n: x = longer(x, seconds)
+    else: a = int(at / k * R) if at is not None else even(x, n); x = x[a:a + n] if a + n <= len(x) else x[-n:]
+    if flat: x = steady(x); x = soft(x, 6 * float(np.sqrt((x ** 2).mean())), 60)
+    return loud(x, -23)
+
+
+def scene(key, times, tone, *beds, over=1.2, lo=None, room=None):
+    """A loop: what was recorded, each (sound, gain) as made by a function of its length, and over it the loop of the synthesiser, `times` times."""
+    o = synth(key); n = len(o) * times; sec = n / R; y = None
+    for make, gain in beds: b = make(sec + over + .01) * gain; y = b if y is None else y + b
+    if room: m = min(len(y), 2 * R); y = wet(np.vstack([y[-m:], y]), *room, (len(y) + m) / R)[m:]; y = y if o.shape[1] == 2 else y.mean(1, keepdims=True)
+    y = loop(y, sec, over); return y[:, :o.shape[1]] + tone * loud(np.tile(band(np.vstack([o, o]), lo)[len(o):] if lo else o, (times, 1)), -23)
+
+
+def both(a, b):
+    """Two stretches for two ears, a little of each in the other one."""
+    return np.hstack([a + .35 * b, b + .35 * a]) * .9
 
 
 def names(pattern):

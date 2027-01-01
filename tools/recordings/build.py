@@ -9,17 +9,24 @@ import importlib, sys, zlib
 from concurrent.futures import ProcessPoolExecutor
 from lib import *
 
+HIGHEST = .97  # of a peak in the finished file
 AUDIO, STOCK = os.path.join(ROOT, 'public', 'assets', 'audio'), os.path.join(ROOT, 'src', 'game', 'audio', 'stock.json')
 # as in tools/sounds.ts: silence between two sounds, what a loop is lengthened by at both ends, where the click is
 GAP, SEAM, CLICK = .06, .25, .08
 TOP = .9
 
 
+def split(key):
+    """Which sound it is and which variant: hitLight/2, city/rain/0, place/storm."""
+    if key.startswith('place/'): return key, 0
+    id, _, v = key.removeprefix('city/').partition('/'); return id, int(v or 0)
+
+
 @functools.lru_cache(maxsize=None)
 def level_of(group, id):
     """How loud a sound has to be: the middle of its variants before, and by how much the group wants it otherwise."""
     how = lufs if id in getattr(group, 'LOOPS', ()) else strength
-    return float(np.median([how(synth(k)) for k in names(f'^{re.escape(id)}(/|$)')])) + getattr(group, 'LEVEL', {}).get(id, 0)
+    return float(np.median([how(synth(k)) for k in names(f'^(city/)?{re.escape(id)}(/|$)')])) + getattr(group, 'LEVEL', {}).get(id, 0)
 
 
 def finish(x, want, loop, like, much):
@@ -38,13 +45,20 @@ def finish(x, want, loop, like, much):
 
 def one(job):
     """A finished sound, by the name of its group and its key."""
-    group, key = job; g = importlib.import_module(group); id, _, v = key.partition('/'); loops = getattr(g, 'LOOPS', ()); old = synth(key)
-    x = g.SOUNDS[id](key, int(v or 0), np.random.default_rng(zlib.crc32(key.encode()))) if id in g.SOUNDS else None
+    group, key = job; g = importlib.import_module(group); id, v = split(key); loops = getattr(g, 'LOOPS', ()); old = synth(key)
+    x = g.SOUNDS[id](key, v, np.random.default_rng(zlib.crc32(key.encode()))) if id in g.SOUNDS else None
     if x is None: return key, old, id in loops
     return key, finish(x[:, :1] if old.shape[1] == 1 else x, level_of(g, id), id in loops, old, getattr(g, 'BALANCE', {}).get(id, .6)), id in loops
 
 
-def write(name, done, quality, rate):
+def cuts(name, pack):
+    """The sounds of a finished file, cut out the way the game does it."""
+    y = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-threads', '1', '-i', os.path.join(AUDIO, f'{name}.mp3'), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, 'f4').reshape(-1, pack['channels'])
+    shift = int(np.argmax(y[:round(.14 * pack['rate']), 0])) - pack['click']  # as in Stock.ts
+    return {k: y[v[0] + shift:v[0] + shift + v[1]] for k, v in pack['sounds'].items()}
+
+
+def write(name, done, quality, rate, tries=4):
     """One file: the click by which the game finds the beginning, then the sounds with silence between them."""
     channels = max(x.shape[1] for _, x, _ in done); gap, seam, click = round(GAP * rate), round(SEAM * rate), round(CLICK * rate); parts, sounds, at = [], {}, click + gap
     i = np.arange(-30, 31); head = np.zeros((at, channels), 'f4'); head[click - 30:click + 31] = (.85 * np.exp(-((i / 8) ** 2)))[:, None]; parts.append(head)
@@ -56,7 +70,11 @@ def write(name, done, quality, rate):
         parts += [y, np.zeros((gap, channels), 'f4')]; at += len(y) + gap
     pcm = np.vstack(parts).astype('<f4'); path = os.path.join(AUDIO, f'{name}.mp3')
     subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-threads', '1', '-y', '-f', 'f32le', '-ar', str(rate), '-ac', str(channels), '-i', 'pipe:0', '-c:a', 'libmp3lame', '-q:a', str(quality), '-compression_level', '0', '-map_metadata', '-1', '-id3v2_version', '0', '-fflags', '+bitexact', path], input=pcm.tobytes(), check=True)
-    return {'real': 1, 'rate': rate, 'channels': channels, 'click': click, 'sounds': sounds}, os.path.getsize(path), len(pcm) / rate
+    pack = {'real': 1, 'rate': rate, 'channels': channels, 'click': click, 'sounds': sounds}
+    # packing as MP3 moves the peaks a little: what comes out too high goes in lower
+    high = {k: np.abs(x).max() for k, x in cuts(name, pack).items() if np.abs(x).max() > HIGHEST}
+    if high and tries: return write(name, [(k, limit(x, np.abs(x).max() * .97 * HIGHEST / high[k]) if k in high else x, l) for k, x, l in done], quality, rate, tries - 1)
+    return pack, os.path.getsize(path), len(pcm) / rate
 
 
 def enter(made):
@@ -75,13 +93,13 @@ if __name__ == '__main__':
     with ProcessPoolExecutor(3) as ex:
         if not packs:
             out = os.environ.get('OUT')
-            for key, x, _ in ex.map(one, [(group, k) for p in g.PACKS for k in table()[p]['sounds'] if k.split('/')[0] in only]):
+            for key, x, _ in ex.map(one, [(group, k) for p in g.PACKS for k in table()[p]['sounds'] if split(k)[0] in only]):
                 print(tell(key, x))
                 if out:
                     with wave.open(os.path.join(out, key.replace('/', '_').replace(':', '_') + '.wav'), 'wb') as w: w.setparams((x.shape[1], 2, R, 0, 'NONE', '')); w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
-        made = {}
+        made, jobs = {}, [(group, k) for p in packs for k in table()[p]['sounds']]; ready = ex.map(one, jobs)
         for p in packs:
-            done = list(ex.map(one, [(group, k) for k in table()[p]['sounds']], chunksize=4)); quality, rate = getattr(g, 'QUALITY', {}).get(p, (5, R)); made[p], size, seconds = write(p, done, quality, rate)
+            done = [next(ready) for _ in table()[p]['sounds']]; quality, rate = getattr(g, 'QUALITY', {}).get(p, (5, R)); made[p], size, seconds = write(p, done, quality, rate)
             for key, x, _ in done: print(tell(key, x))
             print(f'{p}.mp3: {len(done)} sounds, {seconds:.1f} s, {size / 1024:.0f} KB')
         if made: enter(made)
