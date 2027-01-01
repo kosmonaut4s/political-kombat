@@ -95,7 +95,7 @@ export class Life implements Layer {
   private readonly fox = new Fox();
   private unseen: Object3D[] = [];
 
-  constructor(private readonly s: Shared) { this.root.userData.layer = true; s.world.add(this.root); }
+  constructor(private readonly s: Shared) { this.root.userData.layer = true; s.world.add(this.root); this.robots.workers = this.workers.all; }
 
   quality() {
     const { s, root } = this, { q } = s;
