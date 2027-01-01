@@ -1,5 +1,6 @@
 import { blocks, FOUNTAIN_Y } from './fountain';
-import { ROUND_ONES, SIGNAL_TOWER, SITE, SITES } from './life';
+import { CLOCK, ROUND_ONES, SIGNAL_TOWER, SITE, SITES } from './life';
+import { CLOCK_Y, DRUM } from './worldClock';
 import { EGGS } from '../guide/eggs';
 import { PILLAR, PILLARS, railAt, STATIONS } from './hochbahn';
 import { CHUNK, chunkOf, type Hole, type Solid, type Thing } from '../core/chunk';
@@ -110,6 +111,7 @@ const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, 
 {
   for (const [u, side] of PILLARS) { const { x, z } = railAt(u, side); SOLIDS.push(post({ x, z, turn: 0 }, PILLAR, 0, 0, -6, 8.2)); }
   for (const s of SITES) { const [w, d, h] = SITE[s.kind]; if (s.kind === 'fountain') SOLIDS.push(...blocks().map((b) => shape(s, b.corners, FOUNTAIN_Y + b.base, FOUNTAIN_Y + b.top, b.thin))); else SOLIDS.push(ROUND_ONES.includes(s.kind) ? post(s, w, 0, 0, SQUARE - 2, SQUARE + h) : box(s, w, d, 0, 0, SQUARE - 2, SQUARE + h)); }
+  SOLIDS.push(post({ ...CLOCK, turn: 0 }, DRUM.r, 0, 0, CLOCK_Y + DRUM.hub, CLOCK_Y + DRUM.top)); // whoever comes from above lands on the drum
   SOLIDS.push(post(SIGNAL_TOWER, 1.75, 0, 0, -1, 11));
   for (const e of EGGS) if (e.body) SOLIDS.push(box(e, e.body[0], e.body[1], 0, 0, Y - 4, Y + 2.6));
   for (const { door: { x, y, z } } of STATIONS) SOLIDS.push(post({ x, z, turn: 0 }, 0.12, 0, 0, y - 1, y + 3.5));

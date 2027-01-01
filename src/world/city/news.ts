@@ -22,6 +22,20 @@ export const NEWS: readonly News[] = [
     ],
   },
   {
+    version: '0.20.0', title: 'Die Weltzeituhr',
+    points: [
+      'Die Weltzeituhr am Alexanderplatz ist neu gebaut, nach dem echten Vorbild: Säule, Trommel mit 24 Feldern aus gebürstetem Metall, eingeätzte Weltkarte, 152 ausgeschnittene Städtenamen, bunter Stundenring und Planeten, die sich einmal in der Minute drehen. Sie zeigt die echte Uhrzeit für die ganze Welt.',
+      'Über der Uhr schwebt die Erde aus Licht: aus Tausenden Punkten, mit echtem Tag und echter Nacht, leuchtenden Städten, Lichtbögen von Stadt zu Stadt und einem Band, auf dem 24 Städte mit ihrer Uhrzeit vorbeiziehen.',
+      'Alle fünf Minuten beginnt die große Show, für alle zur gleichen Zeit: Riesige Ziffern zählen herunter, die Erde zerspringt und wird zum Wahrzeichen einer Stadt, jedes Mal ein anderes von 13. Dazu Strahlen aus allen 24 Feldern und eine Windrose aus Licht über dem ganzen Platz. Zur vollen Stunde ist die Stadt dran, in der gerade Mitternacht ist, und in der Silvesternacht grüßt die Uhr das neue Jahr.',
+      'Frag die Uhr: Stell Dich an die Säule und drück E. Die Erde dreht Dir die nächste Stadt nach vorn und zeigt, wie spät es dort ist.',
+      'Solange das Uhrwerk nicht aufgezogen ist, steht die Uhr auf fünf vor zwölf und ihr Hologramm stottert nur. Zieh es auf, dann laufen die Lampen los, der Stundenring dreht sich auf die richtige Zeit und die Erde steigt auf.',
+    ],
+    places: [
+      { id: 'weltzeituhr-show', x: 2355, z: -166, heading: -2.86, title: 'Lichtshow der Weltzeituhr', text: 'Bleib hier stehen, bis die Uhr eine Zeit zeigt, die durch fünf teilbar ist: Zehn Sekunden vorher beginnt der Countdown.' },
+      { id: 'weltzeituhr-fragen', x: 2350.6, z: -193.2, heading: -0.68, title: 'Weltzeituhr fragen', text: 'Drück E an der Säule, auch mehrmals: Jedes Mal kommt die nächste Stadt, von Berlin aus nach Osten.' },
+    ],
+  },
+  {
     version: '0.20.0', title: 'Deine Lichtspur',
     points: [
       'Lauf einfach los: Wo Du am Alexanderplatz läufst, fährst oder tief fliegst, geht die Stadt rechts und links von selbst ins Licht und bleibt es. Das kostet nie etwas, hört nie auf, und jeder hat seinen eigenen Stand.',

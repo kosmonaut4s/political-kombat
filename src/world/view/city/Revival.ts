@@ -37,37 +37,12 @@ const plate = (i: number, w: number, h: number, x: number, y: number, z: number,
   return make(onto(g, FIELD.sign(i)), [1, 1, 1], glow, M.writing);
 };
 
-const CITIES = ['LONDON|DUBLIN|LISSABON', 'BERLIN|PARIS|ROM', 'KAIRO|ATHEN|HELSINKI', 'MOSKAU|NAIROBI|BAGDAD', 'DUBAI|BAKU|TIFLIS', 'KARATSCHI|TASCHKENT', 'DHAKA|ALMATY', 'BANGKOK|HANOI|JAKARTA', 'PEKING|MANILA|PERTH', 'TOKIO|SEOUL', 'SYDNEY|MELBOURNE', 'NOUMEA|HONIARA', 'AUCKLAND|SUVA', 'SAMOA|PAGO PAGO', 'HONOLULU|PAPEETE', 'ANCHORAGE|JUNEAU', 'LOS ANGELES|VANCOUVER', 'DENVER|CALGARY', 'CHICAGO|MEXIKO', 'NEW YORK|HAVANNA|LIMA', 'CARACAS|LA PAZ|HALIFAX', 'RIO|BUENOS AIRES', 'NUUK|SÜDGEORGIEN', 'AZOREN|PRAIA'];
 const SIGNS: readonly (readonly [string, string, string, string])[] = [['ZUSTÄNDIGKEIT', 'UNGEKLÄRT', '#f2c21a', '#15120a'], ['BITTE NICHT', 'REPARIEREN', '#d8d4c8', '#7a1420'], ['CAFÉ', 'FORMLOS', '#123038', '#7ff0ff'], ['MARKT DER', 'MÖGLICHKEITEN', '#3a0d2c', '#ffb0e0'], ['HEUTE LIVE', 'BERLIN', '#160a2c', '#ffd76a'], ['NÄCHSTE BAHN', 'IN 3 MINUTEN', '#0a1e4a', '#e8f0ff']];
 function picture(c: CanvasRenderingContext2D, w: number, h: number) {
-  c.fillStyle = '#3c4248'; c.fillRect(0, 0, w, h); const wide = w / 24;
-  CITIES.forEach((names, i) => {
-    const berlin = i === 1; c.fillStyle = berlin ? '#0f5a70' : i % 2 ? '#343b42' : '#2b3138'; c.fillRect(i * wide + 1, 2, wide - 2, h * 0.5 - 4);
-    names.split('|').forEach((n, k) => write(c, n, (i + 0.5) * wide, h * (0.11 + k * 0.125), h * 0.062, wide - 8, berlin && !k ? '#ffe08a' : '#e4ebee'));
-    c.fillStyle = ['#b3222c', '#c4681a', '#c9a11d', '#3c8a4a', '#2a7da6', '#6a4aa0'][i >> 2]; c.fillRect(i * wide, h * 0.5, wide + 1, h * 0.125); write(c, String(i + 1), (i + 0.5) * wide, h * 0.565, h * 0.09, wide, '#ffffff', 900);
-  });
+  c.fillStyle = '#3c4248'; c.fillRect(0, 0, w, h);
   SIGNS.forEach(([a, b, ground, ink], i) => { const x = (i * w) / 6, m = x + w / 12; c.fillStyle = ground; c.fillRect(x, h * 0.625, w / 6, h * 0.375); c.strokeStyle = ink; c.lineWidth = 5; c.strokeRect(x + 9, h * 0.625 + 9, w / 6 - 18, h * 0.375 - 18); write(c, a, m, h * 0.745, h * 0.1, w / 6 - 40, ink); write(c, b, m, h * 0.885, h * 0.13, w / 6 - 40, ink, 900); });
 }
 
-/** The World Clock: a column on a compass of stone, the drum with the cities of the world in 24 fields, the hours that wander past them, and the sun with its planets on top. */
-function clock(): BufferGeometry[] {
-  const out = [make(new CylinderGeometry(4.6, 4.7, 0.06, 48).translate(0, 0.03, 0), [0.17, 0.165, 0.16]), make(new CylinderGeometry(1.15, 1.25, 0.3, 24).translate(0, 0.15, 0), STONE), make(rod(0.62, 2.9, 0, 0, 0, 24), STEEL, 0, M.metal)];
-  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2, long = i % 4 ? (i % 2 ? 1.6 : 2.4) : 3.4; out.push(make(new ConeGeometry(0.26, long, 3).rotateX(-Math.PI / 2).scale(1, 0.12, 1).translate(0, 0.07, -1.2 - long / 2).rotateY(a), i % 4 ? [0.09, 0.09, 0.1] : [0.32, 0.22, 0.08])); }
-  for (let i = 0; i < 24; i++) out.push(make(rod(0.055, 2.6, Math.cos((i / 24) * Math.PI * 2) * 0.66, 0.3, Math.sin((i / 24) * Math.PI * 2) * 0.66, 5), ALU, 0, M.metal));
-  // a ring of light below the drum shines on whoever waits there
-  out.push(make(new CylinderGeometry(2.98, 0.8, 0.45, 24).translate(0, 2.95, 0), STEEL, 0, M.metal), make(new TorusGeometry(2.3, 0.05, 6, 48).rotateX(Math.PI / 2).translate(0, 2.88, 0), CYAN, 2.2));
-  out.push(make(onto(new CylinderGeometry(3, 3, 1.35, 24, 1, true).translate(0, 4.4, 0), FIELD.names), [1, 1, 1], 0.55, M.writing), make(onto(new CylinderGeometry(3.08, 3.08, 0.42, 24, 1, true).translate(0, 3.44, 0), FIELD.hours), [1, 1, 1], 0.8, M.writing, 0.06));
-  for (const y of [3.2, 3.68, 5.1]) out.push(make(new TorusGeometry(3.07, 0.05, 5, 24).rotateX(Math.PI / 2).translate(0, y, 0), ALU, 0, M.metal));
-  for (let i = 0; i < 24; i++) out.push(make(rod(0.035, 1.4, Math.cos((i / 24) * Math.PI * 2) * 3.02, 3.7, Math.sin((i / 24) * Math.PI * 2) * 3.02, 4), ALU, 0, M.metal));
-  out.push(make(new CylinderGeometry(2.2, 3.05, 0.3, 24).translate(0, 5.25, 0), STEEL, 0, M.metal), make(rod(0.09, 3.2, 0, 5.3, 0), ALU, 0, M.metal), make(new SphereGeometry(0.46, 20, 14).translate(0, 7.75, 0), GOLD, 1.7));
-  // the orbits: each leans another way, with a planet on it
-  ([[0.95, 0.35, 0.2, [0.7, 0.5, 0.4]], [1.4, -0.3, 0.9, [0.8, 0.62, 0.3]], [1.85, 0.22, 2.1, [0.1, 0.35, 0.8]], [2.3, -0.18, 3.4, [0.7, 0.2, 0.08]], [2.75, 0.12, 4.6, [0.7, 0.5, 0.3]]] as const).forEach(([r, lean, a, hue], i) => {
-    const spin = 0.55 / (1 + i * 0.7); out.push(make(new TorusGeometry(r, 0.028, 5, 56).rotateX(Math.PI / 2).rotateX(lean).translate(0, 7.75, 0), ALU, 0.12, M.metal, spin), make(new SphereGeometry(0.11 + (i === 4 ? 0.14 : i * 0.02), 12, 8).translate(Math.cos(a) * r, 0, Math.sin(a) * r).rotateX(lean).translate(0, 7.75, 0), hue, 0.5, M.plain, spin));
-  });
-  return out;
-}
-/** Light that only a district has which is whole again: rings above the clock. */
-const crown = () => ([[4.6, 9.6, 0.25, CYAN], [6.4, 11.6, -0.17, PINK], [8.6, 14, 0.11, GOLD]] as const).flatMap(([r, y, spin, hue]) => [make(new TorusGeometry(r, 0.07, 6, 72, 5.4).rotateX(Math.PI / 2).rotateX(0.06).translate(0, y, 0), hue, 2.6, M.plain, spin), make(new TorusGeometry(r * 0.94, 0.025, 4, 72, 2.4).rotateX(Math.PI / 2).translate(0, y + 0.2, 0), hue, 1.6, M.plain, -spin * 2)]);
 const tub = () => [make(box(4.4, 0.55, 2.2, 0, 0.275, 0), [0.2, 0.19, 0.185]), make(box(4.1, 0.06, 1.9, 0, 0.55, 0), [0.06, 0.045, 0.03])];
 /** Dry sticks and a bottle. */
 const dead = (rng: Rng) => Array.from({ length: 16 }, () => make(rod(0.018, 0.3 + rng.next() * 0.5, 0, 0, 0, 4).rotateZ((rng.next() - 0.5) * 0.9).rotateX((rng.next() - 0.5) * 0.9).translate((rng.next() - 0.5) * 3.8, 0.55, (rng.next() - 0.5) * 1.6), [0.13, 0.09, 0.05]));
@@ -108,7 +83,7 @@ function show(): BufferGeometry[] {
   return out;
 }
 const FORMS: Readonly<Record<SiteKind, (rng: Rng) => readonly (readonly [Cat, number, number, BufferGeometry[]])[]>> = {
-  clock: () => [['platz', -1, 2, clock()], ['strom', 0.97, 2, crown()]],
+  clock: () => [], // a layer of its own: WorldClock.ts
   // see Fountain.ts
   fountain: () => [],
   bed: (r) => [['platz', -1, 2, tub()], ['natur', -1, 0.3, dead(r)], ['natur', 0.3, 2, flowers(r)]],

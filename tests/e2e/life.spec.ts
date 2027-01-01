@@ -74,6 +74,17 @@ test('Alexanderplatz: without a server it is brought back just the same, and sta
   await page.reload(); await worldLive(page); expect(await levels(page)).toMatchObject({ strom: 1, natur: 0 }); expect(await near(page, BOX.x, BOX.z)).toBe(1);
 });
 
+test('Alexanderplatz: the World Clock stands still until somebody winds it up, and then it says what time it is elsewhere', async ({ page }) => {
+  const errors = await server.lead(page, await server.join('Anna')); await berlin(page); const use = page.getByTestId('world-use'), runs = () => page.evaluate(() => (window as unknown as { __world: { view: { clock: { runs: boolean } } } }).__world.view.clock.runs);
+  await put(page, 2350.6, -193.2, 0); await page.waitForTimeout(1500); expect(await runs()).toBe(false); await expect(use).toHaveCount(0);
+  await mend(page, 2348, -183, 'Uhrwerk aufziehen'); await expect.poll(runs, { timeout: 60_000 * SLOW }).toBe(true);
+  await put(page, 2350.6, -193.2, 0); await expect(use).toContainText('Weltzeituhr fragen', { timeout: 20_000 * SLOW });
+  // from Berlin eastwards, with the time that it is there
+  const there = (zone: string, late = 0) => new Intl.DateTimeFormat('de-DE', { timeZone: zone, hour: '2-digit', minute: '2-digit' }).format(Date.now() - late * 60_000);
+  for (const [city, zone] of [['ATHEN', 'Europe/Athens'], ['MOSKAU', 'Europe/Moscow']] as const) { await page.keyboard.press('KeyE'); await expect(page.getByText(new RegExp(`${city}: Dort ist es jetzt (${there(zone)}|${there(zone, 1)}|${there(zone, -1)}) Uhr\\.`))).toBeVisible({ timeout: 20_000 * SLOW }); await page.waitForTimeout(600); }
+  expect(errors).toEqual([]);
+});
+
 test('Alexanderplatz: whoever only walks by brings the light as well, and it stays', async ({ page }) => {
   await server.lead(page, await server.join('Anna')); await page.goto('./?debug#/berlin'); await worldLive(page);
   const share = () => page.evaluate((d) => (window as unknown as { __world: { view: { districts: { explored(id: string): number } } } }).__world.view.districts.explored(d), D), saved = () => page.evaluate(() => (JSON.parse(localStorage.getItem('political-kombat/guide/1') ?? '{}') as { walked?: Record<string, string> }).walked?.alexanderplatz ?? '');
