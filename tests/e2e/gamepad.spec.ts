@@ -16,11 +16,12 @@ const hold = (page: Page, button: number, on: boolean) => page.evaluate(([b, on]
 const stick = (page: Page, x: number, y = 0) => page.evaluate(([x, y]) => (window as unknown as { __pad: Held }).__pad.stick(x, y), [x, y] as const);
 /**
  * Down and up again, each for two pictures, one button after the other without a pause. A direction is let go after the first one:
- * on a slow computer two can take so long that it counts as held, and then it rightly goes on by itself.
+ * on a slow computer two can take so long that it counts as held, and then it rightly goes on by itself. Every other button stays down for 40 ms
+ * at least: with 180 pictures a second two of them are over before the fight, which looks 60 times a second, has seen it.
  */
 const press = (page: Page, ...buttons: number[]) => page.evaluate(async ([list, directions]) => {
   const pad = (window as unknown as { __pad: Held }).__pad, pictures = async (n: number) => { for (; n > 0; n--) await new Promise((done) => { requestAnimationFrame(done); }); };
-  for (const b of list) { pad.set(b, true); await pictures(b < directions ? 2 : 1); pad.set(b, false); await pictures(2); }
+  for (const b of list) { const t = performance.now(); pad.set(b, true); do await pictures(b < directions ? 2 : 1); while (b < directions && performance.now() - t < 40); pad.set(b, false); await pictures(2); }
 }, [buttons, UP] as const);
 
 test('gamepad: from the title through both selections into a fight, pause and rematch', async ({ page }) => {
