@@ -84,7 +84,7 @@ export class Grass implements Layer {
           there *= 1.0 - smoothstep( TO - 1.0, TO, d + aOwn.x - 0.5 );
           #endif
           // none through the sills of the three doors of a vote (guide/vote.ts)
-          vec2 m = p - uMown.xy; m = abs( vec2( m.x * uMown.z - m.y * uMown.w, m.x * uMown.w + m.y * uMown.z + 6.95 ) ); there *= 1.0 - step( m.y, 0.8 ) * step( min( m.x, abs( m.x - 5.8 ) ), 2.47 );
+          vec2 m = p - uMown.xy; m = abs( vec2( m.x * uMown.z - m.y * uMown.w, m.x * uMown.w + m.y * uMown.z + 6.95 ) ); there *= 1.0 - ( uMown.z > 1.01 ? step( length( p - uMown.xy ), uMown.z ) : step( m.y, 0.8 ) * step( min( m.x, abs( m.x - 5.8 ) ), 2.47 ) );
           float tall = ( 0.05 + 0.1 * aOwn.x * aOwn.x + 0.2 * wild * ( 0.35 + 0.65 * aOwn.y ) ) * ( 0.55 + 0.45 * smoothstep( 0.0, 2.5, lawn ) ) * there * ( 1.0 - 0.45 * dead ), t = aStand.z, turn = aOwn.z * 6.2832;
           vec2 side = vec2( cos( turn ), sin( turn ) ), lean = vec2( -side.y, side.x ) * ( 0.25 + 0.5 * aOwn.y );
           // gusts run over the meadow; whoever walks through it parts it

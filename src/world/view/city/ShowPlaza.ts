@@ -2,7 +2,7 @@ import { tr } from '@/i18n';
 import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, Group, Mesh, PlaneGeometry, Points, ShaderMaterial, Sphere, Vector3 } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import type { QualityProfile } from '@/game/rendering/quality';
-import { type Shared, uStill } from './shared';
+import { type Shared, uMown, uStill } from './shared';
 import { CLEAR_GLSL } from './ShowBear';
 
 /** The middle of the two lawns of Leipziger Platz: east, height of the grass, south. */
@@ -75,14 +75,16 @@ export class ShowPlaza {
         }`,
     }));
     const rings = d.add(new ShaderMaterial({
-      ...look, vertexShader: `varying vec2 vP; varying float vFar; void main() { vP = uv * 2.0 - 1.0; vec4 eye = modelViewMatrix * vec4( position, 1.0 ); vFar = - eye.z; gl_Position = projectionMatrix * eye; }`,
-      fragmentShader: /* glsl */`uniform float uTime, uCalm, uStill; varying vec2 vP; varying float vFar; ${CLEAR_GLSL}
+      ...look, uniforms: { ...uniforms, uMown }, vertexShader: `varying vec2 vP, vAt; varying float vFar; void main() { vAt = ( modelMatrix * vec4( position, 1.0 ) ).xz; vP = uv * 2.0 - 1.0; vec4 eye = modelViewMatrix * vec4( position, 1.0 ); vFar = - eye.z; gl_Position = projectionMatrix * eye; }`,
+      fragmentShader: /* glsl */`uniform float uTime, uCalm, uStill; uniform vec4 uMown; varying vec2 vP, vAt; varying float vFar; ${CLEAR_GLSL}
         float line( float d, float wide ) { return exp( - d * d / ( wide * wide ) ); }
         void main() {
           float r = length( vP ) * 17.0, a = atan( vP.y, vP.x ), wave = fract( r / 17.0 - uTime * mix( 0.16, 0.06, uStill ) ), thin = 0.09 + vFar * 0.0012;
           float still = line( r - 5.5, thin ) + line( r - 11.0, thin ) + 0.8 * line( r - 15.6, thin ) * step( 0.35, fract( a * 3.8197 + uTime * 0.05 ) );
           vec3 c = vec3( 0.06, 0.7, 1.0 ) * ( still * 1.5 + 0.13 * exp( - r * 0.2 ) ) + vec3( 1.0, 0.1, 0.6 ) * ( 0.4 * pow( max( wave, 0.0 ), 9.0 ) + 0.07 * exp( - abs( r - 11.0 ) * 0.5 ) );
-          gl_FragColor = vec4( c * ( 1.0 - smoothstep( 15.8, 17.0, r ) ) * clearAt( vFar ) * ( 1.0 - uCalm ), 1.0 );
+          // nothing shines on the air above a hole
+          float gap = uMown.z > 1.01 ? smoothstep( uMown.z - 0.9, uMown.z, length( vAt - uMown.xy ) ) : 1.0;
+          gl_FragColor = vec4( c * gap * ( 1.0 - smoothstep( 15.8, 17.0, r ) ) * clearAt( vFar ) * ( 1.0 - uCalm ), 1.0 );
         }`,
     }));
     const flat = d.add(new PlaneGeometry(34, 34).rotateX(-Math.PI / 2).translate(0, 0.16, 0));

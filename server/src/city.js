@@ -192,10 +192,10 @@ export class City {
     return [...this.all].filter(([key, p]) => key !== playerId && p.at && !this.hid(p, me) && Math.hypot(p.at[0] - me.at[0], p.at[2] - me.at[2]) < STREET_REACH).map(([key]) => key);
   }
 
-  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies, `mates`: and who rides along, `lounge`: and several in the airship, `pillion`: and on a motorcycle, `fests`: and the piggy bank, 2 since there are votes among them, because then another one is on at the same time; an older one would close the line. `law`: what was decided here and still holds, and for how many seconds already. */
+  /** `crowd`, `acts`: this server passes on the people in the streets, and blows and fights, `link`: it knows `me`, `eggs`: and `egg`, `hulls`: and boats, trams and what flies, `mates`: and who rides along, `lounge`: and several in the airship, `pillion`: and on a motorcycle, `fests`: and the piggy bank, 3 since there are votes and the hole among them, because then another one is on at the same time; an older one would close the line. `law`: what was decided here and still holds, and for how many seconds already. */
   people(playerId) {
     const me = this.all.get(playerId), ago = this.law && (Date.now() - this.law.at) / 1000;
-    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, mates: 1, lounge: 1, pillion: 1, fests: 2, ...(ago !== null && ago < FEST.holds && { law: { n: this.law.n, gate: this.law.gate, ago } }), shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
+    return { t: 'city', crowd: 1, acts: 1, link: 1, eggs: 1, hulls: 1, mates: 1, lounge: 1, pillion: 1, fests: 3, ...(ago !== null && ago < FEST.holds && { law: { n: this.law.n, gate: this.law.gate, ago } }), shard: this.name, now: Date.now(), you: me.id, people: [...this.all.values()].filter((p) => !this.hid(me, p)).map(({ id, name, look }) => ({ id, name, look })) };
   }
 
   /** Where everybody else is, for somebody who has just come. */

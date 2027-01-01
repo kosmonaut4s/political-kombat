@@ -4,7 +4,7 @@ import type { Law } from './vote';
  * "Eilmeldung!": whatever the player does in the city is an affair of state. The walls of lamps (view/city/Media.ts) break off what they show and report it, with a live picture of the player.
  * All offices are made up, nobody is named, and nobody is quoted: the joke is how seriously everything is taken.
  */
-export type Deed = 'won' | 'lost' | 'pig' | 'files' | 'bear' | 'yes' | 'no' | 'half' | 'nobody' | 'job' | 'egg' | 'file' | 'repair' | 'wave' | 'laugh' | 'dance' | 'muscles' | 'bench' | 'drive' | 'fly' | 'eat';
+export type Deed = 'won' | 'lost' | 'pig' | 'files' | 'bear' | 'hole' | 'cut' | 'yes' | 'no' | 'half' | 'nobody' | 'job' | 'egg' | 'file' | 'repair' | 'wave' | 'laugh' | 'dance' | 'muscles' | 'bench' | 'drive' | 'fly' | 'eat';
 /** What is on the walls: up to three lines, a sentence that runs through below, and where it was. */
 export interface Flash { deed: Deed; head: string; more: string; place: string }
 
@@ -22,6 +22,8 @@ export const STORIES: Readonly<Record<Deed, readonly (readonly [head: string, mo
   pig: [['SCHWEIN VOLL|HAUSHALT|TROTZDEM LEER', 'Das Ministerium für Restgeld spricht von einem Missverständnis in Gold.']],
   files: [['ALLE AKTEN|ERLEDIGT|KOPIE FEHLT', 'Ohne Kopie gilt das Original als Gerücht. Es wird neu gestempelt.']],
   bear: [['BÄR TANZT|AMT FÜR RUHE|TANZT MIT', 'Die Kommission für Rhythmus spricht von einem Präzedenzfall in vier Vierteln.']],
+  hole: [['LOCH GESTOPFT|ALLE|MISSTRAUISCH', 'Das Ministerium prüft, ob das Loch auch wirklich beantragt war.']],
+  cut: [['PERSON|EINGESPART|WIEDER DA', 'Das Amt für Kürzungen rechnet nach und kommt auf eine Person zu viel.']],
   yes: [['GESETZ|ANGENOMMEN:|WAS NUN?', 'Die Verwaltung wurde vom Ergebnis überrascht.']],
   no: [['ABGELEHNT!|ALLES BLEIBT|WIE ES IST', 'Alle Seiten sprechen von einem Sieg. Das Gesetz spricht nicht mehr.']],
   half: [['HALBES GESETZ|GANZ|BESCHLOSSEN', 'Welche Hälfte gilt, klärt eine Kommission. Sie ist zur Hälfte besetzt.']],
@@ -43,7 +45,7 @@ export const STORIES: Readonly<Record<Deed, readonly (readonly [head: string, mo
   eat: [['IMBISS OHNE|KRISENSTAB|SENF OFFEN', 'Die Soßenfrage wird in den Vermittlungsausschuss verwiesen.']],
 };
 /** These are reported at once. All others are trifles: one of them has to wait until nothing else has happened for a while, and the same one even longer. */
-const LARGE: ReadonlySet<Deed> = new Set<Deed>(['won', 'lost', 'pig', 'files', 'bear', 'yes', 'no', 'half', 'nobody', 'job', 'egg', 'file']);
+const LARGE: ReadonlySet<Deed> = new Set<Deed>(['won', 'lost', 'pig', 'files', 'bear', 'hole', 'yes', 'no', 'half', 'nobody', 'job', 'egg', 'file']);
 /** Seconds on air. Then how long the walls show their own programme at least: before something large, before a trifle, and before the same trifle again. */
 export const AIR = 16;
 export const REST = { large: 12, small: 100, same: 600 } as const;

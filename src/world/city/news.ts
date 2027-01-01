@@ -9,15 +9,18 @@ export const NEWS: readonly News[] = [
   {
     version: '0.20.0', title: 'Politik zum Anfassen',
     points: [
-      'Der große Hammelsprung: Wenn im Bundestag niemand weiß, wer gewonnen hat, gehen alle durch drei Türen. Jetzt steigen die drei Türen auf neun Plätzen aus dem Boden. Etwa alle acht Minuten passiert etwas in der Stadt, und jedes vierte Mal ist es eine Abstimmung. Hol Dir in der Lobby eine Meinung und lauf mit ihr durch Ja, Nein oder Enthaltung.',
+      'Der große Hammelsprung: Wenn im Bundestag niemand weiß, wer gewonnen hat, gehen alle durch drei Türen. Jetzt steigen die drei Türen auf neun Plätzen aus dem Boden. Etwa alle acht Minuten passiert etwas in der Stadt, und jedes fünfte Mal ist es eine Abstimmung. Hol Dir in der Lobby eine Meinung und lauf mit ihr durch Ja, Nein oder Enthaltung.',
       'Was herauskommt, gilt zehn Minuten lang für alle in Berlin: höher springen, schneller laufen, tanzende Leute, Feuerwerk oder geschredderte Akten vom Himmel. Gewinnt die Enthaltung, gilt das Gesetz zur Hälfte.',
       'Der Widder mit Odysseus ist der 3D-Scan einer echten antiken Skulptur aus Rom. Ein kurzer Film erzählt beim ersten Mal, was er mit dem Bundestag zu tun hat.',
       'Eilmeldung: Was Du in Berlin tust, ist ab jetzt eine Staatsaffäre. Nach einem Kampf, einer Abstimmung, einem Auftrag oder einem Geheimnis brechen alle LED-Wände ihr Programm ab und berichten live, mit Deinem Gesicht groß auf der Hauswand. Auch Kleinigkeiten reichen: winken, tanzen, auf einer Bank sitzen, etwas essen.',
       'Die Bilder auf den Wänden sind live: Eine unsichtbare Pressekamera filmt Dich, und wenn Du winkst, winkst Du auch dort. Auf der Stufe Niedrig ist es ein Foto. An ruhigen Orten bleibt die Presse weg. Der Film dazu kommt beim ersten Mal, vor der nächsten Wand.',
+      'Das Haushaltsloch: Mitten auf einem Platz fällt das Pflaster ein, und aus der Tiefe leuchten Zinsen und Altlasten. Ringsum liegen Goldbarren. Heb einen auf und wirf ihn vom Rand hinein. Das Loch bedankt sich und wird erst einmal größer, bevor es schrumpft.',
+      'Wer zu nah an den Rand kommt, wird eingespart: Es wirft Dich hoch und weit hinaus, und Du landest weich daneben. Verletzt wird niemand. Ein kurzer Film erzählt beim ersten Mal, warum jeder Haushalt ein Loch hat.',
     ],
     places: [
       { id: 'hammelsprung', x: -353, z: 33, heading: 1.57, title: 'Der große Hammelsprung', text: 'Als Admin sofort: Welt, Hammelsprung jetzt starten. Die Türen stehen mit dem Reichstag dahinter. Stell Dich in den goldenen Ring am Widder, dann hast Du eine Meinung. Lauf damit durch eine Tür und hol Dir die nächste.' },
       { id: 'eilmeldung', x: -454.1, z: 1087.1, heading: -2.78, title: 'Eilmeldung!', text: 'Als Admin sofort: Welt, Eilmeldung, dann „Jetzt senden“ oder „Mit Film“. Du stehst vor einer großen LED-Wand. Ohne Admin: winken oder tanzen, kurz warten, hinschauen. Alle Ämter und Meldungen sind erfunden.' },
+      { id: 'haushaltsloch', x: -62, z: 1014, heading: 3.14, title: 'Das Haushaltsloch', text: 'Als Admin sofort: Welt, Haushaltsloch jetzt öffnen. Erst kommen die Risse, dann das Loch. Das Gold liegt ringsum unter kleinen Lichtsäulen. Alle Beträge und Ämter sind erfunden.' },
     ],
   },
   {

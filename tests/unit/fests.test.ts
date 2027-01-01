@@ -57,8 +57,8 @@ describe('the golden piggy bank', () => {
     expect(tally.hunt.won, `${tally.hunt.sum} of ${tally.hunt.goal}`).not.toBeNull(); expect(tally.hunt.won!).toBeLessThan(110);
   });
   it('takes turns with the rain of files, the bear and the vote, and each of them comes to every square', () => {
-    const n = Math.floor(T / EVERY), all = Array.from({ length: 36 }, (_, i) => [kindOf(n + i), placeOf(n + i).id] as const); all.forEach(([k], i) => { if (i) expect(k).not.toBe(all[i - 1][0]); });
-    expect(new Set(all.map((e) => e.join(' '))).size).toBe(36); expect(KINDS.map((k) => all.filter(([is]) => is === k).length)).toEqual([9, 9, 9, 9]);
+    const n = Math.floor(T / EVERY), all = Array.from({ length: 45 }, (_, i) => [kindOf(n + i), placeOf(n + i).id] as const); all.forEach(([k], i) => { if (i) expect(k).not.toBe(all[i - 1][0]); });
+    expect(new Set(all.map((e) => e.join(' '))).size).toBe(45); expect(KINDS.map((k) => all.filter(([is]) => is === k).length)).toEqual([9, 9, 9, 9, 9]);
   });
   it.each(PLACES.map((p) => [p.id, p] as const))('%s: the bear has level ground and an open sky, and people can stand around it', (_, place) => {
     const { x, z, yaw } = stageOf(place), y = haunts.height(x, z)!, at = (u: number, v: number) => [x + u * Math.cos(yaw) + v * Math.sin(yaw), z - u * Math.sin(yaw) + v * Math.cos(yaw)] as const;

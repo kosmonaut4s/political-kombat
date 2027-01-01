@@ -4,7 +4,7 @@
  * is a quorum the result holds in the whole city, for everybody, for some minutes. Which law it is follows from the clock alone, as everything in fests.ts.
  */
 import { toStill } from '../city/places';
-import type { Fest, FestPlace } from './fests';
+import { type Fest, type FestPlace, KINDS } from './fests';
 
 /** The three doors, by the number they have in a message of the server. */
 export const GATES = ['Ja', 'Nein', 'Enthaltung'] as const;
@@ -42,8 +42,8 @@ export const LAWS: readonly Law[] = [
   { id: 'sky', name: 'Feuerwerksverlängerungsgesetz', ask: 'Soll Silvester einfach weitergehen?', holds: 'Über Dir ist Feuerwerk.' },
   { id: 'shreds', name: 'Bürokratieabbaugesetz', ask: 'Sollen alle Akten geschreddert werden?', holds: 'Es regnet Akten, in Streifen.' },
 ];
-/** Every fourth show is a vote, and each law has its turn. */
-export const lawOf = (n: number): Law => LAWS[((Math.floor(n / 4) % LAWS.length) + LAWS.length) % LAWS.length];
+/** One of each five shows is a vote, and each law has its turn. */
+export const lawOf = (n: number): Law => LAWS[((Math.floor(n / KINDS.length) % LAWS.length) + LAWS.length) % LAWS.length];
 
 /** A vote that is over. `at`: the second of the server at which it was. */
 export interface Enacted { n: number; gate: Gate; at: number }

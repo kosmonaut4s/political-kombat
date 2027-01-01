@@ -73,7 +73,7 @@ export class BearShow {
   on = false;
 
   constructor(world: Object3D, private readonly shared: Shared, private readonly ground: Ground, private readonly fest: { n: number; place: FestPlace }) {
-    const { d, root } = this, fine = shared.q.id !== 'LOW', kit = (this.kit = new Kit(fine)), { x, z, yaw } = stageOf(fest.place), { beams, near } = LEVELS[shared.q.id], { uTime, uGlow, uHaze } = shared.uniforms; this.at = { x, y: ground.height(x, z) ?? 1, z }; this.yaw = yaw;
+    const { d, root } = this, fine = shared.q.id !== 'LOW', kit = (this.kit = new Kit(fine)), { x, z, yaw } = stageOf(fest.place), { beams, near } = LEVELS[shared.q.id], { uTime, uGlow, uHaze } = shared.uniforms; this.at = { x, y: ground.top(x, z) ?? 1, z }; this.yaw = yaw;
     // four lamps on the ground behind it, the others on the ends of the player
     const from = [[-3.3, 0.24, -1.5], [3.3, 0.24, -1.5], [-1.5, 0.24, -2.1], [1.5, 0.24, -2.1], [-2.5, 1.95, -0.3], [2.5, 1.95, -0.3], [-3.6, 0.24, 0.4], [3.6, 0.24, 0.4]].slice(0, beams), dark = rgb('#0b0b12');
     const { light } = partyLooks(d, { uTime, uGlow, uHaze, uCalm: this.dark }, [{ id: 'bear', title: 'Da steppt der Bär', line: '', x, y: 0, z, turn: 0, foot: { x, z } }], 0.1);

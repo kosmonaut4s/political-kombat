@@ -69,6 +69,7 @@ import { useWallet } from '@/store/wallet';
 import type { CityScene } from '@/world/cinema/CityFilm';
 import { ARRIVAL, ARRIVAL_SPOT, AWAKENING, AWAKENING_SPOT, arenaFilm, FINALE, FINALE_SPOT, meeting, SIGHTS, triumph } from '@/world/cinema/scenes';
 import { BREAKS, newsFilm, standBefore } from '@/world/cinema/news';
+import { HOLE } from '@/world/cinema/hole';
 import { VOTE } from '@/world/cinema/vote';
 import { ARENAS } from '@/world/city/arenas';
 import { ALIVE, DISTRICTS, lightKey, type Lit, MORE, ownLife, PREVIEW, roundOf } from '@/world/city/life';
@@ -440,15 +441,16 @@ export function WorldScreen() {
           s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n, file) => fellows?.fest(n, file); fest.onCrowd = (all) => { const { people } = s.view; if (people) people.watchers = all; };
           fest.onSoon = ({ place, kind, test: mine }) => { const { films: all, mark } = useScenes.getState(), told = kind === 'pig' ? 'fest' : `fest-${kind}`; if (all.includes(told) && !mine) return; if (!mine) mark({ films: [...all, told] }); audio.play('uiConfirm'); setNote(tr(FEST_TEXTS[kind].news, { place: tr(place.name) })); };
           fest.onLaw = (gait, merry) => { s.gait = gait; if (s.view.people) s.view.people.crowd.merry = merry; }; fest.onSky = (x, z) => s.view.celebrate?.(x, z);
-          fest.onNear = ({ test: mine }, show) => {
-            if (covered.current || s.dials || s.seated || s.aboard || s.cheats.fly || s.brawl?.active) return false; const seen = useScenes.getState().films.includes('vote'); if ((seen && !mine) || !filmed()) return true;
-            const { x, y, z, yaw } = show.at; covered.current = true; play({ ...VOTE, live: (t) => show.film(t) }, { x, y, z, yaw, tilt: 0 }, (done) => { show.film(null); const { films: all, mark } = useScenes.getState(); if (done && !all.includes('vote')) mark({ films: [...all, 'vote'] }); }); return true;
+          fest.onThrow = (v) => { Object.assign(s.mover, v, { grounded: false }); s.press?.report('cut'); setNote(tr('Eingespart! Bitte Abstand halten.')); };
+          fest.onNear = ({ test: mine, kind }, show) => {
+            if (covered.current || s.dials || s.seated || s.aboard || s.cheats.fly || s.brawl?.active) return false; const told = kind === 'hole' ? 'hole' : 'vote', seen = useScenes.getState().films.includes(told); if ((seen && !mine) || !filmed()) return true;
+            const { x, y, z, yaw } = show.at; covered.current = true; play({ ...(told === 'hole' ? HOLE : VOTE), live: (t) => show.film(t) }, { x, y, z, yaw, tilt: 0 }, (done) => { show.film(null); const { films: all, mark } = useScenes.getState(); if (done && !all.includes(told)) mark({ films: [...all, told] }); }); return true;
           };
           fest.onEnd = ({ phase, kind, mine, test: only, vote, place }, paid) => {
             if (phase === 'lost') { if (mine) { setNote(FEST_TEXTS[kind].lost); if (vote) s.press?.report('nobody'); } return; }
             const at = fest.spot; if (at) s.view.celebrate?.(at.x, at.z);
             // what was decided holds for everybody, wherever they are
-            const gate = vote && resultOf(vote.votes), says = vote ? `${tr(vote.law.name)}: ${tr(RESULTS[gate!])}${gate === 1 ? '' : ` ${tr(vote.law.holds)}`}` : tr(FEST_TEXTS[kind].won); if (!mine) { if (vote) setNote(`${tr('Abstimmung, {place}', { place: tr(place.name) })}. ${says}`); return; } audio.play('combo'); s.press?.report(vote ? (['yes', 'no', 'half'] as const)[gate!] : kind as 'pig' | 'files' | 'bear', vote?.law); if (only && vote) { setNote(says); return; } if (only) { setNote('Voll! Das war nur die Vorschau, dafür gibt es keine Credits.'); return; }
+            const gate = vote && resultOf(vote.votes), says = vote ? `${tr(vote.law.name)}: ${tr(RESULTS[gate!])}${gate === 1 ? '' : ` ${tr(vote.law.holds)}`}` : tr(FEST_TEXTS[kind].won); if (!mine) { if (vote) setNote(`${tr('Abstimmung, {place}', { place: tr(place.name) })}. ${says}`); return; } audio.play('combo'); s.press?.report(vote ? (['yes', 'no', 'half'] as const)[gate!] : kind as Exclude<Kind, 'vote'>, vote?.law); if (only && vote) { setNote(says); return; } if (only) { setNote('Voll! Das war nur die Vorschau, dafür gibt es keine Credits.'); return; }
             const { n, why } = shareOut(paid); setNote(`${says} ${why ? tr(why) : tr('+{n} Credits', { n })}`);
           };
         }

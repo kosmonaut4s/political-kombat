@@ -61,7 +61,7 @@ export const unseen = <T extends Material[]>(...looks: T) => { const m = new Mes
 
 /** 1 for whoever has asked for calm pictures: no lightning, no torn signals, nothing that rushes. Sky looks the setting up. */
 export const uStill = { value: 0 };
-/** Where no blade of grass grows for now, because somebody has put something there: the middle, and the cosine and sine of its turn. Its shape stands in PropsGrass. */
+/** Where no blade of grass grows for now, because somebody has put something there: the middle, and the cosine and sine of its turn for the three doors, or metres around it for a hole. Their shape stands in PropsGrass. */
 export const uMown = { value: new Vector4(0, 1e5, 1, 0) };
 
 /** The fine structure of the ground, which Streets makes: its first layer has clouds of four sizes. */

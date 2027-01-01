@@ -10,18 +10,18 @@ import { VOTE, VOTE_CUES, voterAt, VOTER } from '@/world/cinema/vote';
 import { readCity } from '@/world/city/City';
 import { placesIn, STILL, toStill } from '@/world/city/places';
 import { calm } from '@/world/fight/passerby';
-import { BESIDE, EVERY, GAP, goalOf, kindOf, LASTS, PLACES, placeOf, Tally } from '@/world/guide/fests';
+import { BESIDE, EVERY, GAP, goalOf, kindOf, KINDS, LASTS, PLACES, placeOf, Tally } from '@/world/guide/fests';
 import { DOORS, FLOCK, gaitOf, GATES, gateBetween, HOLDS, inLobby, lawOf, LAWS, LEAP, leapAt, leftOf, LOBBY, placeAt, powerOf, RESULTS, resultOf, seenFrom, showAt, spotOf, type Votes } from '@/world/guide/vote';
 import { readCity as read } from '@/world/online/cityNet';
 import { Haunts } from '@/world/view/city/Life';
 import { ARCH, DOOR, moulded, outline } from '@/world/view/VoteLook';
 
-const DIR = 'public/assets/world/', haunts = new Haunts(), N = 4_000_059;
+const DIR = 'public/assets/world/', haunts = new Haunts(), N = 4_000_023;
 beforeAll(() => { const { chunks } = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string> }; for (const f of Object.values(chunks)) haunts.add(readCity(new Uint8Array(gunzipSync(readFileSync(DIR + f))).buffer, placesIn)); });
 
 describe('the vote at the three doors', () => {
   it('has a law for each, comes to every square, and every law has its turn', () => {
-    expect(kindOf(N)).toBe('vote'); expect(placeOf(N).id).toBe('republik'); const all = Array.from({ length: 45 }, (_, i) => N + i * 4); for (const n of all) expect(kindOf(n)).toBe('vote');
+    expect(kindOf(N)).toBe('vote'); expect(placeOf(N).id).toBe('republik'); const all = Array.from({ length: 45 }, (_, i) => N + i * KINDS.length); for (const n of all) expect(kindOf(n)).toBe('vote');
     expect(new Set(all.slice(0, 9).map((n) => placeOf(n).id)).size).toBe(9); expect(new Set(all.slice(0, 5).map((n) => lawOf(n).id)).size).toBe(LAWS.length); expect(new Set(all.map((n) => `${placeOf(n).id} ${lawOf(n).id}`)).size).toBe(45);
     expect(GATES).toHaveLength(3); expect(RESULTS).toHaveLength(3);
   });
@@ -50,11 +50,11 @@ describe('the vote at the three doors', () => {
     expect(tally.hunt).toMatchObject({ sum: goalOf(1), votes: [6, 4, 0] }); expect(t).toBeLessThan(LASTS * 0.6);
   });
   it('the laws hold for ten minutes, by half after an abstention, and not at all after a no', () => {
-    const on = (id: string) => Array.from({ length: 5 }, (_, i) => N + i * 4).find((n) => lawOf(n).id === id)!, e = (id: string, gate: 0 | 1 | 2) => ({ n: on(id), gate, at: 1000 });
+    const on = (id: string) => Array.from({ length: 5 }, (_, i) => N + i * KINDS.length).find((n) => lawOf(n).id === id)!, e = (id: string, gate: 0 | 1 | 2) => ({ n: on(id), gate, at: 1000 });
     expect(leftOf(e('sky', 0), 1000)).toBe(HOLDS); expect(leftOf(e('sky', 0), 1000 + HOLDS)).toBe(0); expect(leftOf(e('sky', 1), 1001)).toBe(0); expect(leftOf(null, 5)).toBe(0); expect([0, 1, 2].map((g) => powerOf(e('sky', g as 0), 1001))).toEqual([1, 0, 0.5]);
     expect(gaitOf(e('leap', 0), 1001)).toEqual({ speed: 1, leap: 1.5 }); expect(gaitOf(e('leap', 2), 1001)).toEqual({ speed: 1, leap: 1.25 }); expect(gaitOf(e('pace', 0), 1001).speed).toBeCloseTo(4 / 3); for (const [x, t] of [[e('pace', 1), 1001], [e('merry', 0), 1001], [e('pace', 0), 1700], [null, 0]] as const) expect(gaitOf(x, t)).toEqual({ speed: 1, leap: 1 });
     // it has run out before the next vote is over
-    expect(HOLDS).toBeLessThan(EVERY * 4);
+    expect(HOLDS).toBeLessThan(EVERY * KINDS.length);
   });
   it('no fireworks and no rain of paper near a memorial or a church', () => {
     const law = (id: string, power = 1) => ({ law: LAWS.find((l) => l.id === id)!, power }), still = STILL[0], loud = spotOf(PLACES[0]);
@@ -62,10 +62,10 @@ describe('the vote at the three doors', () => {
     for (const id of ['sky', 'shreds']) expect(showAt(law(id), still.x, still.z), id).toEqual({ sky: 0, shreds: 0 });
   });
   it('what the server says about it is read, and nothing that it cannot have said', () => {
-    const fest = { t: 'fest', n: N, sum: 3, goal: 10, votes: [1, 0, 2], by: 1, file: 2 }, city = { t: 'city', you: 1, people: [], fests: 2, law: { n: N, gate: 0, ago: 12.5 } }; expect(read(JSON.stringify(fest))).toEqual(fest); for (const votes of [[1, 2], [1, 2, -3], 'x', [1, 2, '3'], null]) expect(read(JSON.stringify({ ...fest, votes })), String(votes)).toBeNull();
+    const fest = { t: 'fest', n: N, sum: 3, goal: 10, votes: [1, 0, 2], by: 1, file: 2 }, city = { t: 'city', you: 1, people: [], fests: 3, law: { n: N, gate: 0, ago: 12.5 } }; expect(read(JSON.stringify(fest))).toEqual(fest); for (const votes of [[1, 2], [1, 2, -3], 'x', [1, 2, '3'], null]) expect(read(JSON.stringify({ ...fest, votes })), String(votes)).toBeNull();
     const law = (v: unknown) => (read(JSON.stringify({ ...city, law: v })) as { law?: unknown } | null)?.law; expect(law(city.law)).toEqual(city.law); for (const v of [{ n: N, gate: 3, ago: 1 }, { n: N, gate: 0, ago: -1 }, { gate: 0, ago: 1 }, 'x', null]) expect(law(v)).toBeUndefined();
-    // a server from before the votes counts other shows: whoever meets one plays alone
-    expect(read(JSON.stringify({ ...city, fests: 1 }))).not.toHaveProperty('fests'); expect(read(JSON.stringify(city))).toHaveProperty('fests', true);
+    // a server from before the hole counts other shows: whoever meets one plays alone
+    expect(read(JSON.stringify({ ...city, fests: 2 }))).not.toHaveProperty('fests'); expect(read(JSON.stringify(city))).toHaveProperty('fests', true);
   });
 });
 

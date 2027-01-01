@@ -7,8 +7,8 @@ import { FEST, FIGHTS, festOn, resultOf, SQUARES } from '../src/catalog.js';
 import { PROTOCOL, validateMessage } from '../src/validate.js';
 import { DAY, start } from './economy.kit.js';
 
-/** the pig on the first square; after it come the rain of files, the bear, and the vote */
-const N = 36 * 110_001, BEGAN = (N * FEST.every + FEST.begins) * 1000, [X, Z, R] = SQUARES[0], at = (x, z) => [x, 0, z, 0, 0, 1];
+/** the pig on the first square; after it come the rain of files, the bear, the vote, and the hole */
+const N = 45 * 88_001, BEGAN = (N * FEST.every + FEST.begins) * 1000, [X, Z, R] = SQUARES[0], at = (x, z) => [x, 0, z, 0, 0, 1];
 const city = (...names) => { const c = new City(); for (const n of names) { c.enter(n, { name: n, look: '{}', build: null }); c.move(n, at(X, Z), BEGAN); } return c; };
 
 it('fest: the clock says when and where, and the square before is another one', () => {
@@ -37,6 +37,8 @@ it('fest: a file counts once, whoever is first, only while it is there, and neve
   // the pig has no files, and neither has the bear, which counts without them
   const p = city('a'); assert.equal(p.touch('a', N, BEGAN + 5000, 3), false);
   const bear = N + 2, b = festOn(BEGAN + 2 * FEST.every * 1000), then = b.began + 5000; p.move('a', at(b.x, b.z), then); assert.equal(p.touch('a', bear, then, 3), false); assert.equal(p.touch('a', bear, then), true);
+  // the gold in the hole is not numbered either
+  const hole = N + 4, h = festOn(BEGAN + 4 * FEST.every * 1000), now = h.began + 5000; p.move('a', at(h.x, h.z), now); assert.equal(p.touch('a', hole, now, 0), false); assert.equal(p.touch('a', hole, now), true);
 });
 /** The vote of this round, with people on its square. */
 const VOTE = N + 3, HALL = festOn(BEGAN + 3 * FEST.every * 1000), hall = (...names) => { const c = city(...names); for (const p of names) c.move(p, at(HALL.x, HALL.z), HALL.began); return c; };
@@ -67,7 +69,7 @@ it('fest: everybody in the city hears of a touch, who comes later as well, and w
   t.mock.timers.enable({ apis: ['Date'], now: BEGAN + 3000 });
   const server = createGameServer(), { port } = await server.listen(0, '127.0.0.1'); t.after(() => server.close());
   const join = () => new Promise((yes, no) => { const ws = new WebSocket(`ws://127.0.0.1:${port}`), heard = [], waits = new Set(); ws.on('message', (d) => { heard.push(JSON.parse(d)); for (const w of [...waits]) w(); }); ws.once('error', no); ws.once('open', () => yes({ say: (m) => ws.send(JSON.stringify(m)), hear: (kind) => new Promise((ok, bad) => { const timer = setTimeout(() => bad(new Error(`not heard: ${kind}`)), 3000), look = () => { const i = heard.findIndex((m) => m.t === kind); if (i >= 0) { clearTimeout(timer); waits.delete(look); ok(heard.splice(i, 1)[0]); } }; waits.add(look); look(); }) })); });
-  const come = async (name) => { const c = await join(); c.say({ t: 'city', protocol: PROTOCOL, name, look: '{}' }); c.me = await c.hear('city'); assert.equal(c.me.fests, 2); c.say({ t: 'at', at: at(X, Z) }); return c; };
+  const come = async (name) => { const c = await join(); c.say({ t: 'city', protocol: PROTOCOL, name, look: '{}' }); c.me = await c.hear('city'); assert.equal(c.me.fests, 3); c.say({ t: 'at', at: at(X, Z) }); return c; };
   const a = await come('Anna'), b = await come('Bernd'); a.say({ t: 'fest', n: N }); const hit = { t: 'fest', n: N, sum: 1, goal: 10, by: a.me.you };
   assert.deepEqual(await a.hear('fest'), hit); assert.deepEqual(await b.hear('fest'), hit);
   const c = await come('Carla'); assert.deepEqual(await c.hear('fest'), { t: 'fest', n: N, sum: 1, goal: 10 });

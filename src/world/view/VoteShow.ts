@@ -61,7 +61,7 @@ export class VoteShow {
 
   constructor(world: Object3D, private readonly shared: Shared, private readonly ground: Ground, private readonly fest: { n: number; place: FestPlace }) {
     const { d, root, place } = this, low = shared.q.id === 'LOW', kit = (this.kit = new Kit(!low)), spot = spotOf(fest.place), law = lawOf(fest.n), { beams, near } = LEVELS[shared.q.id], { uTime, uGlow, uHaze } = shared.uniforms, k = DOOR.size;
-    this.near = near; this.at = { ...spot, y: ground.height(spot.x, spot.z) ?? 1 }; place.position.set(spot.x, this.at.y, spot.z); place.rotation.y = spot.yaw; root.userData.layer = true; root.add(place, kit.group); world.add(root);
+    this.near = near; this.at = { ...spot, y: ground.top(spot.x, spot.z) ?? 1 }; place.position.set(spot.x, this.at.y, spot.z); place.rotation.y = spot.yaw; root.userData.layer = true; root.add(place, kit.group); world.add(root);
     const line = outline(low ? 20 : 44), flat = (x: number, y: number, z: number): [number, number, number] => [x, y, z];
     this.doors = DOORS.side.map((u, i) => {
       const group = new Group(), hue = HUES[i], cast = castLook(d, shared, 1, hue), rain = rainOf(d, kit.time, hue), ray = beam(d, kit.time, new CylinderGeometry(1.9, 0.9, 130, 32, 1, true).translate(0, 65, 0), hue.map((v) => v / 2.4) as [number, number, number]);
@@ -79,7 +79,7 @@ export class VoteShow {
     const foot = new Mesh(d.add(whole([...BASE.map((p) => told(moulded(ring, p, up), 1)), told(moulded(ring, LINE, up), 1, 1), told(lid, 1)].map(unindexed))), cast.look), statue = new Group(); foot.castShadow = true; markActor(foot); group.position.set(0, -DEEP, LOBBY.ahead); group.add(foot); place.add(group, statue);
     this.stand = { group, cast, statue, gold: null, near: null, far: null };
     // the light on the ground follows every step of it
-    const floor = (x: number, z: number) => { const p = placeAt(this.at, x, z); return (ground.height(p.x, p.z) ?? this.at.y) - this.at.y + 0.05; }, circle = Array.from({ length: 73 }, (_, i) => { const a = (i / 72) * Math.PI * 2; return [Math.sin(a) * LOBBY.r, Math.cos(a) * LOBBY.r] as const; });
+    const floor = (x: number, z: number) => { const p = placeAt(this.at, x, z); return (ground.top(p.x, p.z) ?? this.at.y) - this.at.y + 0.05; }, circle = Array.from({ length: 73 }, (_, i) => { const a = (i / 72) * Math.PI * 2; return [Math.sin(a) * LOBBY.r, Math.cos(a) * LOBBY.r] as const; });
     const ways = DOORS.side.map((u, i) => { const a = [Math.sin(u * 0.13) * LOBBY.r, LOBBY.ahead - Math.cos(u * 0.13) * LOBBY.r], b = [u, -DOORS.back + 0.9]; return strip(Array.from({ length: 25 }, (_, j) => { const t = j / 24, s = t * t * (3 - 2 * t); return [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * t] as const; }), 1.5, i, floor); });
     const rim = strip(circle, 0.84, 3, (x, z) => floor(x, z + LOBBY.ahead), true).translate(0, 0, LOBBY.ahead); this.floor = groundLook(d, kit.time, `${tr('LOBBY')}  ·  ${tr('MEINUNGEN GRATIS')}  ·`); const lit = new Mesh(d.add(whole([...ways, rim])), this.floor.look); lit.renderOrder = 2; place.add(lit);
     // lamps behind the doors, as over every roof where people dance
@@ -144,7 +144,7 @@ export class VoteShow {
   /** The next picture of the film about it (cinema/vote.ts), `s` seconds after that has begun. Null when it is over, and the clock of the city counts again. */
   film(s: number | null): void {
     if (s === null) { this.filmed = -1; this.has = false; this.idea.gone = -1; this.rams.length = 0; return; }
-    const was = this.filmed, { up, opens, votes, idea, goes } = VOTE_CUES, past = (at: number) => was < at && s >= at, at = placeAt(this.at, ...voterAt(s)), me = { ...at, y: this.ground.height(at.x, at.z) ?? this.at.y }; this.filmed = s;
+    const was = this.filmed, { up, opens, votes, idea, goes } = VOTE_CUES, past = (at: number) => was < at && s >= at, at = placeAt(this.at, ...voterAt(s)), me = { ...at, y: this.ground.top(at.x, at.z) ?? this.at.y }; this.filmed = s;
     for (const [when, gate] of votes) if (past(when)) this.vote(gate); if (past(idea)) this.has = true; if (past(goes)) this.vote(0, me);
     this.update(was < 0 ? 0 : MathUtils.clamp(s - was, 0, 0.1), s < up ? s - SOON : s - opens, { n: this.fest.n, sum: 0, goal: 10, won: null, votes: GATES.map((_, i) => votes.filter(([when, gate]) => gate === i && s > when + 0.5).length + (i === 0 && s > goes ? 1 : 0)) as Votes }, me, 12);
   }
@@ -156,7 +156,7 @@ export class VoteShow {
     const few = all.length < 3 && away < PLAIN && !low, to = few ? herd.near : herd.far; let n = 0;
     for (const { gate, age, side, hue } of all) for (const [late, much] of few && !uStill.value ? ([[0, 1], [0.09, 0.4], [0.18, 0.2]] as const) : ([[0, 1]] as const)) {
       const l = leapAt(age - late), ahead = -DOORS.back + l.ahead, p = placeAt(this.at, DOORS.side[gate] + side, ahead); if (n >= MOST || l.there * much < 0.02) continue;
-      to.data.set([p.x, (this.ground.height(p.x, p.z) ?? this.at.y) + l.up, p.z, this.at.yaw + Math.PI, l.pitch, l.stretch, l.there * much, hue], n++ * 8);
+      to.data.set([p.x, (this.ground.top(p.x, p.z) ?? this.at.y) + l.up, p.z, this.at.yaw + Math.PI, l.pitch, l.stretch, l.there * much, hue], n++ * 8);
     }
     to.show(n); (few ? herd.far : herd.near).show(0);
   }
