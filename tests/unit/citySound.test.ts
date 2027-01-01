@@ -13,6 +13,9 @@ import { type Body, Surroundings } from '@/world/sound/Surroundings';
 import { CitySound, type CitySoundOptions, type Vehicle } from '@/world/sound/CitySound';
 import { CAST } from '@/world/people/cast';
 import { drift, type Mood, moodAt, QUARTERS } from '@/world/sound/quarters';
+import { type Hum, SNAPS } from '@/world/sound/machines';
+import { underfoot } from '@/world/sound/underfoot';
+import { dice } from '@/world/view/city/StreetsDice';
 import type { Cab } from '@/world/play/seat';
 
 const DIR = 'public/assets/world/', list = (JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string> }).chunks;
@@ -121,6 +124,24 @@ describe('the sounds of the city', () => {
     // it comes from the west; whoever looks south has that on the right
     const pan = (cars[0].to as Node).to!.pan.calls; expect(pan[0][1]).toBeGreaterThan(0.4); expect(pan.at(-1)![1]).toBeLessThan(-0.4);
   });
+  it('hum in whoever gathers light on the kerb, louder and higher the more there is, and never at the memorial', async () => {
+    let light = 0; const o = open({ light: () => light }), hum = () => o.c.on().find((m) => m.id === 'glide'); await stay(o, 2, () => [120, 300]); expect(hum()).toBeUndefined();
+    light = 0.4; await stay(o, 1, () => [120, 300]); const { level } = hum()!, rate = hum()!.playbackRate.calls.at(-1)?.[1] ?? hum()!.playbackRate.value; expect(level).toBeGreaterThan(0);
+    light = 1; await stay(o, 1, () => [120, 300]); expect(hum()!.level).toBeGreaterThan(level); expect(hum()!.playbackRate.calls.at(-1)![1]).toBeGreaterThan(rate);
+    light = 0; await stay(o, 1, () => [120, 300]); expect(hum()?.level ?? 0).toBe(0);
+    const q = open({ light: () => 1 }); await stay(q, 5, () => [-60, 560]); expect(names(q.c.made)).not.toContain('glide');
+  });
+  it('have old stones below the feet in some side streets only, and only for who stands on them', async () => {
+    const [x, z] = [143, -521], y = ground.height(x, z)!, o = open(); expect(underfoot(ground, x, z)).toBe('cobble'); expect(underfoot(ground, 120, 300)).toBe(null);
+    await stay(o, 1, () => [x, z]); expect(o.s.tread(x, y, z, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('cobble'); expect(o.s.tread(x, y + 3, z, 0.7, 0, 1)).toBe(false); expect(o.s.tread(120, ground.height(120, 300)!, 300, 0.7, 0, 1)).toBe(false);
+  });
+  it('have plates of metal on squares and along the kerb, thrown with the same dice as the picture', async () => {
+    expect(underfoot(ground, 325, 267)).toBe('plate'); expect(underfoot(ground, 323, 274)).toBe('plate'); expect(underfoot(ground, 323, 274, false)).toBe(null); expect(underfoot(ground, 323, 281)).toBe(null);
+    // the shader gets the same out of it: whoever changes one of the two halves moves the plates away from their sound
+    expect([[3, 5], [-1, -1], [-7, 12], [290, -310], [-41, 0]].map(([i, j]) => dice(i, j).map((v) => v * 65536))).toEqual([[55949, 29471], [17974, 17877], [34892, 12778], [20320, 34700], [8266, 50001]]);
+    let n = 0, pink = 0; for (let i = 0; i < 90000; i++) { const [lot, colour] = dice((i % 300) - 150, Math.floor(i / 300) - 150); if (lot >= 0.86) { n++; if (colour >= 0.6) pink++; } } expect(n / 90000).toBeCloseTo(0.14, 2); expect(pink / n).toBeCloseTo(0.4, 1);
+    const o = open(), y = ground.height(323, 274)!; await stay(o, 1, () => [323, 274]); expect(o.s.tread(323, y, 274, 0.7, 0, 1)).toBe(true); expect(names(o.c.made)).toContain('plate');
+  });
   it('let the nearest of the others be heard walking, as fast as they do', async () => {
     const p = { x: 0, z: 334 }, o = open({ people: () => [p] }); await stay(o, 10, () => [0, 330], (t) => { p.x = Math.sin(t / 3) * 4; });
     let way = 0; for (let t = 0; t < 10; t += 0.05) way += Math.abs(Math.sin((t + 0.05) / 3) - Math.sin(t / 3)) * 4;
@@ -158,6 +179,19 @@ describe('the sounds of the city', () => {
     const at = (avatar: number, clip: string, d = 2) => open({ people: () => [{ x: 120 + d, z: 300, clip, avatar, own: 0.4 }], cabs: () => [cab], robots: () => [{ x: 120, z: 296 + d }] });
     for (const [avatar, clip, id] of [[man, 'talk', 'sayM'], [woman, 'phone', 'sayF'], [woman, 'laugh', 'laughF'], [man, 'laugh', 'laughM']] as const) { const o = at(avatar, clip); await stay(o, 20, () => [120, 300]); expect(names(o.c.made).filter((n) => /^(say|laugh)/.test(n))).toEqual([id]); expect(names(o.c.made)).toEqual(expect.arrayContaining(['beep', 'taxi'])); }
     for (const o of [at(man, 'walk'), at(man, 'talk', 30)]) { await stay(o, 20, () => [120, 300]); expect(names(o.c.made).filter((n) => /^(say|laugh)/.test(n))).toEqual([]); }
+  });
+  it('hear drones and swarms on their side and from above, softer the farther, as one of each kind, and the own one wherever it is', async () => {
+    const d: Hum = { bed: 'drone', id: 1, x: 126, y: 5, z: 300, level: 0.6, rate: 1 }, level = async (...all: Hum[]) => { const o = open({ machines: () => all, at: () => ({ y: 0, time: 0 }) }); await stay(o, 2, () => [120, 300]); return o.c.on().filter((m) => m.id === all[0].bed).map((m) => m.level); };
+    const [near_] = await level(d), [far] = await level({ ...d, x: 160 }), [high] = await level({ ...d, y: 40 }); expect(near_).toBeGreaterThan(far); expect(near_).toBeGreaterThan(high); expect(far).toBeGreaterThan(0); expect(await level({ ...d, x: 200 })).toEqual([]);
+    expect(await level({ ...d, x: 400, own: true })).toEqual([0.6]); expect(await level(...Array.from({ length: 9 }, (_, i) => ({ ...d, id: i, x: 124 + i })))).toHaveLength(1); expect(await level({ ...d, bed: 'swarm', x: 150, y: 28 })).toHaveLength(1);
+    const v = { ...d, x: 60 }, o = open({ machines: () => [{ ...v }] }), rate = () => rateOf(o.c.on().find((m) => m.id === 'drone')!); let comes = 0; await stay(o, 9, () => [120, 300], (t) => { v.x = 60 + t * 14; if (t === 3) comes = rate(); }); expect(comes).toBeGreaterThan(rate()); expect(rate()).toBeGreaterThan(0.9);
+    const quiet = open({ machines: () => (['drone', 'swarm', 'brush', 'servo'] as const).map((bed) => ({ ...d, bed, x: -60, z: 562, own: bed === 'drone' })) }); await stay(quiet, 5, () => [-60, 560]); expect(names(quiet.c.made)).toEqual(['rain', 'wind']);
+  });
+  it('let every plate of a taxi lock when it is seen to, once, there and back', async () => {
+    const cab = { x: 124, y: 0, z: 300, solid: 0, morph: 0 } as Cab, o = open({ cabs: () => [cab] }), snaps = () => o.c.made.filter((m) => m.id === 'snap').map((m) => m.begin); await stay(o, 2, () => [120, 300]); expect(snaps()).toEqual([]);
+    const from = o.c.ctx.currentTime; o.s.update(0.1, 120, 300, 0); await stay(o, 4, () => [120, 300], (t) => { cab.morph = Math.min(1, t / 3.2); }); const there = snaps(); expect(there.length).toBeGreaterThan(SNAPS.length - 3); expect(there.length).toBeLessThanOrEqual(SNAPS.length);
+    for (const t of there) expect(Math.min(...SNAPS.map((h) => Math.abs(t - from - h * 3.2)))).toBeLessThan(0.07);
+    await stay(o, 1, () => [120, 300]); await stay(o, 3, () => [120, 300], (t) => { cab.morph = Math.max(0, 1 - t / 2.4); }); /* seven of them let go within a third of a second: not each gets a voice then */ expect(snaps().length - there.length).toBeGreaterThan(9); expect(snaps().length - there.length).toBeLessThanOrEqual(SNAPS.length);
   });
   it('are only wind and rain at the memorial with everything there is, and nine voices are enough for a weak device', async () => {
     const all = (x: number, z: number): Partial<CitySoundOptions> => ({ people: () => Array.from({ length: 20 }, (_, i) => ({ x: x + 1 + (i % 5), z, clip: 'talk', avatar: i % 4, own: i / 20 })), robots: () => [{ x, z: z + 2 }], cabs: () => [{ x, y: 2, z: z + 5, solid: 1 } as Cab], ride: () => ({ kind: 'moto', speed: 12 }), vehicles: () => (['tram', 'watertaxi', 'policeboat'] as const).map((kind) => ({ kind, x, y: 0, z: z + 6, speed: 8 })) });

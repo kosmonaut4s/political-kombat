@@ -10,6 +10,8 @@ SOURCES = json.load(open(os.path.join(os.path.dirname(__file__), 'sources.json')
 ARCHIVE = 'https://huggingface.co/datasets/Fhrozen/FSD50k/resolve/main/clips/{}/{}.wav'
 # The files of the game before there were recordings: every sound of the synthesiser, and the loudness each of them had in the mix.
 SYNTH = '61da4f9'
+# The same for what came later; only the sounds that are not in the one above are taken from here.
+LATER = ('0abedc76', '244d2882')
 R = 44100
 
 
@@ -19,6 +21,7 @@ def rec(id):
     """A recording, by its number."""
     path = os.path.join(RAW, f'{id}.wav')
     if not os.path.exists(path):
+        if 'from' in SOURCES[str(id)]: raise FileNotFoundError(f"{path}: {SOURCES[str(id)]['from']}")  # not in the archive, has to be fetched by hand
         os.makedirs(RAW, exist_ok=True)
         with urllib.request.urlopen(ARCHIVE.format(SOURCES[str(id)]['part'], id), timeout=60) as r: data = r.read()
         if data[:4] != b'RIFF': raise ValueError(f'{id}: no recording')
@@ -32,14 +35,14 @@ def rec(id):
 
 @functools.lru_cache(maxsize=None)
 def table():
-    return json.loads(subprocess.run(['git', '-C', ROOT, 'show', f'{SYNTH}:src/game/audio/stock.json'], capture_output=True, check=True).stdout)['packs']
+    read = lambda c: json.loads(subprocess.run(['git', '-C', ROOT, 'show', f'{c}:src/game/audio/stock.json'], capture_output=True, check=True).stdout)['packs']
+    return {k: {**v, 'from': c} for c in (*LATER, SYNTH) for k, v in read(c).items() if not v.get('real')}
 
 
 @functools.lru_cache(maxsize=8)
 def pack(name):
     """A file of the game as it was before, decoded, and by how many samples the decoder has moved it."""
-    p, mp3 = table()[name], subprocess.run(['git', '-C', ROOT, 'show', f'{SYNTH}:public/assets/audio/{name}.mp3'], capture_output=True, check=True).stdout
-    return decode(mp3, p)
+    p = table()[name]; return decode(subprocess.run(['git', '-C', ROOT, 'show', f'{p["from"]}:public/assets/audio/{name}.mp3'], capture_output=True, check=True).stdout, p)
 
 
 def decode(mp3, p):

@@ -24,8 +24,8 @@ export function ScoutHud({ scout, count, touch, still }: { scout: Scout; count: 
     <div ref={box} className="scout" data-testid="scout" data-weak={weak || undefined} data-touch={touch || undefined} data-still={still || undefined}>
       <i className="scout-noise" aria-hidden="true" /><b className="scout-frame" aria-hidden="true" />
       <svg className="scout-aim" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="34" /><circle ref={ring} className="scout-read" cx="50" cy="50" r="34" pathLength={1} /><path d="M50 4v14M50 82v14M4 50h14M82 50h14" /></svg>
-      <div className="scout-top"><span className="scout-rec label">REC</span><span className="label">{t('Kameradrohne')}</span><span className="scout-cell" aria-hidden="true"><i ref={fill} /></span><span ref={facts} className="tabular-nums" /></div>
-      <div className="scout-task" role="status">
+      <div className="scout-top" data-covers="self"><span className="scout-rec label">REC</span><span className="label">{t('Kameradrohne')}</span><span className="scout-cell" aria-hidden="true"><i ref={fill} /></span><span ref={facts} className="tabular-nums" /></div>
+      <div className="scout-task" role="status" data-covers>
         {news ? <div className="sheet scout-note" data-testid="scout-note"><p className="label text-[#7fe4ff]">{t('Dachnotiz {n} von {all}', { n: count, all: PORTS.length })}</p><h2 className="title text-2xl">{note.lines.map((l) => t(l)).join(' ')}</h2><p className="mt-1 leading-snug">{t(note.text)}</p></div>
           : weak ? <p className="label bg-ink/80 px-3 py-1 text-gold">{t(SCOUT_TEXTS.weak)}</p>
           : read ? <p className="label bg-ink/70 px-3 py-1">{t(SCOUT_TEXTS.free)}</p>
