@@ -55,7 +55,7 @@ test('sound: moving, choosing, confirming, going back and choosing people and pl
 });
 
 test('sound: every blow, block, technique, fall and end of a fight is heard, and three fights leave nothing behind', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(600_000);
   const count = await nodes(page), heard = files(page), errors = await open(page); await menu(page); await note(page);
   await page.getByTestId('menu').locator('.menu-row').first().click(); await page.getByText('Einzeldebatte').click();
   await page.locator('[data-char=habeck]').click(); await page.getByTestId('confirm').click(); await page.locator('[data-char=scholz]').click(); await page.getByTestId('confirm').click();

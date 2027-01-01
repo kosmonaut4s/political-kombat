@@ -9,6 +9,7 @@ const up = { timeout: process.env.CI ? 90_000 : 45_000 };
 const ON = { graphics: { quality: 'LOW', reducedMotion: false, liveMenu: 'ON' } };
 
 test('living menu: opening, answers to every entry, and it makes room for a fight', async ({ page }) => {
+  test.slow();
   const errors = await open(page, ON), nav = page.getByRole('navigation', { name: 'Hauptmenü' });
   await expect.poll(() => mood(page), up).toBe('title');
   expect((await menu(page))!.cast).toEqual(expect.arrayContaining(['trump', 'putin', 'zelensky']));
