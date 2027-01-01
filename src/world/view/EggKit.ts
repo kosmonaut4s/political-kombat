@@ -24,7 +24,7 @@ export function form(c: CanvasRenderingContext2D, w: number, h: number, title: s
 }
 
 /** Something flat that is written on and can be written on anew. */
-export interface Screen { mesh: Mesh; put(state: string | number): void }
+export interface Screen { mesh: Mesh<PlaneGeometry, MeshBasicMaterial>; put(state: string | number): void }
 /** Many of the same: every one is told where it is. */
 export interface Swarm { mesh: InstancedMesh; set(i: number, x: number, y: number, z: number, rx?: number, ry?: number, rz?: number, s?: number): void; done(): void }
 

@@ -10,6 +10,10 @@ it('words stay where they are as long as nothing lies over them', () => { expect
 it.each([['a desktop', PC, 16 / 9], ['a phone on its side', PHONE, 19.5 / 9]] as const)('wherever somebody speaks on %s, their words are seen as a whole', (_, over, shape) => {
   for (let x = 0; x <= 1; x += 0.05) for (let y = 0; y <= 1; y += 0.05) { const at = part(x - 0.12, y - 0.07, 0.24, 0.14), to = moved(at, clearOf(at, over, shape)); expect(over.some((o) => on(to, o)), `${x} ${y}`).toBe(false); expect(Math.min(to.left, to.top, 1 - to.right, 1 - to.bottom), `${x} ${y}`).toBeGreaterThan(-1e-9); }
 });
+it('of two ways that are as long it keeps to the one it is on, and where no room is left it goes where least lies over it', () => {
+  const wall = [part(0.4, 0, 0.2, 1)], at = part(0.45, 0.45, 0.1, 0.1); for (const x of [-0.15, 0.15]) expect(Math.sign(clearOf(at, wall, 1, { x, y: 0 }).x)).toBe(Math.sign(x));
+  expect(moved(at, clearOf(at, [part(0, 0, 1, 0.95)], 1)).bottom).toBeCloseTo(1);
+});
 it('it goes the shortest way, and words wider than the picture lie in its middle', () => {
   expect(clearOf(part(0.19, 0.1, 0.2, 0.05), PC, 16 / 9).x).toBeGreaterThan(0); expect(clearOf(part(0.19, 0.1, 0.2, 0.05), PC, 16 / 9).y).toBe(0); const wide = clearOf(part(0.3, 0.5, 1.2, 0.1), [], 1); expect(wide.x).toBeCloseTo(-0.4);
 });
