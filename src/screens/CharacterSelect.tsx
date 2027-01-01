@@ -203,7 +203,7 @@ export function CharacterSelect({ browse = false }: { browse?: boolean }) {
           <h1 className="select-banner"><span>{t(browse ? 'Character Select' : TITLE[mode])}</span></h1>
           <p className="select-who label">{t(browse ? 'Kandidatenliste' : who)}</p>
         </header>
-        {error && <p className="mx-8 max-w-xl border-l-4 border-signal bg-panel p-3">{error} {t('Die Auswahl funktioniert trotzdem.')}</p>}
+        {error && <p className="mx-8 max-w-xl border-l-4 border-signal bg-panel p-3">{t(error)} {t('Die Auswahl funktioniert trotzdem.')}</p>}
         {wide && pair ? (
           <div className="grid min-h-0 flex-1 grid-cols-[1fr_minmax(20rem,44%)_1fr] low:grid-cols-[1fr_60%_1fr] grid-rows-[minmax(0,1fr)] items-end gap-4 px-4 pb-3 sm:px-6">
             <div className="@container min-w-0">{gone}{busy[0] && <Spinner />}{caption(0)}</div>

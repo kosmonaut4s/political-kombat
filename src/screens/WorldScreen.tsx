@@ -152,7 +152,7 @@ const scenic = (x: number, z: number) => { const far = (m: { x: number; z: numbe
 const Short = ({ full, short }: { full: string; short: string }) => <span className="short" data-short={short}><span>{full}</span></span>;
 /** What becomes of a question for a fight. */
 const SAID: Record<Say, string> = {
-  ask: '{name} fordert dich heraus! Nimm an oder geh einfach weiter.', no: '{name} kann gerade nicht.', gone: '{name} ist nicht mehr nah genug.',
+  ask: '{name} fordert Dich heraus! Nimm an oder geh einfach weiter.', no: '{name} kann gerade nicht.', gone: '{name} ist nicht mehr nah genug.',
   version: 'Ihr spielt verschiedene Versionen. Bitte beide neu laden.', wait: 'Du hast gerade erst gefragt. Warte einen Moment.',
 };
 /** Whoever wants calm pictures gets no films, as in the story. */
@@ -326,7 +326,7 @@ export function WorldScreen() {
         const grab = ({ kind, ...at }: { kind: KerbRide | 'bench' | 'vending' | 'stall'; x: number; y: number; z: number; turn: number }) => {
           if (kind === 'vending') return { title: price('Etwas ziehen', FOOD.vending.price), use: () => buy('vending', 'vending') };
           if (kind === 'stall') return { title: price(DISHES.kiosk, FOOD.stall.price), use: () => buy('stall', 'kiosk') };
-          return { title: tr(SEATS[kind]), use: () => { if (s.sit({ ...at, kind })) { audio.play('land'); setNote(kind === 'bench' ? 'Pause. Hier kommt deine Energie schneller zurück.' : DRIVING); } else if (s.under.on) setNote('Hier ist alles besetzt.'); } };
+          return { title: tr(SEATS[kind]), use: () => { if (s.sit({ ...at, kind })) { audio.play('land'); setNote(kind === 'bench' ? 'Pause. Hier kommt Deine Energie schneller zurück.' : DRIVING); } else if (s.under.on) setNote('Hier ist alles besetzt.'); } };
         };
         const offer = () => {
           const { x, y, z } = s.mover, stall = counter(x, z);
@@ -353,7 +353,7 @@ export function WorldScreen() {
             const up = test ? null : lift(); if (up) return up;
             const part = s.brawl?.active ? null : story.current?.tale?.near(s.mover.x, s.mover.y, s.mover.z); if (part) return { title: tr(part.title), use: () => story.current?.use(part.id) };
             const { x, y, z } = s.mover, r = Math.abs(y - (s.ground.height(x, z) ?? y)) < ABOVE ? people?.nearest(x, z, TALK) : null;
-            if (sign >= 0 && !test && !s.brawl?.active) return { title: tr(rail.waits ? 'Doch nicht mitfahren' : 'Mit der Hochbahn fahren'), use: () => { if (rail.waits) { rail.quit(); setNote(null); } else { rail.ask(sign); setNote('Die nächste Bahn nimmt dich mit. Bleib in der Nähe. Die Kontrolleure streiken, die Fahrt ist frei.'); } } };
+            if (sign >= 0 && !test && !s.brawl?.active) return { title: tr(rail.waits ? 'Doch nicht mitfahren' : 'Mit der Hochbahn fahren'), use: () => { if (rail.waits) { rail.quit(); setNote(null); } else { rail.ask(sign); setNote('Die nächste Bahn nimmt Dich mit. Bleib in der Nähe. Die Kontrolleure streiken, die Fahrt ist frei.'); } } };
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
             const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.n ? MORE.act : mend.spot.act), use: () => fix.current(mend) };
@@ -446,7 +446,7 @@ export function WorldScreen() {
             setDuel({ rival: { id: STREET_FOE, x: stage.x, z: stage.z, heading: 0, why: '', skill: 0 }, spot: stage, net: { others, seed, side, name, foe } });
           };
         }
-        s.onRail = (on) => { audio.play('land'); setNote(on ? 'Zurückbleiben, bitte. Du sitzt in der Linie U0.' : 'Ausgestiegen. Danke, dass du die U-Bahn über der Erde benutzt hast.'); };
+        s.onRail = (on) => { audio.play('land'); setNote(on ? 'Zurückbleiben, bitte. Du sitzt in der Linie U0.' : 'Ausgestiegen. Danke, dass Du die U-Bahn über der Erde benutzt hast.'); };
         s.under.onHorn = () => { setNote('Runter von den Schienen! Der Zug hat Vorfahrt. Immer.'); if (useSettings.getState().controls.vibration) navigator.vibrate?.(120); };
         s.under.onNext = (t) => { const change = linesOf(t.next!).filter((l) => l !== t.line); inform(`${tr(t.next === t.to ? 'Endstation' : 'Nächster Halt')}: ${tr(station(t.next!).name)}.${change.length ? ` ${tr('Umsteigen zur {lines}.', { lines: change.join(', ') })}` : ''}`); };
         const { people: folk } = s.view;
@@ -569,7 +569,7 @@ export function WorldScreen() {
       }
       setWay(null);
       if (now === 'there' && place) mark({ shown: [...(BOARDS.every((b) => b.calm || shown.includes(b.id)) ? [] : shown), place.id] });
-      setNote(now === 'there' ? (file ? 'Hier muss sie sein. Sie leuchtet golden.' : 'Wir sind da. Ich nehme auch Trinkgeld, aber nur theoretisch.') : now === 'none' ? 'Von hier finde ich keinen Weg. Das kostet dich nichts.' : 'Der Roboter hat dich verloren. Frag den nächsten.');
+      setNote(now === 'there' ? (file ? 'Hier muss sie sein. Sie leuchtet golden.' : 'Wir sind da. Ich nehme auch Trinkgeld, aber nur theoretisch.') : now === 'none' ? 'Von hier finde ich keinen Weg. Das kostet Dich nichts.' : 'Der Roboter hat Dich verloren. Frag den nächsten.');
     });
   };
   const worn = useThings((s) => s.worn);

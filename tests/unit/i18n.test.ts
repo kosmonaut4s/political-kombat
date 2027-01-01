@@ -31,7 +31,7 @@ import { CALM_TEXT, PARTNER, RIVALS } from '@/world/fight/rivalList';
 
 const en = (s: string) => translate(s, 'en');
 /** Display text that is the same word in English. */
-const SAME = new Set(['Filter', 'Emojis in 3D', 'Alexanderplatz', 'Checkpoint Charlie', 'Gendarmenmarkt', 'Bebelplatz', 'Jab', 'Cross', 'Frontkick', 'Roundhouse', 'Riposte', 'Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', '{n} Credits', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'Satire', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster', 'km/h', 'Berlin', 'Feedback', 'Gamepad', 'Tunnel']);
+const SAME = new Set(['TAXI!', 'Filter', 'Emojis in 3D', 'Alexanderplatz', 'Checkpoint Charlie', 'Gendarmenmarkt', 'Bebelplatz', 'Jab', 'Cross', 'Frontkick', 'Roundhouse', 'Riposte', 'Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', '{n} Credits', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'Satire', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster', 'km/h', 'Berlin', 'Feedback', 'Gamepad', 'Tunnel']);
 
 describe('language setting', () => {
   it('defaults to German, also for settings stored before the language existed', () => {
@@ -112,6 +112,9 @@ describe('coverage of the game data in every language', () => {
     check('tale says', [...readFileSync('src/world/view/Tale.ts', 'utf8').matchAll(/say\('(?:lantern|fuse)', '([^']+)'|title: '([^']+)'/g)].map((m) => m[1] ?? m[2]));
     check('fest', Object.values(FEST_TEXTS).flatMap((f) => Object.values(f)));
     check('news', NEWS.flatMap((n) => [n.title, ...n.points, ...n.places.flatMap((p) => [p.title, p.text])]));
+  });
+  it('what is painted or called out in the stories of the city', () => {
+    for (const f of ['Tale', 'TaleShapes', 'EggShapes', 'FileRain']) check(f, [...readFileSync(`src/world/view/${f}.ts`, 'utf8').matchAll(/'(?!LOW'|YXZ')([A-ZÄÖÜ][A-ZÄÖÜa-zäöüß]{2,}[^'\n]*)'/g)].map((m) => m[1]));
   });
   it('everything the interface says', () => {
     const files = (readdirSync('src', { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f));

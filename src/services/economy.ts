@@ -53,7 +53,7 @@ export async function act<T>(path: string, token: string, body: object, key = ne
 /** What the words of the server mean, for people. */
 export const WRONG: Readonly<Record<string, string>> = {
   away: 'Der Server antwortet nicht.', token: 'Deine Anmeldung ist abgelaufen. Melde Dich im Profil neu an.', login: 'Anmeldung abgelaufen.', storage: 'Der Server kann gerade nichts speichern.',
-  poor: 'Dafür reichen deine Credits nicht.', gift: 'Dein Startgeld gilt nur im Laden und bei Robotern. An andere Spieler gehen nur selbst verdiente Credits.',
+  poor: 'Dafür reichen Deine Credits nicht.', gift: 'Dein Startgeld gilt nur im Laden und bei Robotern. An andere Spieler gehen nur selbst verdiente Credits.',
   level: 'Das geht erst ab Stufe {level}.', own: 'Das ist Dein eigenes. Selbstbedienung ist hier nicht vorgesehen.', bound: 'Das ist an Dich gebunden und bleibt bei Dir.',
   item: 'Das gibt es nicht mehr.', offer: 'Zu spät: Das Angebot ist weg.', mission: 'Diesen Auftrag gibt es nicht mehr.', job: 'Dieser Auftrag läuft nicht mehr.', player: 'Diesen Spieler gibt es nicht.', target: 'Das gibt es nicht mehr.', unknown: 'Der Server kennt das noch nicht.',
   owned: 'Das hast Du schon.', again: 'Das hast Du schon erledigt.', many: 'Mehr auf einmal geht nicht. Schließ erst etwas ab.', full: 'Alle Plätze sind vergeben.', state: 'Das geht in diesem Stand nicht mehr.',

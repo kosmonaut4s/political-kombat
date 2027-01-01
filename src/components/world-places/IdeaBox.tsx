@@ -21,7 +21,7 @@ export function IdeaBox({ onVisit }: { onVisit(to: Visit): void }) {
   const load = useCallback(async () => { if (!token) return; const r = await readInbox(token); if (typeof r === 'string') setSaid(WRONG[r]); else { setBox(r); setSaid(''); } }, [token]);
   useEffect(() => { void load(); }, [load]);
   const change = async (what: Promise<unknown>) => { const r = await what; await load(); if (typeof r === 'string') setSaid('Speichern fehlgeschlagen.'); };
-  if (!token) return <p className="text-mute">{t('Melde dich zuerst im Hauptmenü als Admin an.')}</p>;
+  if (!token) return <p className="text-mute">{t('Melde Dich zuerst im Hauptmenü als Admin an.')}</p>;
   const fresh = box?.ideas.filter((i) => i.status === 'new').length ?? 0, shown = box?.ideas.filter((i) => (done || i.status !== 'done') && lies(part, i)) ?? [], rated = box?.places.filter((p) => lies(part, p)) ?? []; if (worst) rated.sort((a, b) => bad(b) - bad(a) || b.n - a.n);
   return (
     <div data-testid="idea-box">

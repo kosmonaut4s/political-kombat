@@ -7,7 +7,7 @@ export const SIGNS: Record<string, string> = {
   // ------------------------------------------------------------ blades at the corners
   'AMT': 'OFFICE', 'BIER': 'BEER', 'KAFFEE': 'COFFEE', 'ANTRAG': 'FORMS', 'ROLLER': 'SCOOT', 'WLAN': 'WIFI', 'STEUER': 'TAXES', 'KLUB': 'CLUB', 'BÄR': 'BEAR', 'MIETE': 'RENT', 'KI': 'AI', 'NUDEL': 'NOODLE',
   'FRISÖR': 'HAIR', 'HILFE': 'HELP', 'SCHIRM': 'BROLLY', 'PFAND': 'EMPTY', 'OPTIK': 'OPTICS', 'UHREN': 'CLOCKS', 'TURM': 'TOWER', 'BLUMEN': 'BLOOMS', 'AKTEN': 'FILES', 'LICHT': 'LIGHT', 'BROT': 'BREAD', 'KINO': 'CINEMA',
-  'BUCH': 'BOOKS', 'TANZ': 'DANCE', 'EIS': 'ICE', 'LAMPE': 'LAMPS', 'REISE': 'TRAVEL', 'MARKT': 'MARKET', 'IDEEN': 'IDEAS', 'PARKEN': 'PARK', 'SEKT': 'FIZZ', 'RUHE': 'QUIET', 'RECHT': 'LAW',
+  'BUCH': 'BOOKS', 'TANZ': 'DANCE', 'EIS': 'GELATO', 'LAMPE': 'LAMPS', 'REISE': 'TRAVEL', 'MARKT': 'MARKET', 'IDEEN': 'IDEAS', 'PARKEN': 'PARK', 'SEKT': 'FIZZ', 'RUHE': 'QUIET', 'RECHT': 'LAW',
   // ------------------------------------------------------------ shops
   'WURST-WENDE': 'SAUSAGE SHIFT', 'JETZT 100 % KONZEPT': 'NOW 100 % CONCEPT', 'Späti Unendlich': 'Späti Infinity', 'ÖFFNET SPÄTER, SCHLIESST NIE': 'OPENS LATER, NEVER CLOSES',
   'BÜRGERAMT +++ NÄCHSTER TERMIN: 14.03.2094 +++ BITTE PÜNKTLICH +++ ': 'CITIZENS OFFICE +++ NEXT APPOINTMENT: 14.03.2094 +++ BE ON TIME +++ ', 'AMT FÜR NEULAND': 'DEPT. OF THE NEW', 'ANTRÄGE BITTE FAXEN': 'PLEASE FAX YOUR FORMS',
@@ -47,7 +47,7 @@ export const SIGNS: Record<string, string> = {
   'RESTWARTEZEIT: 214 JAHRE': 'WAITING TIME: 214 YEARS', 'WIR SEHEN DAS.': 'WE CAN SEE IT.', 'WIR TUN NICHTS.': 'WE DO NOTHING.', 'ABSATZ 3 HEBT ABSATZ 2 AUF': 'CLAUSE 3 CANCELS CLAUSE 2', 'SCHLANGESTEHEN': 'QUEUE STANDING', 'JETZT NOCH LÄNGER': 'NOW EVEN LONGER', 'AB 9,99 € JE STUNDE': 'FROM €9.99 AN HOUR',
   'MORGEN:': 'TOMORROW:', 'ÜBERMORGEN: UMLEITUNG': 'THE DAY AFTER: DIVERSION', '8,90 €': '€ 8.90', '+4,2 %': '+4.2 %', 'ANALYSTEN RATEN: MIT SCHARF': 'ANALYSTS SAY: EXTRA CHILLI', 'TANZVERBOT VERTAGT': 'DANCE BAN DELAYED', 'DIESE WAND|WARTET AUF|GENEHMIGUNG': 'THIS WALL|IS AWAITING|PERMISSION', 'IN PRÜFUNG': 'IN REVIEW', 'SEIT 4.127 TAGEN': 'FOR 4,127 DAYS',
   'SPÄTER': 'LATER', 'BALD': 'SOON', 'VIELLEICHT': 'POSSIBLY', 'GLEICH': 'SHORTLY', 'IRGENDWANN': 'SOME DAY', 'SCHÖNER WARTEN': 'FINER WAITING',
-  'NIRGENDWO': 'NOWHERE', 'FÄLLT AUS': 'CANCELLED', 'PÜNKTLICH?': 'ON TIME?', 'KOMPROMISS': 'COMPROMISE', '+ 95 MIN': '+ 95 MIN', 'ÜBERMORGEN': 'SOME DAY', 'HEUTE NICHT': 'NOT TODAY', 'VERGANGENHEIT': 'THE PAST', 'ENTFÄLLT': 'SCRAPPED', 'NEULAND': 'NEW LAND', 'KEIN NETZ': 'NO SIGNAL', 'ERSATZVERKEHR': 'REPLACEMENT', 'FÜR ERSATZ': 'REPLACED', 'IM KREIS': 'IN CIRCLES', 'ABFAHRBEREIT': 'BOARDING',
+  'NIRGENDWO': 'NOWHERE', 'FÄLLT AUS': 'CANCELLED', 'PÜNKTLICH?': 'ON TIME?', 'KOMPROMISS': 'COMPROMISE', '+ 95 MIN': '+ 95 MIN', 'ÜBERMORGEN': 'DAY AFTER', 'HEUTE NICHT': 'NOT TODAY', 'VERGANGENHEIT': 'THE PAST', 'ENTFÄLLT': 'SCRAPPED', 'NEULAND': 'NEW LAND', 'KEIN NETZ': 'NO SIGNAL', 'ERSATZVERKEHR': 'REPLACEMENT', 'FÜR ERSATZ': 'REPLACED', 'IM KREIS': 'IN CIRCLES', 'ABFAHRBEREIT': 'BOARDING',
   '+++ EIL: BAUSTELLE BEKOMMT EIGENE BAUSTELLE +++ REGEN FÄLLT, ZUSTÄNDIGKEIT WIRD GEPRÜFT +++ SCHLAGLOCH EINGEMEINDET ': '+++ BREAKING: ROADWORKS GET THEIR OWN ROADWORKS +++ RAIN FALLS, RESPONSIBILITY UNDER REVIEW +++ POTHOLE JOINS CITY ',
   '+++ CURRYWURST AUF REKORDHOCH +++ BÜRGERAMT MELDET FREIEN TERMIN, WAR EIN VERSEHEN +++ BÄR VERLÄSST SITZUNG, ERGEBNIS BLEIBT GLEICH ': '+++ CURRYWURST AT RECORD HIGH +++ OFFICE REPORTS FREE APPOINTMENT, IT WAS A MISTAKE +++ BEAR LEAVES MEETING, RESULT UNCHANGED ',
   'BITTE BLEIBEN SIE STEHEN · ES GEHT GLEICH WEITER · DIESE ANSAGE ENDET NIE · NÄCHSTER HALT: ÜBERLEGUNG · AUSSTIEG IN FAHRTRICHTUNG RATLOS · ': 'PLEASE REMAIN STANDING · WE WILL MOVE ON SHORTLY · THIS MESSAGE NEVER ENDS · NEXT STOP: SECOND THOUGHTS · EXIT ON THE CLUELESS SIDE · ',
@@ -56,9 +56,9 @@ export const SIGNS: Record<string, string> = {
   'MIT ALLES, OHNE KOALITION': 'WITH EVERYTHING, NO COALITION', 'MIT ALLES': 'EVERYTHING', 'MIT VORBEHALT': 'WITH RESERVE', 'ZWIEBELN': 'ONIONS', 'vertagt': 'delayed', 'PREISBREMSE': 'PRICE BRAKE', 'SCHARF?': 'CHILLI?', 'WIRD GEPRÜFT.': 'UNDER REVIEW.', 'ANTWORT IN': 'REPLY IN', 'WOCHEN': 'WEEKS',
   'SCHWARZ WIE DIE NULL': 'BLACK AS A BALANCED BUDGET', 'FILTER': 'FILTER', 'KLEINE ANFRAGE': 'SMALL QUESTION', 'GROSSE ANFRAGE': 'BIG QUESTION', 'AUSSITZEN': 'SIT IT OUT', 'gratis': 'free', 'WARTEZEIT:': 'WAIT:', '1 KAFFEE': '1 COFFEE', 'ODER': 'OR', '1 LEGIS-': '1 TERM', 'LATUR': 'IN OFFICE', 
   // ------------------------------------------------------------ building sites, machines, posters
-  'BAUENDE:': 'FINISHED:', 'Vorläufig. Wie immer.': 'Provisional. As always.', 'HIER ENTSTEHT': 'COMING SOON', 'EINE BAUSTELLE': 'ROADWORKS', 'Bauzeit: ja': 'Duration: yes', 'UMLEITUNG': 'DIVERSION', 'DER UMLEITUNG': 'OF THE DIVERSION', 'Bitte folgen Sie sich selbst': 'Please follow yourself', 'WIR BAUEN': 'WE BUILD', 'FÜR SIE': 'FOR YOU', 'Fragen Sie nicht, was': 'Do not ask what',
+  'BAUENDE:': 'FINISHED:', 'Vorläufig. Wie immer.': 'Provisional. As always.', 'HIER ENTSTEHT': 'COMING SOON', 'EINE BAUSTELLE': 'ROADWORKS', 'Bauzeit: ja': 'Duration: yes', 'UMLEITUNG': 'DIVERSION', 'DER UMLEITUNG': 'OF THE DIVERSION', 'Bitte folgen Sie sich selbst': 'Please follow yourself', 'WIR BAUEN': 'WE BUILD', 'FÜR SIE': 'FOR YOU', 'Fragen Sie nicht, was': 'Ask not what',
   'FORMULARE': 'FORMS', 'Alle Größen. Keins passt.': 'All sizes. None fits.', 'TERMINE': 'SLOTS', 'ausverkauft bis 2081': 'sold out until 2081', 'GEDULD': 'PATIENCE', '2,50 je Dose': '2.50 a can', 'STEMPEL': 'STAMPS', 'heiß und fettig': 'hot and greasy',
-  'Bürgeramt': 'Citizens Office', 'Nächster freier Termin: März 2081': 'Next free appointment: March 2081', 'Bitte eine Nummer ziehen': 'Please take a number', 'Für die Nummer.': 'For the number.', 'Digital jetzt!': 'Digital now!', 'Antrag bitte per Fax': 'Apply by fax, please', 'Der Flughafen ist fertig': 'The airport is finished', 'Der Weg dorthin nicht': 'The way there is not', 'Koalition sucht Mehrheit': 'Coalition seeks majority', 'Zuschriften anonym': 'Replies in confidence', 'Rücktritt': 'Resign', 'Jetzt auch in bequemen Raten': 'Now in easy instalments',
+  'Bürgeramt': 'Citizens Office', 'Nächster freier Termin: März 2081': 'Next free appointment: March 2081', 'Bitte eine Nummer ziehen': 'Please take a number', 'Für die Nummer.': 'For the number.', 'Digital jetzt!': 'Digital now!', 'Antrag bitte per Fax': 'Apply by fax, please', 'Der Flughafen ist fertig': 'The airport is finished', 'Der Weg dorthin nicht': 'The road to it is not', 'Koalition sucht Mehrheit': 'Coalition seeks majority', 'Zuschriften anonym': 'Replies in confidence', 'Rücktritt': 'Resign', 'Jetzt auch in bequemen Raten': 'Now in easy instalments',
   'Wohnung frei!': 'Flat to let!', '11 m², Blick auf die Warteschlange': '11 m², view of the queue', 'Haushalts-loch': 'Budget hole', 'Besichtigung nur nach Anmeldung': 'Viewing by appointment only', 'Formular F-404': 'Form F-404', 'nicht gefunden': 'not found', 'Ersatz-verkehr': 'Rail replacement', 'Schwebebus. Hält überall, fährt nie.': 'Hover bus. Stops everywhere, never leaves.', 'Volks-begehren': 'People demand', 'gegen Volksbegehren': 'fewer demands', 'Haltung': 'Principles', 'Gebraucht, drei Vorbesitzer': 'Used, three previous owners',
   // ------------------------------------------------------------ painted walls
   'NA, DU?': 'YOU OK?', 'TACH!': 'HIYA!', 'WOHNUNGSBAU': 'NEW HOMES', 'FERTIG IN 8 STRICHEN': 'DONE IN 8 STROKES', 'ERSTE WURST': 'FIRST SAUSAGE', 'IM ALL': 'IN SPACE', 'STADTOBERHAUPT': 'HEAD OF THE CITY', 'MIT': 'WITH', 'ALLES': 'THE LOT', 'AUFRUF: 7': 'SERVING: 7', 'IHRE NUMMER': 'YOUR NUMBER', 'VOR IHNEN:': 'AHEAD OF YOU:', 'ALLE': 'ALL',
@@ -93,7 +93,7 @@ export const SIGNS: Record<string, string> = {
   'EINGANG': 'ENTRANCE',
   'BITTE DEN': 'PLEASE USE',
   'HAUPTEINGANG': 'MAIN ENTRANCE',
-  'BENUTZEN': 'THE',
+  'BENUTZEN': 'INSTEAD',
   'EINGANG 1998': 'RECEIVED 1998',
   'FORMULAR': 'FORM',
   'VERTAGT': 'POSTPONED',
@@ -104,7 +104,7 @@ export const SIGNS: Record<string, string> = {
   'AUSREDEN': 'EXCUSES',
   'DEINE AUSREDE': 'YOUR EXCUSE',
   'HIER ABSTIMMEN': 'VOTE HERE',
-  'Ihre Stimme zählt. Irgendwas.': 'Your vote counts. Something.',
+  'Ihre Stimme zählt. Irgendwas.': 'Your vote counts. For something.',
   'ERGEBNIS: VERTAGT': 'RESULT: POSTPONED',
   'ES WIRD GEZÄHLT': 'COUNTING',
   'WIE STIMMEN SIE?': 'HOW DO YOU VOTE?',
