@@ -99,7 +99,7 @@ export function gearLook(s: Shared, d: Disposer, moves: DataTexture, letters: Te
         ${LIT_GLSL}
         vec3 from = normalize( to + vec3( 0.0, 0.9, 0.0 ) + 0.75 * normalize( cross( to, vec3( 0.0, 1.0, 0.0 ) ) ) ); c += albedo * vHow.z * ( 0.1 + 1.15 * max( dot( n, from ), 0.0 ) + 0.25 * vec3( 1.0, 0.62, 0.3 ) * max( - n.y, 0.0 ) ) + vHow.z * ( 1.0 - rough ) * 0.55 * pow( max( dot( r, from ), 0.0 ), mix( 60.0, 12.0, rough ) ) + hue * vHow.z * 0.35 * rim;
         // what comes out of light or goes back into it burns along its edge
-        glow += hue * 1.6 * step( there, 0.998 ) * smoothstep( 0.1, 0.0, there - grain ) + hue * fresh * ( 0.25 + 1.3 * rim );
+        glow += hue * 1.6 * step( there, 0.998 ) * ( 1.0 - smoothstep( 0.0, 0.1, there - grain ) ) + hue * fresh * ( 0.25 + 1.3 * rim );
         gl_FragColor = vec4( c + glow, 1.0 );
         #include <fog_fragment>
       }`,
