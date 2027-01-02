@@ -2,7 +2,7 @@ import { BackSide, type Color, DataTexture, LinearFilter, LinearMipmapLinearFilt
 import type { Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 import { NEON } from '../../city/format';
-import { uStill } from './shared';
+import { TONE_GLSL, uStill, uTone } from './shared';
 
 /** The colours of the neon for a shader. */
 export const NEON_GLSL = `const vec3 NEON[ ${NEON.length} ] = vec3[]( ${NEON.map((c) => `vec3( ${c.map((v) => v.toFixed(2)).join(', ')} )`).join(', ')} );`;
@@ -57,11 +57,11 @@ const STORM = 23, LATE = 15;
  */
 export function dome(d: Disposer, { uTime, uCalm }: { uTime: { value: number }; uCalm: { value: number } }): { mesh: Mesh; octaves: { value: number }; update(time: number): void } {
   const octaves = { value: 5 }, bolt = new Vector4(), side = new Vector3(0, 1, 0).cross(MOON).normalize(), mesh = new Mesh(d.add(new SphereGeometry(1, 24, 12)), d.add(new ShaderMaterial({
-    side: BackSide, depthTest: false, depthWrite: false, uniforms: { uTime, uCalm, uBolt: { value: bolt }, uOct: octaves, uNoise: { value: d.add(noise()) }, uMoon: { value: MOON }, uSide: { value: side } },
+    side: BackSide, depthTest: false, depthWrite: false, uniforms: { uTime, uCalm, uTone, uBolt: { value: bolt }, uOct: octaves, uNoise: { value: d.add(noise()) }, uMoon: { value: MOON }, uSide: { value: side } },
     // no matter how the mirror bends its near plane, the sky is never cut off
     vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * vec4( mat3( modelViewMatrix ) * position, 1.0 ); gl_Position.z = 0.0; }',
     fragmentShader: /* glsl */`${SKY_GLSL}
-varying vec3 vDir; uniform sampler2D uNoise; uniform float uTime, uCalm; uniform int uOct; uniform vec3 uMoon, uSide; uniform vec4 uBolt;
+varying vec3 vDir; uniform sampler2D uNoise; uniform float uTime, uCalm; uniform int uOct; uniform vec3 uMoon, uSide; uniform vec4 uBolt; ${TONE_GLSL}
 vec4 tap( vec2 p ) { vec2 i = floor( p ), f = p - i; return texture2D( uNoise, ( i + f * f * ( 3.0 - 2.0 * f ) + 0.5 ) / 128.0 ); }
 float hash( vec3 p ) { p = fract( p * 0.1031 ); p += dot( p, p.zyx + 31.32 ); return fract( ( p.x + p.y ) * p.z ); }
 /** thickness of the clouds; every octave is turned and moves a little faster than the one before it */
@@ -102,6 +102,7 @@ void main() {
     float facing = clamp( 0.5 + ( n - away ) * 3.2, 0.0, 1.0 );
     vec3 lit = mix( vec3( 0.3, 0.022, 0.27 ), vec3( 0.016, 0.17, 0.29 ), smoothstep( 0.36, 0.64, far.g - 0.25 * dot( w, vec2( -0.35, 0.94 ) ) ) );
     lit = mix( lit, vec3( 0.46, 0.13, 0.05 ), smoothstep( 0.58, 0.8, far.b + 0.12 * dot( w, vec2( 0.97, -0.24 ) ) ) );
+    lit = toned( lit, 0.82 );
     float glow = 0.22 + 0.95 * exp( - h * 2.1 );
     vec3 cloud = vec3( 0.012, 0.008, 0.034 ) + lit * glow * ( 0.12 + 1.15 * facing * facing ) * ( 1.0 - 0.5 * thick ) + vec3( 0.42, 0.38, 0.72 ) * exp( - r * 6.0 ) * ( 1.15 - thick ) * ( 0.5 + facing );
     // a storm behind them: what is thin lights up, what is thick stays as a shape before it

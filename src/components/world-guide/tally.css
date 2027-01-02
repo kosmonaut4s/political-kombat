@@ -1,0 +1,8 @@
+.tally-bars { display: grid; gap: 0.2rem; margin-top: 0.35rem; }
+.tally-bars > li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 3.2rem; align-items: center; gap: 0.6rem; font-size: 0.95em; line-height: 1.15; }
+.tally-bars[data-short] > li { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 3.2rem; letter-spacing: 0.02em; }
+.tally-bars[data-short] > li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tally-bars > li > span:last-child { text-align: right; }
+.tally-bars i { height: 8px; background: rgb(255 255 255 / 0.1); }
+.tally-bars b { display: block; height: 100%; background: currentcolor; box-shadow: 0 0 9px currentcolor; transition: width 0.8s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tally-bars b { transition: none; } }

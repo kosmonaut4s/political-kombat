@@ -28,6 +28,7 @@ import { Fellow } from '../under/Rider';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
 import { packRows, unpackRows } from './creatures';
+import type { Tally } from '../guide/quarters';
 import { keepOut } from '../guide/Taxi';
 import { configOf } from '../fight/passerby';
 import { GUARD } from '../fight/moves';
@@ -107,6 +108,10 @@ export class Others implements Extra {
   onFest: ((m: Hunted, self: number) => void) | null = null;
   /** what was decided in this city before one came in, and still holds: the number of the vote, the door that won, seconds since then */
   onLaw: ((law: NonNullable<Extract<CityMessage, { t: 'city' }>['law']>) => void) | null = null;
+  /** How the districts stand, when one comes in and whenever somebody has voted; null when the server is gone. */
+  onTally: ((t: Tally | null) => void) | null = null;
+  /** The player has done something where they are. */
+  vote() { this.link?.send({ t: 'tally' }); }
   fest(n: number, file?: number) { this.link?.send({ t: 'fest', n, file }); }
   /** Where somebody else is. */
   whereIs(id: number): { x: number; y: number; z: number } | null { return this.all.get(id)?.track.last ?? null; }
@@ -217,7 +222,7 @@ export class Others implements Extra {
   quit() { this.transport.reset(); this.onLeft = null; this.link?.send({ t: 'quit' }); }
 
   private hear(m: CityMessage | null) {
-    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.seats([]); this.mated = false; this.self = 0; this.acts = this.eggs = this.hunts = false; this.did = null; this.view?.people?.crowd.with(0, null); this.alone(); this.onTime?.(null); this.onCount?.(null); this.onLeft?.(); return; }
+    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.seats([]); this.mated = false; this.self = 0; this.acts = this.eggs = this.hunts = false; this.did = null; this.view?.people?.crowd.with(0, null); this.alone(); this.onTime?.(null); this.onTally?.(null); this.onCount?.(null); this.onLeft?.(); return; }
     if (m.t === 'at') { if (m.now !== undefined) this.onTime?.(m.now); const now = performance.now(); for (const { id, ...at } of m.all) this.all.get(id)?.track.add(at, now); return; }
     if (m.t === 'crowd') { if (this.self && this.all.has(m.from)) this.view?.people?.crowd.hear(m.from, unpack(m.all, m.x, m.z)); return; }
     if (m.t === 'life') { if (this.self && this.all.has(m.from)) this.view?.life?.hear(m.from, unpackRows(m.all, m.x, m.z)); return; }
@@ -232,6 +237,7 @@ export class Others implements Extra {
     if (m.t === 'duel') { const o = this.all.get(m.from); if (o && m.say === 'ask') this.asked = { id: o.id, until: performance.now() + ASKS }; if (o) this.onDuel?.(o.name, m.say); return; }
     if (m.t === 'match') { this.asked = null; this.onMatch?.(m, this.all.get(m.foe)?.name ?? ''); return; }
     if (m.t === 'me') return;
+    if (m.t === 'tally') { this.onTally?.(m.tally); return; }
     if (m.t === 'revival') { this.onRevival?.(m.districts); return; }
     if (m.t === 'egg') { this.onEgg?.(m.id, m.ago, m.n); return; }
     if (m.t === 'fest') { this.onFest?.(m, this.self); return; }

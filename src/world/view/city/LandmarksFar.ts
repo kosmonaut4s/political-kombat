@@ -6,7 +6,7 @@ import { type ColumnShow, FAR_GLSL } from './LandmarksColumnLook';
 import { cathedral } from './LandmarksDom';
 import { Shape } from './LandmarksShape';
 import { uVeil, VEIL_GLSL } from './LifeField';
-import type { Shared } from './shared';
+import { type Shared, TONE_GLSL, uTone } from './shared';
 
 /** Where they stand in the world: the television tower, the Victory Column, the dome of the cathedral, and the towers of the two churches on Gendarmenmarkt. The houses below the domes are in the data. */
 export const DOM = [1507, 23];
@@ -94,7 +94,7 @@ export function far(fine: boolean): BufferGeometry {
 export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: ColumnShow): ShaderMaterial {
   const TAU = '6.2831853', mid = ([x, z]: readonly number[]) => `vec3( ${x.toFixed(1)}, 0.0, ${z.toFixed(1)} )`;
   return d.add(new ShaderMaterial({
-    uniforms: { uTime: s.uniforms.uTime, uVeil, uEye: eye, ...show.uniforms }, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    uniforms: { uTime: s.uniforms.uTime, uVeil, uTone, uEye: eye, ...show.uniforms }, transparent: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: `attribute vec4 aLook; uniform vec3 uEye; uniform float uNear; flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP;
       #ifdef USE_REVERSED_DEPTH_BUFFER
         const float LAST = 0.000005;
@@ -108,7 +108,7 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: C
         if ( vLit.x > 0.5 ) gl_Position = gl_Position.w > 0.0 ? vec4( gl_Position.xy / gl_Position.w, LAST, 1.0 ) : vec4( 2.0, 2.0, 2.0, 1.0 ); // behind the towers, and all of them at exactly the same depth, or one would cut a hole into the other
         else if ( position.x < 0.0 && uNear > 0.5 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); // the column itself stands there
         else if ( vKind == 7 && position.y > 64.1 && position.x > 0.0 && position.x < 1200.0 && length( vRay ) < 320.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); } // and so do the figures on the domes`,
-    fragmentShader: `flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP; uniform float uTime; ${VEIL_GLSL}
+    fragmentShader: `flat varying int vKind; varying vec3 vAt, vN, vLit, vRay; varying vec2 vP; uniform float uTime; ${VEIL_GLSL} ${TONE_GLSL}
       float dice( vec2 p ){ return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
       // a line at every whole number, as wide as w, that gets paler instead of flickering far away
       float seam( float x, float w ){ float d = abs( fract( x + 0.5 ) - 0.5 ), f = fwidth( x ); return ( 1.0 - smoothstep( w, w + max( f, 0.0001 ), d ) ) * ( 1.0 - smoothstep( 0.25, 0.6, f ) ); }
@@ -123,11 +123,11 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: C
         if ( vKind == 0 ) { // concrete, poured ring by ring, with hatches, streaks of rain and light that climbs in four grooves
           float streak = dice( vec2( floor( a * 160.0 ), 3.0 ) ), pour = dice( vec2( floor( y / 5.0 ), 9.0 ) ); vec3 c = vec3( 0.12, 0.12, 0.17 ) * ( 0.2 + 0.95 * side ) * ( 0.86 + 0.12 * pour + 0.1 * streak );
           c *= 1.0 - 0.5 * seam( y / 5.0, 0.018 ) - 0.28 * seam( a * 16.0, 0.02 );
-          c += vec3( 0.55, 0.14, 0.5 ) * exp( - y / 26.0 ) * ( 0.35 + side ) + vec3( 0.03, 0.17, 0.25 ) * exp( - max( 0.0, 198.0 - y ) / 22.0 ) + vec3( 0.08, 0.1, 0.24 ) * rim;
+          c += toned( vec3( 0.55, 0.14, 0.5 ), 0.9 ) * exp( - y / 26.0 ) * ( 0.35 + side ) + vec3( 0.03, 0.17, 0.25 ) * exp( - max( 0.0, 198.0 - y ) / 22.0 ) + vec3( 0.08, 0.1, 0.24 ) * rim;
           vec2 w = vec2( fract( a * 8.0 + 0.25 ) - 0.5, fract( y / 10.0 ) - 0.5 ); float open = step( abs( w.x ), 0.055 ) * step( abs( w.y ), 0.075 ) * step( 12.0, y );
           c = mix( c, vec3( 1.0, 0.62, 0.28 ) * ( 0.25 + 1.1 * step( 0.35, dice( floor( vec2( a * 8.0 + 0.25, y / 10.0 ) ) ) ) ), open );
           float groove = abs( fract( a * 4.0 ) - 0.5 ) * ( 2.0 * 3.1416 / 4.0 ) * length( q ), run = pow( max( 0.0, fract( y / 66.0 - uTime * 0.3 ) ), 7.0 ), thin = max( 0.16, fwidth( groove ) );
-          return c + vec3( 0.03, 0.62, 1.0 ) * ( ( 1.0 - smoothstep( thin, thin * 1.8, groove ) ) * ( 0.32 + 2.1 * run ) + 0.3 * run * exp( - groove * 0.9 ) ); }
+          return c + toned( vec3( 0.03, 0.62, 1.0 ), 1.0 ) * ( ( 1.0 - smoothstep( thin, thin * 1.8, groove ) ) * ( 0.32 + 2.1 * run ) + 0.3 * run * exp( - groove * 0.9 ) ); }
         if ( vKind == 4 ) { // the ball: pyramids of steel, each with four faces that all look somewhere else
           float up = asin( clamp( ( y - 216.0 ) / 16.0, -1.0, 1.0 ) ), rows = 30.0, row = floor( up / 3.1416 * rows ), count = max( 6.0, floor( 60.0 * cos( ( row + 0.5 ) / rows * 3.1416 ) ) ); vec2 f = fract( vec2( a * count, up / 3.1416 * rows ) ) - 0.5;
           vec3 east = normalize( vec3( - q.y, 0.0001, q.x ) ), high = cross( n, east ); high *= sign( high.y + 0.0001 ); float far = smoothstep( 0.25, 0.8, fwidth( a * count ) + fwidth( up * 9.55 ) );
@@ -139,7 +139,7 @@ export function farLook(d: Disposer, s: Shared, eye: { value: Vector3 }, show: C
           float turn = y > 215.5 ? a - uTime / 1800.0 : a, n1 = turn * 72.0, cell = floor( n1 ); float glow = 0.55 + 0.6 * dice( vec2( cell, y > 215.5 ? 1.0 : 2.0 ) ), h = y > 215.5 ? ( y - 216.4 ) / 2.8 : ( y - 211.6 ) / 3.0;
           float guest = ( 1.0 - smoothstep( 0.1, 0.16, abs( fract( n1 * 1.5 ) - 0.5 ) ) ) * step( h, 0.42 + 0.14 * dice( vec2( floor( n1 * 1.5 ), 5.0 ) ) ) * step( 0.55, dice( vec2( floor( n1 * 1.5 ), 6.0 ) ) );
           return mix( vec3( 0.75, 0.36, 0.1 ), vec3( 0.8, 0.5, 0.24 ), h ) * glow * vLit.z * ( 1.0 - 0.8 * guest ) * ( 1.0 - 0.85 * seam( n1, 0.05 ) ) + around( reflect( e, n ) ) * 0.25; }
-        if ( vKind == 6 ) { float chase = pow( max( 0.0, fract( a * 2.0 - uTime * 0.14 ) ), 5.0 ); return mix( vec3( 0.02, 0.55, 1.0 ), vec3( 0.85, 0.12, 0.9 ), 0.5 + 0.5 * sin( a * ${TAU} + uTime * 0.4 ) ) * vLit.z * ( 0.45 + 1.5 * chase ); }
+        if ( vKind == 6 ) { float chase = pow( max( 0.0, fract( a * 2.0 - uTime * 0.14 ) ), 5.0 ); return toned( mix( vec3( 0.02, 0.55, 1.0 ), vec3( 0.85, 0.12, 0.9 ), 0.5 + 0.5 * sin( a * ${TAU} + uTime * 0.4 ) ), 1.0 ) * vLit.z * ( 0.45 + 1.5 * chase ); }
         if ( vKind == 2 ) { vec3 c = mix( vec3( 0.62, 0.04, 0.05 ), vec3( 0.6, 0.58, 0.64 ), step( 0.5, fract( y / 19.0 ) ) ) * ( 0.22 + 0.7 * side ); c *= 1.0 - 0.4 * seam( y / 2.4, 0.04 ) - 0.25 * seam( a * 8.0, 0.05 ); return c + vec3( 0.5, 0.04, 0.05 ) * rim; }
         return vec3( 0.15, 0.155, 0.2 ) * ( 0.2 + 0.8 * side ) * ( 1.0 - 0.3 * seam( y / 1.2, 0.05 ) ) + around( reflect( e, n ) ) * 0.35 + vec3( 0.05, 0.3, 0.45 ) * rim; }
       // floodlights in front of the cathedral: one every five metres at its foot, on the cornice and behind the balustrade, each throws a cone up the wall

@@ -64,6 +64,10 @@ export const unseen = <T extends Material[]>(...looks: T) => { const m = new Mes
 
 /** 1 for whoever has asked for calm pictures: no lightning, no torn signals, nothing that rushes. Sky looks the setting up. */
 export const uStill = { value: 0 };
+/** The colour the districts have voted for, and how much of it the lights of the city have: see guide/quarters.ts. Projection sets it. */
+export const uTone = { value: new Vector4(0, 0, 0, 0) };
+/** A light as bright as before in that colour; k is how much of it goes along. */
+export const TONE_GLSL = /* glsl */`uniform vec4 uTone; vec3 toned( vec3 c, float k ) { return mix( c, uTone.rgb * max( c.r, max( c.g, c.b ) ), uTone.a * k ); }`;
 /** Where no blade of grass grows for now, because somebody has put something there: the middle, and the cosine and sine of its turn for the three doors, or metres around it for a hole. Their shape stands in PropsGrass. */
 export const uMown = { value: new Vector4(0, 1e5, 1, 0) };
 

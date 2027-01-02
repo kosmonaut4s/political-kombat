@@ -34,6 +34,7 @@ import { DEAL } from '@/world/cinema/deal';
 import { CHAPTERS as TALKS, MOODS, WHO } from '@/world/guide/deal';
 import { OFFICES } from '@/world/guide/office';
 import { POLL_TEXTS } from '@/world/guide/poll';
+import { COUNT_TEXTS, LINES, QUARTERS } from '@/world/guide/quarters';
 import { HOLE } from '@/world/cinema/hole';
 import { VOTE } from '@/world/cinema/vote';
 import { heat, JOBS, RIDDLES, WISHES } from '@/world/guide/jobs';
@@ -45,7 +46,7 @@ import { CALM_TEXT, PARTNER, RIVALS } from '@/world/fight/rivalList';
 
 const en = (s: string) => translate(s, 'en');
 /** Display text that is the same word in English. */
-const SAME = new Set(['TAXI!', 'Filter', 'LOBBY', 'Emojis in 3D', 'Alexanderplatz', 'Checkpoint Charlie', 'Gendarmenmarkt', 'Bebelplatz', 'Jab', 'Cross', 'Frontkick', 'Roundhouse', 'Riposte', 'Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', '{n} Credits', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'Satire', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster', 'km/h', 'Berlin', 'Feedback', 'Gamepad', 'Tunnel']);
+const SAME = new Set(['Linden', 'Potsdamer', 'Friedrich', 'Alex', 'Kreuzberg', 'Hackesche', 'Nollendorf', 'TAXI!', 'Filter', 'LOBBY', 'Emojis in 3D', 'Alexanderplatz', 'Checkpoint Charlie', 'Gendarmenmarkt', 'Bebelplatz', 'Jab', 'Cross', 'Frontkick', 'Roundhouse', 'Riposte', 'Petrol', 'Bordeaux', 'Handicap', 'Ultimate', 'Boss', '{n} Credits', 'Training', 'Auto', 'Ultra', 'Platz der Republik', 'Pariser Platz', 'Potsdamer Platz', 'Status', 'Outfit', 'Pause', 'Version', 'Name', 'Satire', 'Artikel 1', 'Mia san mia', 'Digital First', 'Peer Review', 'Booster', 'km/h', 'Berlin', 'Feedback', 'Gamepad', 'Tunnel']);
 
 describe('language setting', () => {
   it('defaults to German, also for settings stored before the language existed', () => {
@@ -125,6 +126,7 @@ describe('coverage of the game data in every language', () => {
     check('tale', [TALE, LUNCH, ...Object.values(TALKERS), ...SMALL_TALK, ...CRIES, ...STAMPS, ...END.map((l) => l.text), ...CLUES.flatMap((c) => [c.act, c.title, c.text]), ...CHAPTERS.flatMap((c) => [c.name, c.goal, c.place, c.tip, ...c.talk.map((l) => l.text)]), ...[MEET, BURSTS, LIGHT].flatMap((s) => s.text), 'Komm mit!', 'Geh ruhig nach Hause', 'Bis später', 'Weitergehen', 'Los geht’s', 'Weiter']);
     check('tale says', [...readFileSync('src/world/view/Tale.ts', 'utf8').matchAll(/say\('(?:lantern|fuse)', '([^']+)'|title: '([^']+)'/g)].map((m) => m[1] ?? m[2]));
     check('fest', Object.values(FEST_TEXTS).flatMap((f) => Object.values(f)));
+    check('count', [...QUARTERS.flatMap((q) => [q.short, q.name, q.hue]), ...LINES, ...Object.values(COUNT_TEXTS)]);
     check('news', [...Object.values(STORIES).flat(2), ...newsFilm({ up: 12, ahead: 24, high: 12 }).text, 'EILMELDUNG', 'Eilmeldung', 'Jetzt senden', 'Mit Film']);
     check('vote', [...GATES, ...GATES.map((g) => g.toUpperCase()), ...VOTED, ...LAWS.flatMap((l) => [l.name, l.ask, l.holds]), ...VOTE.text, 'Jetzt durch eine Tür!', 'Hol Dir eine Meinung in der Lobby!', 'Gilt für alle', 'Gilt zur Hälfte', 'Angenommen!', 'Abgelehnt!', 'Zur Hälfte angenommen!', 'Alles bleibt, wie es ist.', 'Nicht beschlussfähig', 'Vertagt auf unbestimmte Zeit, also auf Dienstag.', '{n} Stimme', '{n} Stimmen']);
     check('deal', [...DEAL.text, ...MOODS, ...TALKS.map((c) => c.name), ...WHO.flatMap((w) => [w.name, w.short, ...w.glad, ...w.cross]), 'WILL MEHR', 'WILL WENIGER', 'WILL SPÄTER', ...['DealShow', 'DealLook'].flatMap((f) => [...readFileSync(`src/world/view/${f}.ts`, 'utf8').matchAll(/tr\('([^']+)'/g)].map((m) => m[1]))]);

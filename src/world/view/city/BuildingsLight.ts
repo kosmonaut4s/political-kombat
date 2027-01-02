@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { ALL, BLIND, chance, ENDS, type Extra, FORM, LOOK, MATTER, OWN, QUIET, type Uniforms } from './BuildingsShape';
+import { TONE_GLSL, uTone } from './shared';
 
 /**
  * LIGHT of the architecture: what a house shines with apart from its windows.
@@ -20,13 +21,13 @@ const HUES: readonly (readonly [number, number, number])[] = [
 const CROWN = OWN.light, FIN = OWN.light + 1, PORCH = OWN.light + 2;
 
 export const LT_FRAG = /* glsl */`
-uniform vec3 uLtHue[ ${HUES.length} ];
+uniform vec3 uLtHue[ ${HUES.length} ]; ${TONE_GLSL}
 /** Three numbers of the house from 0 to 1: how it is lit, in which colour, and one more. Each mixes all four of vRnd, so it follows nothing that another file reads from one of them. */
 vec3 ltOwn() { vec2 o = fract( vec2( dot( vRnd, vec4( 37.0, 113.0, 71.0, 17.0 ) ), dot( vRnd, vec4( 91.0, 23.0, 57.0, 139.0 ) ) ) * 0.99609375 + 0.002 ); return vec3( o, fract( o.x * 7.0 + o.y * 3.0 ) ); }
 /** How the house is lit: -1 not at all, 0 from below, 1 from the cornice down, 2 bands along the storeys, 3 lines up the piers, 4 its outline. */
 float ltKind( float own ) { return floor( ( own - 0.3 ) * 7.142 ); }
 /** The colour of the light of the house. a is what stays of it for somebody who stands at the memorial: plain white and warm light does, colours fade. */
-vec4 ltHue( float own ) { int look = int( vHouse.w + 0.5 ), i = int( own * ( look <= ${LOOK.brick} || look >= ${LOOK.state} ? 7.99 : ${HUES.length - 0.01} ) ); return vec4( uLtHue[ i ], i < 4 ? 1.0 : 1.0 - uCalm ); }
+vec4 ltHue( float own ) { int look = int( vHouse.w + 0.5 ), i = int( own * ( look <= ${LOOK.brick} || look >= ${LOOK.state} ? 7.99 : ${HUES.length - 0.01} ) ); return vec4( toned( uLtHue[ i ], 0.92 * step( fract( own * 61.0 ), 0.68 ) ), i < 4 ? 1.0 : 1.0 - uCalm ); } // two in three wear the colour of the day
 /** Called last for every pixel of every wall: base is its finished colour, hole how much of it is a window. All light here lies on the wall as base times a colour, so the glass stays dark, or is a thin line. */
 void ltWall( PkWall F, float hole, vec3 base, inout vec3 glow ) {
   int look = F.look; float y = F.at.y, u = F.at.x, eaves = F.eaves; vec2 w = F.w; bool grand = look == ${LOOK.state} || look == ${LOOK.modern};
@@ -98,7 +99,7 @@ void ltPart( int matter, vec2 at, vec2 w, inout vec3 base, inout vec3 glow ) {
 }`;
 
 /** The uniforms of this file. A picture among them is disposed of with the houses. The function may take the Shared of the city as its argument. */
-export const ltUniforms = (): Uniforms => ({ uLtHue: { value: HUES.map((c) => new Color(...c)) } });
+export const ltUniforms = (): Uniforms => ({ uLtHue: { value: HUES.map((c) => new Color(...c)) }, uTone });
 /** What this file adds to the shapes of the houses: more blind walls, boxes in front of walls. See Extra. */
 export const ltExtra: Extra = {
   dress(out, { p, h, wide, a, b, eaves, low, blind, front, fine, hides }) {

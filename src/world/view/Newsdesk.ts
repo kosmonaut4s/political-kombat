@@ -12,10 +12,11 @@ export class Newsdesk implements Extra {
   /** where the one who plays the player in a film stands: the press looks at them then */
   film: Spot | null = null;
   /** who else wants to know what the player has done, above the city and below it */
-  heard: ((what: Heard) => void) | null = null;
+  readonly ears = new Set<(what: Heard) => void>();
+  heard(what: Heard) { for (const ear of this.ears) ear(what); }
   constructor(private readonly s: WorldSession, private readonly street: () => string | null, private readonly free: () => boolean, /** `film`: with the film or without it, whether somebody has seen it or not */ private readonly onAir: (flash: Flash, film?: boolean) => void) {}
 
-  report(deed: Deed, law?: Law) { const { mover: { x, z, heading }, ground, under } = this.s; if (under.on) { this.heard?.(deed); return; } const at = locate(ground, x, z, heading, this.street()); if (at.calm) return; this.heard?.(deed); this.room.report(deed, this.clock, at.title, law); }
+  report(deed: Deed, law?: Law) { const { mover: { x, z, heading }, ground, under } = this.s; if (under.on) { this.heard(deed); return; } const at = locate(ground, x, z, heading, this.street()); if (at.calm) return; this.heard(deed); this.room.report(deed, this.clock, at.title, law); }
   /** One after the other, at once: for the admin. */
   preview(film: boolean) { const { mover: { x, z, heading }, ground } = this.s, all = Object.keys(STORIES) as Deed[], deed = all[this.tried++ % all.length], [head, more] = STORIES[deed][0]; this.onAir({ deed, head, more, place: locate(ground, x, z, heading, this.street()).title }, film); }
   update(dt: number, x: number, z: number) { this.clock += dt; if (!this.room.waits) return; const flash = this.room.air(this.clock, !this.s.under.on && this.free() && !locate(this.s.ground, x, z, 0, null).calm); if (flash) this.onAir(flash); }

@@ -21,10 +21,10 @@ export function usePoll(world: WorldSession | null, covered: RefObject<boolean>)
       useGuide.getState().mark({ poll: c.to, ...(c.day && { sunday: c.day }) }); crowd.regard = regardOf(c.to); setNews(c); const was = tierOf(c.from), is = tierOf(c.to); if (is !== was) audio.play(is > was ? 'combo' : 'ooh', { gain: 0.7 });
       if (c.sunday) press.report('sunday'); else if (is > was && is === TIERS.length - 1) press.report('loved'); else if (is < was && !is) press.report('hated');
     };
-    press.heard = (what: Heard) => { if (what === 'wave') crowd.greet(); if (calm(mover.x, mover.z)) return; const c = institute.hear(what, useGuide.getState().poll); if (c) tell(c); };
-    crowd.onUpset = press.heard; crowd.onShow = (who, likes) => votes.cast(who, likes);
+    const hear = (what: Heard) => { if (what === 'wave') crowd.greet(); if (calm(mover.x, mover.z)) return; const c = institute.hear(what, useGuide.getState().poll); if (c) tell(c); };
+    press.ears.add(hear); crowd.onUpset = hear; crowd.onShow = (who, likes) => votes.cast(who, likes);
     const extra = { update: (dt: number, x: number, z: number) => { votes.update(dt); if (covered.current || calm(x, z)) return; const { poll, sunday } = useGuide.getState(), c = institute.update(dt, poll, new Date(), sunday); if (c) tell(c); } }; world.extras.push(extra);
-    return () => { press.heard = crowd.onUpset = crowd.onShow = null; crowd.regard = 0; world.extras.splice(world.extras.indexOf(extra), 1); votes.dispose(); setNews(null); };
+    return () => { press.ears.delete(hear); crowd.onUpset = crowd.onShow = null; crowd.regard = 0; world.extras.splice(world.extras.indexOf(extra), 1); votes.dispose(); setNews(null); };
   }, [world, covered]);
   useEffect(() => { if (!news) return; const n = window.setTimeout(() => setNews(null), READ * 1000); return () => clearTimeout(n); }, [news]);
   return news;

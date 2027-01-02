@@ -28,6 +28,7 @@ import { RoomManager } from './rooms.js';
 import { FeedbackStore, SERVER_VERSION, caller, createFeedbackHandler } from './feedback.js';
 import { MAX_IDEAS, createPlacesHandler } from './places.js';
 import { ProfileStore, createProfileHandler } from './profiles.js';
+import { Tally } from './tally.js';
 
 const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
 const OTHER_PER_SECOND = 20;
@@ -38,6 +39,7 @@ const MAX_WRONG_CODES = 30; // per address and minute, against guessing room cod
 const HEARTBEAT_MS = 30_000;
 const CLEANUP_MS = 30_000;
 const CITY_MS = 100; // how often everybody in Berlin hears where the others are
+const TALLY_MS = 3000; // how often everybody hears of new votes for the districts
 const MISSION_MS = 500; // how often the server looks who has got somewhere on a mission
 const MAX_CONNECTIONS = 500; // 256 MB machine
 const ROOMLESS_MS = 60_000; // the game creates or joins a room right after connecting
@@ -93,6 +95,8 @@ export function createGameServer(options = {}) {
   /** How far the districts have come back to life; everybody in the city hears of it, once for all that has changed at the same time. */
   const revived = () => ({ t: 'revival', districts: economy.life?.state() ?? [] }); let told;
   const economy = createEconomyHandler({ profiles: profileStore, authed: feedback.authed, env, town, calm: options.calm, onLife: () => { clearImmediate(told); told = setImmediate(() => { const msg = revived(); for (const id of sockets.keys()) if (cities.has(id)) sendTo(id, msg); }); } });
+  /** The votes for the districts; everybody in the city hears of new ones together, every few seconds. */
+  const tally = new Tally(profileStore?.db); let counted = false;
   const places = createPlacesHandler({ profiles: profileStore, authed: feedback.authed, env, ideas: (id) => economy.ideas(id, MAX_IDEAS), voted: economy.voted, built: economy.built });
   const httpServer = createServer(async (req, res) => {
     if (await profiles(req, res, allowedOrigins)) return;
@@ -291,6 +295,7 @@ export function createGameServer(options = {}) {
         if (r.left) { broadcastCity(r.left); if (r.kerb) broadcastKerb(r.left); if (r.hulls) broadcastHulls(r.left); }
         broadcastCity(r.city);
         if (profileStore) sendTo(playerId, revived());
+        send(ws, tally.state());
         const places = r.city.places(playerId);
         if (was !== r.city && places.all.length) send(ws, places);
         if (was !== r.city) { send(ws, r.city.parked()); send(ws, r.city.adrift()); if (r.city.mates.size) send(ws, r.city.riding()); for (const id of r.city.eggs.keys()) { const show = r.city.show(id); if (show) send(ws, show); } const hunt = r.city.hunted(); if (hunt) send(ws, hunt); }
@@ -335,6 +340,11 @@ export function createGameServer(options = {}) {
         if (!counts) { send(ws, hunt); return; }
         // whoever has helped is paid the moment it is full; `paid` is 0 for somebody without a profile, or who has had enough for today
         for (const [id, p] of city.all) sendTo(id, hunt.won !== undefined && city.fest.hits.has(id) ? { ...hunt, paid: economy.fest(p.profile) } : hunt);
+        return;
+      }
+      case 'tally': {
+        // where it was is what the server knows of them, not what they say
+        const at = cities.of(playerId)?.all.get(playerId)?.at; if (at && tally.vote(state.profile ?? playerId, at[0], at[2])) counted = true;
         return;
       }
       case 'hull': {
@@ -464,6 +474,8 @@ export function createGameServer(options = {}) {
     for (const city of cities.list) { for (const [id, msg] of city.tick()) sendTo(id, msg); if (city.parted()) broadcastWith(city); }
   }, CITY_MS);
   cityTick.unref();
+  const tallyTick = setInterval(() => { if (!counted) return; counted = false; const msg = tally.state(); for (const id of sockets.keys()) if (cities.has(id)) sendTo(id, msg); }, options.tallyMs ?? TALLY_MS);
+  tallyTick.unref();
   const missionTick = setInterval(() => {
     const where = [...linked.keys()].map((profile) => [profile, town.at(profile)]).filter(([, at]) => at).map(([profile, at]) => [profile, ...at]);
     // a full disk must not end the fights
@@ -506,7 +518,7 @@ export function createGameServer(options = {}) {
       clearInterval(cleanup);
       feedbackStore.flush();
       clearInterval(cityTick);
-      clearInterval(missionTick);
+      clearInterval(missionTick); clearInterval(tallyTick);
       economy.close(); clearImmediate(told);
       for (const ws of wss.clients) ws.terminate();
       return new Promise((resolve) => {

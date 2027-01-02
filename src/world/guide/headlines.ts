@@ -4,7 +4,7 @@ import type { Law } from './vote';
  * "Eilmeldung!": whatever the player does in the city is an affair of state. The walls of lamps (view/city/Media.ts) break off what they show and report it, with a live picture of the player.
  * All offices are made up, nobody is named, and nobody is quoted: the joke is how seriously everything is taken.
  */
-export type Deed = 'won' | 'lost' | 'pig' | 'files' | 'bear' | 'hole' | 'cut' | 'yes' | 'no' | 'half' | 'nobody' | 'job' | 'deal' | 'office' | 'egg' | 'file' | 'repair' | 'wave' | 'laugh' | 'dance' | 'muscles' | 'bench' | 'drive' | 'fly' | 'eat' | 'loved' | 'hated' | 'sunday';
+export type Deed = 'won' | 'lost' | 'pig' | 'files' | 'bear' | 'hole' | 'cut' | 'yes' | 'no' | 'half' | 'nobody' | 'job' | 'deal' | 'office' | 'egg' | 'file' | 'repair' | 'wave' | 'laugh' | 'dance' | 'muscles' | 'bench' | 'drive' | 'fly' | 'eat' | 'loved' | 'hated' | 'sunday' | 'count';
 /** What is on the walls: up to three lines, a sentence that runs through below, and where it was. */
 export interface Flash { deed: Deed; head: string; more: string; place: string }
 
@@ -48,6 +48,7 @@ export const STORIES: Readonly<Record<Deed, readonly (readonly [head: string, mo
   loved: [['UMFRAGE: TOP!|NIEMAND WEISS|WARUM', 'Das Institut hat zweimal nachgerechnet und fragt jetzt nach Urlaub.']],
   hated: [['UMFRAGE: FLOP!|NIEMAND|ÜBERRASCHT', 'Die Fehlertoleranz liegt bei 100 Prozent. Das ist die gute Nachricht.']],
   sunday: [['ES IST SONNTAG|ALLE VERLIEREN|ZWEI PUNKTE', 'Das Institut nennt es eine Tradition. Am Montag will man darüber reden.']],
+  count: [['HOCHRECHNUNG|ALLE SEHEN SICH|ALS SIEGER', 'Das Ergebnis hängt am Fernsehturm. Die Verlierer hängen noch am Mikrofon.'], ['NEUE ZAHLEN|DAS LICHT|WECHSELT', 'Der Abstand ist knapp, sagt das Studio. Das sagt es jede Stunde.']],
 };
 /** These are reported at once. All others are trifles: one of them has to wait until nothing else has happened for a while, and the same one even longer. */
 const LARGE: ReadonlySet<Deed> = new Set<Deed>(['won', 'lost', 'pig', 'files', 'bear', 'hole', 'yes', 'no', 'half', 'nobody', 'job', 'deal', 'office', 'egg', 'file', 'loved', 'hated', 'sunday']);
