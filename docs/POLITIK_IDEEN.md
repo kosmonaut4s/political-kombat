@@ -2,7 +2,7 @@
 
 Reihenfolge beim Bauen: Der große Hammelsprung, Eilmeldung!, Haushaltsloch, Koalitionsverhandlung, Die Ernennung.
 
-Gebaut (Nummern aus der Liste unten): 1, 2, 3, 4, 5, 10 (steht am Reichstag und ist das Herz vom Licht im Regierungsviertel), 11, 13, 14, 15 und 16.
+Gebaut (Nummern aus der Liste unten): 1, 2, 3, 4, 5, 10 (steht am Reichstag und ist das Herz vom Licht im Regierungsviertel), 11, 13, 14, 15, 16 und 17.
 
 ## Design der Stadt
 

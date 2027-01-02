@@ -11,7 +11,7 @@ import { own } from '../fight/StreetFight';
 import type { View } from '../WorldSession';
 
 /** `plan` counts from the middle of its place, +z towards the camera, with the ground at 0. `text` is what the narrator says, a paragraph for each beat. */
-export interface CityScene { plan: ScenePlan; text: readonly string[]; /** plays in this arena, whose rule can be seen at work */ arena?: string; /** hears of every `rule` of the plan instead: which thousand its count has reached. The count itself goes on with the pictures. */ rule?(n: number): void; /** hears before every picture how many seconds of its paragraph have passed, and moves what the world itself shows of the story */ live?(seconds: number): void; /** what is out of focus is soft, on devices that can do that */ deep?: boolean }
+export interface CityScene { plan: ScenePlan; text: readonly string[]; /** plays in this arena, whose rule can be seen at work */ arena?: string; /** hears of every `rule` of the plan instead: which thousand its count has reached. The count itself goes on with the pictures. */ rule?(n: number): void; /** hears before every picture how many seconds of its paragraph have passed, and moves what the world itself shows of the story */ live?(seconds: number, /** which paragraph */ part: number, /** the camera of this picture, for a film that leads it itself */ lens: PerspectiveCamera): void; /** what is out of focus is soft, on devices that can do that */ deep?: boolean }
 /**
  * `close` takes everything of the film out of the world. Once a picture of it has been drawn the world has to draw one of its own, in `without`: the material that
  * draws the shadows still knows the last texture, and if that were gone already it would be made again and stay for good.
@@ -60,10 +60,10 @@ export async function openCityFilm(gr: GameRenderer, world: World, spot: Spot, {
     arena: { root: new Group(), floor: [], environment: new Texture(), envIntensity: 1, background: null, fog: null, key: new DirectionalLight(), keyOffset: [-3, 6, 5], post: {}, camera: { height: 1.05, look: 0, minDist: 4.5, fov: 33 }, onSound: null, update: (u) => { dt = u.dt; now += dt; }, dispose: () => {} },
     draw: ({ scene, director, post, blur }) => hang(scene, () => {
       aim(director); veil.set(post.fade, post.flash);
+      if (playing) live?.(playing.seconds, playing.beat, lens);
       const { x, z } = lens.position, far = MathUtils.smoothstep(Math.hypot(x - spot.x, z - spot.z), ...AWAY), atX = MathUtils.lerp(spot.x, x, far), atZ = MathUtils.lerp(spot.z, z, far), floor = (far ? ground.height(atX, atZ) : null) ?? spot.y;
       if (arena && playing) view.arenas?.fight(arena, playing.pf);
       if (rule && playing && Math.floor(playing.pf / 1000) !== ruled) rule(ruled = Math.floor(playing.pf / 1000));
-      if (playing) live?.(playing.seconds);
       view.draw(lens, atX, floor, atZ, floor, now, dt, deep ? (look) => ({ ...look, blur: blur * DEEP, focus: director.focus * share }) : undefined);
     }),
   };

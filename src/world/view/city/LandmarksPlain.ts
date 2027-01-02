@@ -38,7 +38,7 @@ export function synagogueDomes(fine: boolean): BufferGeometry {
   return s.done();
 }
 
-/** The front of the Chancellery: a pale wall with one huge round opening, warm light on all floors behind it, and four free pillars before it. */
+/** The front of the Chancellery: a pale wall with one huge round opening, and four free pillars before it. */
 export function chancellery(fine: boolean): BufferGeometry {
   const s = new Shape(), W = 24, G = CHANCELLERY_PLAN.ground, TOP = 37.6, Y = 20.4, R = 13.6, OUT = 1.9, IN = 0.7, seg = fine ? 64 : 32;
   const corner = (y: number) => Math.atan2(y - Y, W), at = [...Array.from({ length: seg }, (_, i) => (i / seg) * Math.PI * 2), corner(TOP), Math.PI - corner(TOP), Math.PI - corner(G - 2), Math.PI * 2 + corner(G - 2)].sort((a, b) => a - b), n = at.length;
@@ -47,10 +47,7 @@ export function chancellery(fine: boolean): BufferGeometry {
   s.as('pale', G, 30, 1.9).sheet(n, 1, true, (i, j, o) => { const w = at[i % n] + (i === n ? Math.PI * 2 : 0), r = j ? edge(w) : R; o.x = o.s = Math.cos(w) * r; o.y = o.t = Y + Math.sin(w) * r; o.z = OUT; });
   s.quad([W, G - 2, OUT], [W, G - 2, -2], [W, TOP, -2], [W, TOP, OUT]).quad([-W, G - 2, -2], [-W, G - 2, OUT], [-W, TOP, OUT], [-W, TOP, -2]).quad([-W, TOP, OUT], [W, TOP, OUT], [W, TOP, -2], [-W, TOP, -2]);
   s.as('pale', 0, 60, 2.6).sheet(seg, 1, true, (i, j, o) => { const w = (i / seg) * Math.PI * 2; o.x = Math.cos(w) * R; o.y = Y + Math.sin(w) * R; o.z = j ? OUT : IN; o.s = w * R; o.t = o.z; });
-  // the glass: floors of warm light, some brighter, with dark steel before them. What is beyond the circle lies behind the wall.
-  const rng = new Rng(2001);
-  for (let y = -16; y < 16; y += 4) for (let x = -14; x < 14; x += 4) s.as('lamp', 0, 1, rng.chance(0.2) ? 0.18 : rng.range(0.42, 0.75)).quad([x, Y + y, IN], [x + 4, Y + y, IN], [x + 4, Y + y + 4, IN], [x, Y + y + 4, IN]);
-  s.as('roof'); for (let y = -12; y <= 12; y += 4) s.slab(R, 0.1, Y + y - 0.22, Y + y + 0.22, 0, IN + 0.1); for (let x = -14; x <= 14; x += fine ? 2 : 4) s.slab((x + 14) % 4 ? 0.05 : 0.11, 0.08, Y - R, Y + R, x, IN + 0.1);
+  // the glass in it, its steel and the rooms behind it are in NightGlass.ts
   s.as('line', 0, 1, 0.5).slab(W - 0.3, 0.03, TOP - 0.5, TOP - 0.42, 0, OUT);
   for (const [x, high] of CHANCELLERY_PLAN.pillars) s.as('pale', G, 26, 3.4).slab(CHANCELLERY_PLAN.w, CHANCELLERY_PLAN.w, G - 2, high, x, CHANCELLERY_PLAN.out);
   return s.done();

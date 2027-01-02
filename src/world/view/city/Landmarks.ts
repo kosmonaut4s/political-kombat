@@ -3,6 +3,7 @@ import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { glowField } from '@/game/arenas/kitCity';
 import { BOARDS, CHANCELLERY, COLUMN, FORM, FRENCH, GATE, GERMAN, HALL, SCHILLER, SYNAGOGUE, type Place, REICHSTAG, SIGNAL_TOWER, WAR_MEMORIAL } from '../../city/places';
 import { CELLS, CHUNK, type Chunk, chunkOf } from '../../core/chunk';
+import { ENTRY, toWorld } from '../../guide/night';
 import { later } from './bake';
 import { isQuiet, screen, screenLook, stele } from './LandmarksBoards';
 import { victoryColumn } from './LandmarksColumn';
@@ -10,6 +11,7 @@ import { changeArt, columnArt, type ColumnArt } from './LandmarksColumnArt';
 import { columnLook, ColumnShow } from './LandmarksColumnLook';
 import { far, farLook } from './LandmarksFar';
 import { FormMonument } from './FormMonument';
+import { NightGlass } from './NightGlass';
 import { Festival } from './LandmarksFestival';
 import { gate } from './LandmarksGate';
 import { landmarkLook, weather } from './LandmarksLook';
@@ -65,7 +67,7 @@ export class Landmarks implements Layer {
   private readonly sails;
   private readonly horizon: Mesh; private readonly parliament: Mesh;
   private readonly figures: Figures;
-  private readonly signal: SignalTower; private readonly form: FormMonument;
+  private readonly signal: SignalTower; private readonly form: FormMonument; private readonly night: NightGlass;
   /** what is loaded, and how to get rid of it */
   private readonly there = new Map<string, { c: Chunk; group: Group; d: Disposer }>();
   /** Models that were made once. Their place on the graphics chip goes with their piece of the city, the numbers stay: making them takes longer than a picture may. */
@@ -77,7 +79,7 @@ export class Landmarks implements Layer {
     const { d, root } = this;
     root.userData.layer = true; s.world.add(root);
     this.fine = s.q.id !== 'LOW';
-    const stone = weather(d); this.signal = new SignalTower(s, root); this.form = new FormMonument(s, root); this.figures = new Figures(d, s, root); this.figures.sharp = this.fine; this.festival = new Festival(d, s); this.show = new ColumnShow(d, s); this.art = columnArt(this.fine, s.q.anisotropy, later); this.column = columnLook(d, this.art, stone, this.show); root.add(this.festival.flying, this.show.flying);
+    const stone = weather(d); this.signal = new SignalTower(s, root); this.form = new FormMonument(s, root); this.night = new NightGlass(s, root); this.figures = new Figures(d, s, root); this.figures.sharp = this.fine; this.festival = new Festival(d, s); this.show = new ColumnShow(d, s); this.art = columnArt(this.fine, s.q.anisotropy, later); this.column = columnLook(d, this.art, stone, this.show); root.add(this.festival.flying, this.show.flying);
     this.halo = glowField(d, [{ at: at(REICHSTAG, 0, 37, 0), color: '#fff0dc', size: 74, power: 0.15 }, { at: at(REICHSTAG, 0, 10, 50), color: '#ffa04a', size: 38, power: 0.11 }]);
     this.look = landmarkLook(d, s, stone); this.shown = { gate: landmarkLook(d, s, stone, this.festival), house: parliamentLook(d, s, stone, this.festival) }; this.square = squareLook(d, s, stone); this.concert = squareLook(d, s, stone, true); this.dome = { frame: domeLook(d, s), glass: paneLook(d, s), guests: guestLook(d, s) }; this.cloth = flagLook(d, s); this.warm = spillLook(d, this.festival); this.sails = tentLook(d, s); this.sharpen();
     const speck = d.add(new Shape().slab(0.01, 0.01, -60, -59.99).done()), column = new Mesh(speck, this.column); this.first = new Mesh(speck, this.square); this.first.add(column, ...this.figures.trial(speck)); this.first.receiveShadow = column.receiveShadow = true; this.first.frustumCulled = column.frustumCulled = false; this.root.add(this.first);
@@ -120,7 +122,7 @@ export class Landmarks implements Layer {
       const words = d.add(new MeshBasicMaterial({ map, color: '#ffc27a', transparent: true, depthWrite: false, blending: AdditiveBlending })); put(new PlaneGeometry(24, 1.5).translate(0.14, 25.95, 49.03), words, REICHSTAG).onBeforeRender = () => { words.opacity = this.words.value; };
     }
     if (within(c, WAR_MEMORIAL)) put(this.model('war memorial', warMemorial), this.look, WAR_MEMORIAL, 0, true);
-    if (within(c, CHANCELLERY)) put(this.model('chancellery', chancellery), this.look, CHANCELLERY, 0, true);
+    if (within(c, CHANCELLERY)) { const at = toWorld(0, ENTRY); put(this.model('chancellery', chancellery), this.look, CHANCELLERY, 0, true); this.night.stand(groundAt(c, at.x, at.z)); }
     if (within(c, COLUMN)) soon(() => { put(this.model('victory column', victoryColumn), this.column, COLUMN, 0, true); this.show.uniforms.uNear.value = 1; });
     if (within(c, SYNAGOGUE)) put(this.model('synagogue', synagogueDomes), this.look, SYNAGOGUE, 0, true);
     for (const p of [FRENCH, GERMAN]) if (within(c, p)) { soon(() => put(this.model('twin', twin), this.square, p, 0, true)); soon(() => put(this.model(p === FRENCH ? 'french' : 'german', p === FRENCH ? frenchChurch : germanChurch), this.square, p, 0, true)); const who = p === FRENCH ? 'religion' : 'virtue'; soon(() => put(this.model(who, (fine) => lantern(fine, who)), this.square, p)); void this.figures.put(group, who, p, soon); }
@@ -142,11 +144,11 @@ export class Landmarks implements Layer {
     const t = this.there.get(key); if (!t) return;
     t.d.dispose(); t.group.removeFromParent(); this.there.delete(key);
     if (within(t.c, GATE)) this.spilt = []; if (within(t.c, REICHSTAG)) this.parliament.visible = true;
-    if (within(t.c, COLUMN)) this.show.uniforms.uNear.value = 0; if (within(t.c, SIGNAL_TOWER)) this.signal.stand(null); if (within(t.c, FORM)) this.form.stand(null);
+    if (within(t.c, COLUMN)) this.show.uniforms.uNear.value = 0; if (within(t.c, SIGNAL_TOWER)) this.signal.stand(null); if (within(t.c, FORM)) this.form.stand(null); if (within(t.c, CHANCELLERY)) this.night.stand(null);
   }
   update(f: Frame) {
     if (this.first.parent && ++this.seen > 3) this.first.removeFromParent();
-    this.queue.shift()?.(); this.eye.value.copy(f.lens.position); this.figures.update(f.lens.position); this.festival.update(f); this.show.update(f); this.signal.update(f); this.form.update(f);
+    this.queue.shift()?.(); this.eye.value.copy(f.lens.position); this.figures.update(f.lens.position); this.festival.update(f); this.show.update(f); this.signal.update(f); this.form.update(f); this.night.update(f);
     const lit = this.words.value = Math.max(0, life.power(REICHSTAG.x, REICHSTAG.z) * 2 - 1); this.halo.visible = lit > 0.01;
   }
   /** The light on the ground lies in the mirror itself. */
@@ -154,6 +156,6 @@ export class Landmarks implements Layer {
   dispose() {
     for (const key of [...this.there.keys()]) this.remove(key);
     for (const g of this.models.values()) g.dispose(); for (const p of Object.values(this.art)) p.value.dispose();
-    this.figures.dispose(); this.signal.dispose(); this.form.dispose(); this.d.dispose(); this.root.removeFromParent();
+    this.figures.dispose(); this.signal.dispose(); this.form.dispose(); this.night.dispose(); this.d.dispose(); this.root.removeFromParent();
   }
 }
