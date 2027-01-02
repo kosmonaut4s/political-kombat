@@ -156,14 +156,14 @@ export function rainOf(d: Disposer, time: { value: number }, hue: Hue): { mesh: 
 
 /** A board of light in the air, to be read from both sides. */
 export interface Board { mesh: Mesh; power: { value: number }; put(state: string): void }
-export function boardOf(d: Disposer, time: { value: number }, w: number, h: number, dots: number, draw: (c: CanvasRenderingContext2D, w: number, h: number, state: string) => void): Board {
+export function boardOf(d: Disposer, time: { value: number }, w: number, h: number, dots: number, draw: (c: CanvasRenderingContext2D, w: number, h: number, state: string) => void, /* lines across it, on a small one closer together */ rows = 90): Board {
   const high = Math.round((dots * h) / w), power = { value: 0 }, paint = (c: CanvasRenderingContext2D, state: string) => { c.setTransform(1, 0, 0, 1, 0, 0); c.shadowBlur = 0; c.fillStyle = '#000'; c.fillRect(0, 0, dots, high); draw(c, dots, high, state); }; let now: string | null = null;
   const art: CanvasTexture = canvasTexture(d, dots, high, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, dots, high); });
   const look = light(d, { uTime: time, uPower: power, tArt: { value: art } }, FLAT, /* glsl */`
     uniform float uTime, uStill, uPower; uniform sampler2D tArt; varying vec2 vUv, vP; ${DICE}
     void main() {
       vec2 p = gl_FrontFacing ? vUv : vec2( 1.0 - vUv.x, vUv.y ); float moves = 1.0 - uStill, slip = moves * step( 0.985, dice( vec2( floor( uTime * 5.0 ), 1.0 ) ) ) * ( dice( vec2( floor( p.y * 24.0 ), floor( uTime * 20.0 ) ) ) - 0.5 ) * 0.02;
-      vec3 t = texture2D( tArt, p + vec2( slip, 0.0 ) ).rgb; float w = fwidth( vP.y ) * 90.0, lines = mix( 0.86, 0.72 + 0.28 * sin( vP.y * 90.0 ), 1.0 - smoothstep( 0.8, 2.6, w ) ), sweep = exp( - 60.0 * pow( abs( fract( p.y + uTime * 0.16 * moves ) - 0.5 ), 2.0 ) );
+      vec3 t = texture2D( tArt, p + vec2( slip, 0.0 ) ).rgb; float w = fwidth( vP.y ) * ${rows.toFixed(1)}, lines = mix( 0.86, 0.72 + 0.28 * sin( vP.y * ${rows.toFixed(1)} ), 1.0 - smoothstep( 0.8, 2.6, w ) ), sweep = exp( - 60.0 * pow( abs( fract( p.y + uTime * 0.16 * moves ) - 0.5 ), 2.0 ) );
       vec2 e = min( p, 1.0 - p ); gl_FragColor = vec4( ( t * ( 1.9 + 0.5 * sweep ) * lines + vec3( 0.014, 0.03, 0.05 ) * ( 0.5 + sweep ) * lines ) * smoothstep( 0.0, 0.03, e.x ) * smoothstep( 0.0, 0.08, e.y ) * uPower, 1.0 );
     }`);
   const mesh = new Mesh(d.add(new PlaneGeometry(w, h)), look); mesh.renderOrder = 4; mesh.visible = false;

@@ -75,9 +75,9 @@ describe('where somebody has been', () => {
     discover({ x: roof.x, y: 1, z: roof.z }, 1); expect(useGuide.getState().seen).toHaveLength(1); discover({ x: roof.x, y: roof.y, z: roof.z }, 1); expect(useGuide.getState().seen).toContain(`dach-${roof.id}`);
   });
   it('opens jobs and arenas on the way, and the admin only looks', () => {
-    expect(jobsNow()).toEqual(['parcel', 'race', 'sign', 'deal', 'speech']); expect(lockNow('arena-gegenwind')).toBe(31);
+    expect(jobsNow()).toEqual(['parcel', 'race', 'sign', 'deal', 'speech', 'hours']); expect(lockNow('arena-gegenwind')).toBe(31);
     useScenes.setState({ beaten: RIVALS.map((r) => r.id) }); expect(reachNow().percent).toBe(30); expect(jobsNow()).toContain('rally');
-    useCheats.setState({ reach: 0 }); expect(jobsNow()).toHaveLength(5); useCheats.setState({ reach: 100 }); expect(lockNow('arena-gegenwind')).toBeUndefined(); expect(useGuide.getState().seen).toEqual([]);
+    useCheats.setState({ reach: 0 }); expect(jobsNow()).toHaveLength(6); useCheats.setState({ reach: 100 }); expect(lockNow('arena-gegenwind')).toBeUndefined(); expect(useGuide.getState().seen).toEqual([]);
   });
   it('is read from the save, an old one too, and checked', () => {
     expect(sanitizeGuide({ seen: ['potsdamer', 'x', 'potsdamer', 'memorial', 'dach-zwanglos', 7], shown: ['gate'], done: ['race', 'x'] })).toMatchObject({ seen: expect.arrayContaining(['potsdamer', 'dach-zwanglos', 'gate']) as string[], done: ['race'] });
@@ -96,6 +96,6 @@ describe('the places where jobs can be had', () => {
   it.each(JOB_KINDS)('%s: is on the pavement, away from memorials and from every other button, and there is room for the job around it', (kind) => {
     const { x, z } = DESKS[kind], others = [...BOARDS, ...ROOFS.map((r) => r.foot), ...STALLS, ...STATIONS.map((s) => s.door), ...DISTRICTS.flatMap((d) => d.spots), ...EGGS, ...FILES, ...RIVALS, CITY_START];
     /* the lecterns stand on the lawn */ expect(roll(x, z)).toBe(kind === 'speech' ? 1.3 : 1); expect(quiet(x, z, 9)).toBe(false); for (const o of others) expect(Math.hypot(o.x - x, o.z - z), JSON.stringify(o).slice(0, 60)).toBeGreaterThan(5);
-    if (kind !== 'speech') for (let i = 1; i <= 5; i++) expect(plan(kind, roll, x, z, dice(i * 7919)), String(i)).not.toBeNull();
+    if (kind !== 'speech' && kind !== 'hours') for (let i = 1; i <= 5; i++) expect(plan(kind, roll, x, z, dice(i * 7919)), String(i)).not.toBeNull();
   });
 });

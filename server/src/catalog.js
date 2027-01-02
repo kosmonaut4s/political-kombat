@@ -32,7 +32,7 @@ export const FILES = ['tor', 'reichstag', 'kanzleramt', 'spree', 'tiergarten', '
 export const ONCE = { file: FILES, set: [...new Set(Object.values(EGGS).map(([set]) => `satz-${set}`)), /* everything repaired there, as DISTRICTS in src/world/city/life.ts */ 'licht-alexanderplatz', 'licht-potsdamer', 'licht-regierung'], tale: ['licht', /* all briefcases of the lobby */ 'lobby'] };
 /** What the robots ask for, as PRICE in src/world/guide/guide.ts, and what food in the street costs, as FOOD in src/world/play/food.ts. */
 export const PRICES = { tip: 5, tour: 10, rival: 10, file: 20, energy: 30, taxi: 40, vending: 5, stall: 10, /* the rocket, as `price` and FUEL in src/world/rocket/plan.ts */ 'rocket-steuerung': 120, 'rocket-kapsel': 250, 'rocket-fuel': 40 };
-export const JOBS = ['parcel', 'race', 'sign', 'lost', 'rally', 'drift', 'taxi', 'photo', 'drone', 'clues', 'deal', 'speech'], JOB = { pay: 30, least: 10_000, most: 15 * 60_000, day: 20 };
+export const JOBS = ['parcel', 'race', 'sign', 'lost', 'rally', 'drift', 'taxi', 'photo', 'drone', 'clues', 'deal', 'speech', 'hours'], JOB = { pay: 30, least: 10_000, most: 15 * 60_000, day: 20 };
 
 export const TOP_LEVEL = 50;
 /** 100 points for level 2, 400 for level 3, 900 for level 4 and so on. */

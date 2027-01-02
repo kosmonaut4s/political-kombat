@@ -520,3 +520,22 @@ test('touch: a duel of phrases is held with three large buttons', async ({ page 
   await page.getByTestId(`speech-${lane}`).tap(); await expect.poll(() => page.evaluate(() => (window as unknown as W).__world.extras.find((e) => e.touches)!.duel!.now.all[0].mark), { timeout: 20_000 * SLOW }).toMatch(/perfect|good/);
   await page.getByTestId('speech-leave').tap(); await expect(page.getByTestId('speech')).toHaveCount(0); expect(errors).toEqual([]);
 });
+
+test('touch: at the desk a finger gives what somebody needs, on the button and on the thing itself', async ({ page }) => {
+  test.setTimeout(150_000 * SLOW);
+  interface Hours { phase: string; open: boolean; done: number; at: number; line: number[]; who: { long: number; wish: { needs: string | null } } | null; update(dt: number): void }
+  interface W { __world: { ground: { height(x: number, z: number): number | null }; mover: object; camera: { yaw: number }; extras: { gave?: unknown; ready: boolean; hours: Hours | null; pick(x: number, y: number): string | null }[] } }
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), act = page.getByTestId('world-use'); await worldLive(page);
+  await page.evaluate(() => { const w = (window as unknown as W).__world, [x, z, h] = [926.2, 601.6, -2.4]; Object.assign(w.mover, { x, z, y: w.ground.height(x, z) ?? 1, vx: 0, vy: 0, vz: 0, heading: h }); w.camera.yaw = h; });
+  await expect(act).toContainText(/Auftrag annehmen: Bürgersprechstunde/i, { timeout: 60_000 * SLOW }); await act.tap(); await expect(page.getByTestId('hours')).toBeVisible({ timeout: 30_000 * SLOW }); await undrawn(page);
+  /** Time goes on until somebody has said all and needs something, and stands still then. */
+  const next = () => page.evaluate(() => { const h = (window as unknown as W).__world.extras.find((e) => e.gave)!.hours!; Reflect.deleteProperty(h, 'update'); for (let i = 0; i < 4000 && !(h.open && h.who?.wish.needs && h.at > h.who.long); i++) h.update(0.05); h.update = () => undefined; return { needs: h.who!.wish.needs!, done: h.done }; }), done = () => page.evaluate(() => (window as unknown as W).__world.extras.find((e) => e.gave)!.hours!.done);
+  const one = await next();
+  const size = page.viewportSize()!; for (const id of ['can', 'wrench', 'cake', 'duck', 'horn', 'stamp', 'send']) { const box = (await page.getByTestId(`hours-${id}`).boundingBox())!; expect(Math.min(box.width, box.height)).toBeGreaterThan(44); expect(box.y + box.height).toBeLessThanOrEqual(size.height); }
+  await page.getByTestId(`hours-${one.needs}`).tap(); await expect.poll(done, { timeout: 20_000 * SLOW }).toBe(one.done + 1);
+  // and the thing itself, where it lies in the picture
+  const two = await next(); let spot: { x: number; y: number } | null = null;
+  await expect.poll(async () => (spot = await page.evaluate((needs) => { const show = (window as unknown as W).__world.extras.find((e) => e.gave)!; for (let y = 0.3; y < 0.8; y += 0.01) for (let x = 0.02; x < 1; x += 0.02) if (show.pick(x, y) === needs && document.elementFromPoint(x * innerWidth, y * innerHeight)?.getAttribute('data-testid') === 'hours') return { x: x * innerWidth, y: y * innerHeight }; return null; }, two.needs)), { timeout: 20_000 * SLOW }).not.toBeNull();
+  await page.touchscreen.tap(spot!.x, spot!.y); await expect.poll(done, { timeout: 20_000 * SLOW }).toBe(two.done + 1);
+  await page.getByTestId('hours-leave').tap(); await expect(page.getByTestId('hours')).toHaveCount(0); expect(errors).toEqual([]);
+});

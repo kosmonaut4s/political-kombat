@@ -1,4 +1,4 @@
-import { type BufferGeometry, CapsuleGeometry, CylinderGeometry, ExtrudeGeometry, Path, Shape, SphereGeometry, TorusGeometry } from 'three';
+import { type BufferGeometry, CapsuleGeometry, CylinderGeometry, ExtrudeGeometry, LatheGeometry, Path, Shape, SphereGeometry, TorusGeometry, Vector2 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import type { JobKind } from '../guide/jobs';
 import { part, type Rgb, whole } from './city/LifeShape';
@@ -67,6 +67,8 @@ const KINDS: Readonly<Record<JobKind, () => BufferGeometry>> = {
     const bubble = (k: number) => { const s = new Shape(), w = 0.46 * k, h = 0.33 * k, n = 48, from = -2.02, to = -1.55; for (let i = 0; i <= n; i++) { const a = to + (i / n) * (TAU - (to - from)), x = Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.72 * w, y = 0.07 + Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.72 * h; if (i) s.lineTo(x, y); else s.moveTo(x, y); } s.lineTo(-0.24 * k, -0.44 * k); s.closePath(); return s; }, rim = bubble(1); rim.holes.push(new Path(bubble(0.84).getPoints()));
     return whole([part(plate(rim, 0.2, 0.03), DARK, 0, 1), ...[1, -1].map((s) => { const line = bubble(0.95); line.holes.push(new Path(bubble(0.89).getPoints())); return part(plate(line, 0.02, 0.004).translate(0, 0, 0.1 * s), [0.13, 0.9, 1], 1.9); }), ...[-0.17, 0, 0.17].map((x) => part(new SphereGeometry(0.052, 24, 16).translate(x, 0.07, 0), [1, 0.31, 0.68], 1.6))]);
   },
+  // the bell on the counter: whoever rings it is next
+  hours: () => whole([part(new LatheGeometry([[0.34, -0.2], [0.37, -0.19], [0.36, -0.13], [0.34, -0.02], [0.28, 0.1], [0.18, 0.19], [0.07, 0.23], [0.001, 0.235]].map(([x, y]) => new Vector2(x, y)), 56), GOLD, 0.12, 1), part(new CylinderGeometry(0.43, 0.46, 0.07, 48).translate(0, -0.27, 0), DARK, 0, 1), part(new TorusGeometry(0.445, 0.016, 10, 72).rotateX(Math.PI / 2).translate(0, -0.25, 0), [0.13, 0.9, 1], 1.9), part(new CylinderGeometry(0.026, 0.026, 0.12, 20).translate(0, 0.28, 0), STEEL, 0, 1), part(new SphereGeometry(0.065, 24, 16).scale(1, 0.62, 1).translate(0, 0.35, 0), STEEL, 0, 1), ...[1, -1].flatMap((s) => [0.13, 0.2, 0.27].map((r) => part(new TorusGeometry(r, 0.014, 8, 24, 0.9).rotateZ(-0.45).translate(0.3, 0.2, 0).scale(s, 1, 1), [0.13, 0.9, 1], 1.5)))]),
   // three rings that hang in each other: nobody gets out alone
   deal: () => whole(([[0, 0.17, [1, 0.72, 0.2]], [-0.2, -0.15, [0.13, 0.9, 1]], [0.2, -0.15, [1, 0.31, 0.68]]] as const).flatMap(([x, y, c], i) => [part(new TorusGeometry(0.25, 0.055, 18, 64).rotateX(0.32).rotateY(i * 2.1).translate(x, y, 0), DARK, 0, 1), part(new TorusGeometry(0.25, 0.022, 10, 64).scale(1.14, 1.14, 1).rotateX(0.32).rotateY(i * 2.1).translate(x, y, 0), c, 1.9), part(new TorusGeometry(0.25, 0.022, 10, 64).scale(0.86, 0.86, 1).rotateX(0.32).rotateY(i * 2.1).translate(x, y, 0), c, 1.9)])),
 };

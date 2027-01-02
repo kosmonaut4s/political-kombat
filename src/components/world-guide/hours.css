@@ -1,0 +1,41 @@
+.hours { position: absolute; inset: 0; z-index: 20; display: grid; grid-template-rows: auto auto 1fr auto; justify-items: center; gap: 0.5rem; padding: calc(var(--safe-t) + 0.75rem) calc(var(--safe-r) + 0.9rem) calc(var(--safe-b) + 0.9rem) calc(var(--safe-l) + 0.9rem); }
+.hours > :not(.hours-desk), .hours-head > :not(.icon-btn) { pointer-events: none; }
+.hours-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; width: 100%; }
+.hours-head .icon-btn { pointer-events: auto; }
+.hours-clock { position: relative; display: flex; align-items: center; gap: 0.9rem; padding: 0.3rem 0.9rem 0.35rem; background: rgb(8 9 12 / 0.7); }
+.hours-clock > b { min-width: 3.1ch; font-family: var(--font-cond); font-weight: 800; font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; color: #9fe9ff; }
+.hours-clock[data-late] > b { color: #ff7a5c; }
+.hours-clock > s { position: absolute; top: 0; left: calc(100% + 0.4rem); display: grid; align-items: center; height: 100%; padding: 0 0.6rem; font-family: var(--font-cond); font-weight: 800; font-size: 1.15rem; text-decoration: none; white-space: nowrap; color: #fff; background: #a3261a; animation: hours-fine 1.6s ease-out both; }
+.hours-clock ol { display: flex; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
+.hours-clock li { width: 0.62rem; height: 1.1rem; border: 1px solid rgb(255 255 255 / 0.45); }
+.hours-clock li[data-back] { border-color: #ff7a5c; } .hours-clock li[data-now] { border-color: #fff; background: rgb(255 255 255 / 0.35); }
+.hours-clock li[data-mark='solved'], .hours-clock li[data-mark='heard'] { border-color: transparent; background: #8dff8a; box-shadow: 0 0 8px #43ff6a; }
+.hours-clock li[data-mark='sent'] { border-color: #ffb070; background: repeating-linear-gradient(135deg, #ffb070 0 2px, transparent 2px 5px); }
+.hours-say { position: relative; justify-self: start; width: min(38rem, 43vw); min-height: 6.9em; margin: 0; padding: 0.6rem 1.2rem 0.75rem; font-size: clamp(1.05rem, 1.7vw, 1.5rem); font-weight: 500; line-height: 1.3; color: #10131c; background: #f3f1e8; border-radius: 4px; box-shadow: 0 6px 28px rgb(0 0 0 / 0.45); animation: hours-in 0.25s ease-out both; }
+.hours-say::after { content: ''; position: absolute; top: 1.6rem; left: 100%; border: 0.75rem solid transparent; border-left-color: #f3f1e8; border-top-width: 0; }
+.hours:not([data-phase='serve']) .hours-say { grid-row: 4; justify-self: center; align-self: end; width: min(44rem, 100%); min-height: 0; } .hours:not([data-phase='serve']) .hours-say::after, .hours:not([data-phase='serve']) .hours-desk { display: none; }
+.hours-say > b { display: block; font-family: var(--font-cond); font-weight: 800; font-style: italic; color: #0b5c86; }
+.hours-say[data-back] > b { color: #a3261a; }
+.hours-say[data-mark] { opacity: 0.94; font-style: italic; } .hours-say[data-mark]::after { display: none; } .hours-say[data-mark='sent'] > b { color: #a3541a; } .hours-say[data-mark='solved'] > b, .hours-say[data-mark='heard'] > b { color: #1c6b34; }
+.hours-word { align-self: start; justify-self: start; max-width: 43vw; min-height: 1.5em; margin: 0.4rem 0 0; padding: 0.15rem 0.8rem; font-style: italic; font-weight: 600; font-size: clamp(1rem, 1.5vw, 1.25rem); color: #ffb3a2; background: rgb(8 9 12 / 0.66); animation: hours-word 2.6s ease-out both; }
+.hours-word:empty { visibility: hidden; }
+.hours-desk { display: grid; gap: 0.5rem; width: min(58rem, 100%); opacity: 0.45; transition: opacity 0.2s; }
+.hours-desk[data-on] { opacity: 1; }
+.hours-things { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.4rem; }
+.hours-things > button, .hours-send { display: flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 3rem; padding: 0.3rem 0.5rem; font-family: var(--font-cond); font-weight: 700; font-size: 1.15rem; line-height: 1.05; color: #fff; background: rgb(8 9 12 / 0.72); border: 1px solid rgb(159 233 255 / 0.55); touch-action: manipulation; }
+.hours-things > button[data-chosen], .hours-things > button:active { color: #08090c; background: #9fe9ff; }
+.hours-send { justify-self: center; min-width: min(24rem, 100%); border-color: #ffb070; }
+.hours-send:active { color: #08090c; background: #ffb070; } @media (hover: hover) { .hours-send:not([aria-disabled]):hover { color: #08090c; background: #ffb070; } }
+.hours-send[aria-disabled] { color: #c3c6cf; border-color: #7a7f8c; background: rgb(8 9 12 / 0.72); text-decoration: line-through; }
+.hours-desk kbd { min-width: 1.4em; padding: 0 0.3em; font: inherit; font-size: 0.85em; text-align: center; border: 1px solid currentcolor; }
+.hours-end { position: absolute; inset: 0; z-index: 20; display: grid; align-items: center; justify-items: end; padding: calc(var(--safe-t) + 0.9rem) calc(var(--safe-r) + clamp(0.9rem, 4vw, 4rem)) calc(var(--safe-b) + 0.9rem) calc(var(--safe-l) + 0.9rem); overflow: auto; }
+.hours-end > section { width: min(27rem, 100%); padding: 1.1rem 1.3rem 1.2rem; animation: hours-in 0.35s ease-out both; }
+.hours-sum { display: grid; gap: 0.25rem; margin: 0.8rem 0 0; }
+.hours-sum > div { display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--color-edge); }
+.hours-sum dd { margin: 0; font-family: var(--font-cond); font-weight: 800; font-variant-numeric: tabular-nums; }
+@keyframes hours-in { from { opacity: 0; transform: translateY(0.6rem); } }
+@keyframes hours-word { 0% { opacity: 0; } 8%, 78% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes hours-fine { 0% { opacity: 0; transform: translateY(-0.5rem); } 12%, 70% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (orientation: portrait) { /* over the ten marks: beside them is the way out */ .hours-clock > s { left: auto; right: 0; z-index: 1; } .hours-say { width: 100%; min-height: 5.6em; } .hours-say::after { top: 100%; left: 55%; border: 0.85rem solid transparent; border-top-color: #f3f1e8; border-left-width: 0; } .hours-word { max-width: 100%; margin-top: 0.9rem; } .hours-things { grid-template-columns: repeat(3, 1fr); } .hours-things > button, .hours-send { min-height: 3.3rem; } .hours-send { width: 100%; } .hours-end { align-items: end; justify-items: center; } .hours-clock { gap: 0.6rem; } .hours-clock ol { gap: 0.2rem; } }
+@media (max-height: 480px) { .hours { gap: 0.3rem; padding-block: calc(var(--safe-t) + 0.4rem) calc(var(--safe-b) + 0.4rem); } .hours-clock { gap: 0.6rem; padding: 0.15rem 0.6rem; } .hours-clock > b { font-size: 1.5rem; } .hours-clock li { width: 0.5rem; height: 0.8rem; } .hours-say { min-height: 6.3em; padding-block: 0.35rem 0.45rem; font-size: 1rem; line-height: 1.22; } .hours-word { margin-top: 0; font-size: 0.95rem; } .hours-desk { grid-row: 4; grid-template-columns: 1fr auto; align-items: stretch; width: 100%; gap: 0.35rem; } .hours-things > button, .hours-send { min-height: 2.9rem; font-size: 1rem; } .hours-send { min-width: 0; width: 9.5rem; } .hours-end > section { width: min(34rem, 50vw); padding-block: 0.6rem; } .hours-end .btn { font-size: 0.9rem; } }
+@media (prefers-reduced-motion: reduce) { .hours-say, .hours-word, .hours-clock > s, .hours-end > section { animation: none; } }

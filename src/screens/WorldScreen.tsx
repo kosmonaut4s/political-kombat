@@ -35,6 +35,7 @@ import { WorkerCard } from '@/components/world-guide/WorkerCard';
 import { FileCard, GuideCard, JobChip, type Way, WayChip } from '@/components/world-guide/GuideCard';
 import { LobbyChip, useLobby } from '@/components/world-guide/Lobby';
 import { PollChip, usePoll } from '@/components/world-guide/Poll';
+import { Hours } from '@/components/world-guide/Hours';
 import { Speech } from '@/components/world-guide/Speech';
 import { CountChip, useCount } from '@/components/world-guide/Tally';
 import { TaleCard, TaleChip, type Told, useTale } from '@/components/world-guide/Tale';
@@ -115,6 +116,7 @@ import { CABINET, OFFICE, START as TALE_START, SWITCH } from '@/world/guide/tale
 import { type Duty, dutyOf, goalOf } from '@/world/guide/duties';
 import { EGGS } from '@/world/guide/eggs';
 import { WHO } from '@/world/guide/deal';
+import { Hours as Consult, TRACK as HOLD } from '@/world/guide/hours';
 import { Duel, TRACK } from '@/world/guide/speech';
 import { FEST_TEXTS, type Kind, PLACES as FESTS } from '@/world/guide/fests';
 import { AIR, type Deed, type Flash } from '@/world/guide/headlines';
@@ -132,6 +134,7 @@ import { LightWalk } from '@/world/view/LightWalk';
 import { openSpots, Repairs } from '@/world/view/Repairs';
 import type { RoofGuest } from '@/world/people/roofGuests';
 import { DealShow } from '@/world/view/DealShow';
+import { HoursShow } from '@/world/view/HoursShow';
 import { SpeechShow } from '@/world/view/SpeechShow';
 import { OfficeShow } from '@/world/view/OfficeShow';
 import { Desks } from '@/world/view/Desks';
@@ -234,7 +237,7 @@ export function WorldScreen() {
   const together = useSettings((s) => s.game.online);
   const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
   /** a robot listens, a secret file is open, or the story of the light is told; and where a robot leads to */
-  const [talk, setTalk] = useState<{ who: Robot } | { worker: Worker } | { port: number } | { file: SecretFile; win: number | string } | { told: Told } | { speech: Duel; prize: string | null } | null>(null), story = useRef<ReturnType<typeof useTale> | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined), desks = useRef<Desks | null>(null), talks = useRef<DealShow | null>(null), speaks = useRef<SpeechShow | null>(null), papers = useRef(() => {}), signs = useRef<(who: number) => void>(() => undefined), palace = useRef<OfficeShow | null>(null), swears = useRef<() => void>(() => undefined), sworn = useRef(false);
+  const [talk, setTalk] = useState<{ who: Robot } | { worker: Worker } | { port: number } | { file: SecretFile; win: number | string } | { told: Told } | { speech: Duel; prize: string | null } | { hours: Consult; prize: string | null } | null>(null), story = useRef<ReturnType<typeof useTale> | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined), desks = useRef<Desks | null>(null), talks = useRef<DealShow | null>(null), speaks = useRef<SpeechShow | null>(null), serves = useRef<HoursShow | null>(null), papers = useRef(() => {}), signs = useRef<(who: number) => void>(() => undefined), palace = useRef<OfficeShow | null>(null), swears = useRef<() => void>(() => undefined), sworn = useRef(false);
   /** what the taxi does, what its passenger has named, and that the map is open for that */
   const [cab, setCab] = useState<Phase>('none'), [trip, setTrip] = useState(''), [asking, setAsking] = useState(false), cut = cab === 'form' && filmed(), riding = cab === 'fly' || cab === 'down';
   /** a film that is shown in the city, with whom, and what comes after it */
@@ -415,7 +418,7 @@ export function WorldScreen() {
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
             const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.n ? MORE.act : mend.spot.act), use: () => fix.current(mend) };
             const hours = r || s.brawl?.active ? null : watch.current?.near(x, y, z, setNote); if (hours) return hours;
-            const desk = test || r || s.brawl?.active || task.current || (cab && cab.phase !== 'none') || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE ? null : desks.current?.nearest(x, z); /* the lecterns come with the ground below them */ if (desk && (desk !== 'speech' || speaks.current?.ready)) return { title: `${tr('Auftrag annehmen')}: ${tr(JOBS[desk].name)}`, use: () => hire.current(desk) };
+            const desk = test || r || s.brawl?.active || task.current || (cab && cab.phase !== 'none') || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE ? null : desks.current?.nearest(x, z); /* the lecterns and the desk come with the ground below them */ if (desk && (desk !== 'speech' || speaks.current?.ready) && (desk !== 'hours' || serves.current?.ready)) return { title: `${tr('Auftrag annehmen')}: ${tr(JOBS[desk].name)}`, use: () => hire.current(desk) };
             const { life } = s.view, file = r ? undefined : FILES.find((f) => !useGuide.getState().found.includes(f.id) && Math.hypot(f.x - x, f.z - z) < FILE);
             if (file) return { title: tr('Geheimakte öffnen'), use: () => {
               const { found, mark } = useGuide.getState();
@@ -493,9 +496,10 @@ export function WorldScreen() {
         if (!test && s.view.shared) {
           s.extras.push(site.current = new RocketSite(s.view.world, s.view.shared, s.ground, useRocket.getState, useSettings.getState().graphics.quality !== 'LOW'));
           const { shared } = s.view, nowhere = { x: Infinity, y: 0, z: 0, wheels: false }, fest = s.fest = new Fest(s.view.world, shared, s.ground, () => s.now, () => (covered.current ? nowhere : { x: s.mover.x, y: s.mover.y, z: s.mover.z, wheels: !!s.dials, act: s.gesture?.clip }), (id) => fellows?.whereIs(id) ?? null, (x, z, r) => s.view.people?.crowd.panic(x, z, r));
-          s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n, file) => fellows?.fest(n, file); const crowds: (readonly RoofGuest[])[] = [[], [], []], seat = (i: number) => (all: readonly RoofGuest[]) => { crowds[i] = all; const { people } = s.view; if (people) people.watchers = crowds.flat(); }; fest.onCrowd = seat(0);
+          s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n, file) => fellows?.fest(n, file); const crowds: (readonly RoofGuest[])[] = [[], [], [], []], seat = (i: number) => (all: readonly RoofGuest[]) => { crowds[i] = all; const { people } = s.view; if (people) people.watchers = crowds.flat(); }; fest.onCrowd = seat(0);
           const talk = talks.current = new DealShow(s.view.world, shared, s.ground, () => s.mover, () => task.current?.job.deal ?? null); talk.onCrowd = seat(1); s.extras.push(talk);
           const stage = speaks.current = new SpeechShow(s.view.world, shared, s.ground); stage.onCrowd = seat(2); s.extras.push(stage);
+          const office = serves.current = new HoursShow(s.view.world, shared, s.ground); office.onCrowd = seat(3); office.onEyes = (on) => s.figure(!on); s.extras.push(office);
           s.extras.push(palace.current = new OfficeShow(s.view.world, shared, s.ground, () => s.mover, () => { const deed = deedNow(); return { ...deed, next: STEPS[deed.n + 1]?.at ?? null }; }));
           fest.onSoon = ({ place, kind, test: mine }) => { const { films: all, mark } = useScenes.getState(), told = kind === 'pig' ? 'fest' : `fest-${kind}`; if (all.includes(told) && !mine) return; if (!mine) mark({ films: [...all, told] }); audio.play('uiConfirm'); setNote(tr(FEST_TEXTS[kind].news, { place: tr(place.name) })); };
           fest.onLaw = (gait, merry) => { s.gait = gait; if (s.view.people) s.view.people.crowd.merry = merry; }; fest.onSky = (x, z) => s.view.celebrate?.(x, z);
@@ -648,9 +652,9 @@ export function WorldScreen() {
     addEventListener('keydown', down); return () => removeEventListener('keydown', down);
   }, [ready, openRate, openOffice, openPerson]);
   /** the camera looks at whoever one talks to, or at a port: nothing else may lie over that */
-  const facing = !!talk && ('worker' in talk || 'who' in talk || 'port' in talk || 'speech' in talk), found = useGuide((s) => s.found);
+  const /** what takes place on a stage of its own */ staged = !!talk && ('speech' in talk || 'hours' in talk), facing = !!talk && (staged || 'worker' in talk || 'who' in talk || 'port' in talk), found = useGuide((s) => s.found);
   useEffect(() => { if (ready?.view.life) ready.view.life.found = found; }, [ready, found]);
-  const endTalk = useCallback(() => { if (ready) ready.watch = null; if (talk && 'who' in talk) ready?.view.life?.robots.bye(talk.who); if (talk && 'worker' in talk) { ready?.view.life?.workers.bye(talk.worker); ready?.view.stage?.(null); } if (talk && 'port' in talk) ready?.view.stage?.(null); if (talk && 'speech' in talk) { speaks.current?.begin(null); if (ready) ready.song = null; } ready?.listen(true); setTalk(null); }, [ready, talk]);
+  const endTalk = useCallback(() => { if (ready) ready.watch = null; if (talk && 'who' in talk) ready?.view.life?.robots.bye(talk.who); if (talk && 'worker' in talk) { ready?.view.life?.workers.bye(talk.worker); ready?.view.stage?.(null); } if (talk && 'port' in talk) ready?.view.stage?.(null); if (talk && 'speech' in talk) { speaks.current?.begin(null); if (ready) ready.song = null; } if (talk && 'hours' in talk) { serves.current?.begin(null); if (ready) { ready.song = null; ready.rise(); } } ready?.listen(true); setTalk(null); }, [ready, talk]);
   /** a robot that works has done what it was asked to: that can be heard, and people who like it come and cheer */
   const worked = (trade: Trade, crowd: boolean) => {
     if (!ready || !talk || !('worker' in talk)) return; const { x, z, yaw } = talk.worker; audio.play(({ sweep: 'whoosh', lamp: 'heal', vote: 'tick', office: 'land', demo: 'cheer' } as const)[trade]);
@@ -701,9 +705,17 @@ export function WorldScreen() {
     Object.assign(mover, { x, z, y: ready.ground.height(x, z) ?? mover.y, vx: 0, vy: 0, vz: 0, heading }); ready.song = TRACK; show.begin(duel); ready.watch = show.film; audio.play('uiStart'); setTalk({ speech: duel, prize: null });
     papers.current = () => { const { done, mark } = useGuide.getState(); if (!done.includes('speech')) mark({ done: [...done, 'speech'] }); useRocket.getState().count('jobs'); ready.press?.report('speech'); void paper.done().then(({ n, why }) => setTalk((now) => (now && 'speech' in now && now.speech === duel ? { ...now, prize: why ? tr(why) : tr('+{n} Credits', { n }) } : now))); };
   };
+  /** Somebody sits down at the desk on the Gendarmenmarkt: once, or once more. */
+  const serve = () => {
+    const show = serves.current; if (!ready || !show?.ready) return; giveUp(); const hours = new Consult(), { x, z, heading } = show.chair, { mover } = ready, paper = startJob('hours'); covered.current = true; ready.listen(false); setNote(null); setRead(null);
+    // a bench has two halves, and the chair is the left one
+    if (!ready.seated) { Object.assign(mover, { x, z }); ready.sit({ kind: 'bench', x: x + Math.cos(heading) * 0.42, y: show.at.y, z: z - Math.sin(heading) * 0.42, turn: heading }); }
+    ready.song = HOLD; show.begin(hours); ready.watch = show.film; audio.play('uiStart'); setTalk({ hours, prize: null });
+    papers.current = () => { const { done, mark } = useGuide.getState(); if (!done.includes('hours')) mark({ done: [...done, 'hours'] }); useRocket.getState().count('jobs'); ready.press?.report('hours'); void paper.done().then(({ n, why }) => setTalk((now) => (now && 'hours' in now && now.hours === hours ? { ...now, prize: why ? tr(why) : tr('+{n} Credits', { n }) } : now))); };
+  };
   /** a job from a robot or from somebody in the street */
   const work = (asked: JobKind) => {
-    if (asked === 'speech') { speak(); return; }
+    if (asked === 'speech') { speak(); return; } if (asked === 'hours') { serve(); return; }
     // the first time it is a film, at the tables themselves
     const show = asked === 'deal' ? talks.current : null, { films, mark: saw } = useScenes.getState(); if (show && !films.includes('deal') && filmed()) { covered.current = true; let agreed = false; play({ ...DEAL, live: (t) => { show.film(t); if (t >= AGREED && !agreed) { agreed = true; ready?.view.celebrate?.(show.at.x, show.at.z); } } }, { ...show.at, tilt: 0 }, () => { show.film(null); saw({ films: [...useScenes.getState().films, 'deal'] }); hire.current('deal'); }); return; }
     const { x, z } = ready!.mover, { life } = ready!.view, roll = (a: number, b: number) => life?.roll(a, b) ?? null; giveUp();
@@ -733,7 +745,7 @@ export function WorldScreen() {
     const d = desks.current = new Desks(jobsNow(), ready.ground); ready.view.world.add(d.group); ready.extras.push(d);
     return () => { desks.current = null; ready.extras.splice(ready.extras.indexOf(d), 1); d.dispose(); };
   }, [ready, test, offered]);
-  useEffect(() => { if (desks.current) desks.current.group.visible = !film && !duel && !errand && !(talk && 'speech' in talk); }, [ready, test, offered, film, duel, errand, talk]);
+  useEffect(() => { if (desks.current) desks.current.group.visible = !film && !duel && !errand && !staged; }, [ready, test, offered, film, duel, errand, staged]);
   const taxi = () => {
     if (!ready?.view.life || !talk || !('who' in talk)) return;
     const { taxi, robots } = ready.view.life, { x, z } = ready.mover, { who } = talk, film = filmed();
@@ -771,7 +783,7 @@ export function WorldScreen() {
   }, [ready, test, left]);
   // nothing of a game is in the picture of a film
   const walk = useRef<LightWalk | null>(null);
-  useEffect(() => { if (mends.current) mends.current.group.visible = !film && !duel && !(talk && 'speech' in talk); ready?.view.revival?.hide(!!film || !!duel); if (walk.current) walk.current.off = !!film || !!duel || previews; }, [film, duel, talk, ready, left, previews]);
+  useEffect(() => { if (mends.current) mends.current.group.visible = !film && !duel && !staged; ready?.view.revival?.hide(!!film || !!duel); if (walk.current) walk.current.off = !!film || !!duel || previews; }, [film, duel, staged, ready, left, previews]);
   const run = useRef<LightRun | null>(null), hand = useRef(new Set<string>()), fix = useRef((_: NonNullable<ReturnType<Repairs['nearest']>>) => {});
   useEffect(() => { fix.current = ({ district, spot, n: had }) => {
     if (!ready) return;
@@ -985,7 +997,7 @@ export function WorldScreen() {
       {ready && mapped && <WorldMap live={!open} onTurn={maps ? turnMap : undefined} atlas={atlas} world={ready} where={where} rivals={people} onClose={closeMap} onJump={admin ? jump : undefined} onVisit={admin ? (p) => travel(p, p.heading) : undefined} fare={fly} navi={navi} task={target} />}
       {ready && rivals && film && <CityFilmView world={ready} gr={film.gr} spot={film.spot} scene={film.scene} cast={{ hero: STORY_PICK, rival: film.rival ? { id: film.rival, outfit: 0 } : undefined }} onStart={() => { rivals.away(); setRolling(true); setLanded(true); }} onDone={(seen) => { setFilm(null); film.then(seen); }} />}
       {ready && rivals && duel && !film && <StreetFightScreen {...duel} others={others} world={ready} rivals={rivals} films={!test} onEnd={walkOn} onBought={bought} />}
-      {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onTaxi={taxi} onLook={() => { ready.view.life!.parcel(talk.who); audio.play('tick'); }} job={errand ? { use: () => { giveUp(); endTalk(); } } : { kind: offer, use: () => { endTalk(); work(offer); } }} onClose={endTalk} /> : 'worker' in talk ? <WorkerCard who={talk.worker} crew={ready.view.life!.workers} onAct={worked} onClose={endTalk} /> : 'port' in talk ? <PortCard port={talk.port} drones={ready.view.life!.drones} onAct={flown} onClose={endTalk} /> : 'told' in talk ? <TaleCard key={talk.told.title ?? talk.told.lines[0].text} told={talk.told} onLine={(l) => tale.tale?.reads(l)} onClose={endTalk} /> : 'speech' in talk ? <Speech key={talk.speech.turns.map((n) => n.q.ask).join()} duel={talk.speech} show={speaks.current!} prize={talk.prize} onMove={(clip, seconds) => ready.emote(clip, seconds)} onWon={() => papers.current()} onAgain={speak} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
+      {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onTaxi={taxi} onLook={() => { ready.view.life!.parcel(talk.who); audio.play('tick'); }} job={errand ? { use: () => { giveUp(); endTalk(); } } : { kind: offer, use: () => { endTalk(); work(offer); } }} onClose={endTalk} /> : 'worker' in talk ? <WorkerCard who={talk.worker} crew={ready.view.life!.workers} onAct={worked} onClose={endTalk} /> : 'port' in talk ? <PortCard port={talk.port} drones={ready.view.life!.drones} onAct={flown} onClose={endTalk} /> : 'told' in talk ? <TaleCard key={talk.told.title ?? talk.told.lines[0].text} told={talk.told} onLine={(l) => tale.tale?.reads(l)} onClose={endTalk} /> : 'speech' in talk ? <Speech key={talk.speech.turns.map((n) => n.q.ask).join()} duel={talk.speech} show={speaks.current!} prize={talk.prize} onMove={(clip, seconds) => ready.emote(clip, seconds)} onWon={() => papers.current()} onAgain={speak} onClose={endTalk} /> : 'hours' in talk ? <Hours key={talk.hours.people.map((p) => p.wish.say[0]).join()} hours={talk.hours} show={serves.current!} prize={talk.prize} onWon={() => papers.current()} onAgain={serve} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
       {rate && ready && <PlaceCard {...rate} onClose={endRate} />}
       {person && ready && city && <PersonCard who={person} city={city} onClose={endPerson} />}
       {dock && ready && !error && <Modal title="Raumhafen Berlin-Mitte" wide onClose={() => setDock(false)}><RocketBoard first={dock === 'check' ? 'check' : undefined} onBegin={() => { useRocket.getState().mark({ begun: true }); audio.play('uiStart'); }} onBuild={install} onSeek={seek} onSuit={() => { void suitUp(!useRocket.getState().suited); }} onFuel={refuel} onChecked={() => { useRocket.getState().mark({ checked: true }); }} onFly={takeOff} /></Modal>}

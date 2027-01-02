@@ -8,7 +8,7 @@
  */
 import type { InstrumentId } from './instruments';
 
-export type MusicId = 'menu' | 'select' | 'storm' | 'gate' | 'plenum' | 'chancellery' | 'studio' | 'press' | 'finisher' | 'victory' | 'story' | 'street' | 'boss' | 'crisis' | 'berlin';
+export type MusicId = 'menu' | 'select' | 'storm' | 'gate' | 'plenum' | 'chancellery' | 'studio' | 'press' | 'finisher' | 'victory' | 'story' | 'street' | 'boss' | 'crisis' | 'berlin' | 'hold';
 
 export interface Part {
   inst: InstrumentId;
@@ -279,6 +279,19 @@ export const TRACKS: Record<MusicId, Track> = {
       { inst: 'bassPulse', kind: 'arp', at: 'F1', gain: 0.24, layer: 1, vel: '8.4.6.4.7.4.6.5.', play: all('ABC', '0.0.0.0.0.0.0.0.') }, hit('kickNeo', 0.26, all('ABC', 'x.......x.......'), { layer: 1 }), hit('snareGate', 0.17, all('ABC', '....x.......x...'), { layer: 1, send: 0.6 }), hit('hatNeo', 0.22, all('ABC', '..x...x...x...xo'), { layer: 1, pan: -0.3 }),
       { inst: 'arpGlass', kind: 'arp', at: 'A4', near: true, gain: 0.14, layer: 1, pan: 0.3, send: 0.6, vel: '6353635363536353', play: all('ABC', '0.1.2.1.0.1.2.3.') },
       hit('pipe', 0.2, all('ABC', '...x......x..x..'), { layer: 2, pan: -0.4, send: 0.6 }), hit('steelHit', 0.16, all('ABC', '....x.......x...'), { layer: 2, pan: 0.3, send: 0.6 }), hit('tear', 0.1, all('ABC', '.|............x...'), { layer: 2, pan: 0.45, send: 0.5 }),
+    ],
+  },
+  // what an office plays on the phone while nobody answers: a bossa nova that is friendly and leads nowhere
+  hold: {
+    title: 'Warteschleife', bpm: 132, gain: 0.8, form: 'AABA',
+    chords: { A: 'Cmaj7|Cmaj7|Dm7|G7|Cmaj7|Am7|Dm7|G7', B: 'Fmaj7|Fm|Em7|Am7|Dm7|G7|Cmaj7|G7' },
+    parts: [
+      { inst: 'keysFm', kind: 'chord', at: 'G4', gain: 0.24, pan: -0.2, send: 0.4, play: all('AB', 'x.....x...x.....|..x...x.....x...') }, { inst: 'padNeon', kind: 'chord', at: 'A3', gain: 0.2, send: 0.5, play: all('AB', HOLD) },
+      { inst: 'bassPulse', kind: 'arp', at: 'F1', gain: 0.27, vel: '9.....6.8.....6.', play: all('AB', '0.....2.2.....0.') }, { inst: 'subDeep', kind: 'arp', at: 'F1', gain: 0.16, play: all('AB', '0-----..0-----..') },
+      hit('clapNeo', 0.08, all('AB', 'x.....x.....x...|....x.....x.....'), { pan: 0.25, send: 0.3 }), hit('hatNeo', 0.16, all('AB', 'x.x.x.x.x.x.x.x.'), { pan: -0.3 }), hit('kickDeep', 0.16, all('AB', 'x.....x.x.....x.')), hit('clock', 0.14, all('AB', 'x.......x.......'), { pan: 0.5, send: 0.3 }),
+      { inst: 'bellDigital', kind: 'line', gain: 0.15, pan: 0.15, send: 0.5, play: { A: 'E5:4 G5:2 B5:6 A5:4|G5:10 _:6|F5:4 A5:2 C6:6 B5:4|A5:10 _:6|G5:4 E5:2 B4:6 D5:4|C5:10 _:6|A4:4 D5:2 F5:6 E5:4|D5:12 _:4', B: 'A5:6 C6:6 A5:4|Ab5:12 F5:4|G5:6 B5:6 G5:4|E5:12 _:4|F5:4 A5:4 C6:4 A5:4|B5:6 A5:6 F5:4|E5:12 _:4|_:16' } },
+      // and again and again somebody stamps something
+      hit('gavel', 0.12, all('AB', '.|.|.|............x...|.|.|.|........x...x...'), { pan: -0.4, send: 0.5 }),
     ],
   },
 };
