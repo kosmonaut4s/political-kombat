@@ -1,4 +1,4 @@
-import { type BufferGeometry, ConeGeometry, CylinderGeometry, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, type Object3D, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { type BufferGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, type Object3D, type ShaderMaterial, Vector3 } from 'three';
 import { tr } from '@/i18n';
 import { audio } from '@/game/audio/AudioManager';
 import type { Ground } from '../core/Ground';
@@ -7,37 +7,23 @@ import type { Extra } from '../WorldSession';
 import { box, part, warm } from './city/LifeShape';
 import type { Shared } from './city/shared';
 import { block, Kit, ramp, type Screen, write } from './EggKit';
-import { FLOODS, ghostLook, jetLook, type Model, padLook, type Piece, piece, rocketLook, site, thingLook, towerLook } from './RocketLook';
+import { Blast, jets } from './RocketFire';
+import { capLook, capShape, FLOODS, ghostLook, type Model, padLook, type Piece, piece, rocketLook, site, thingLook, towerLook, words } from './RocketLook';
 
 /** Metres from which on the site is fetched, and up to which something that lies in the street is seen; within which it can be picked up and is heard. */
 const FAR = 750, SEEN = 95, TAKE = 3.2, HEARD = 32;
 /** Seconds that putting in a part takes, and where the tanks at the sides end. */
-const WELD = 3.4, SIDE = 20.5;
+const WELD = 3.4, SIDE = 19.5;
 /** Seconds of the films: when the engines start, when it takes off, and when it has landed. */
 export const LAUNCH = { fire: 8.2, lift: 10.4 } as const, LANDING = { down: 7.4 } as const;
 /** Metres above its stand, `t` seconds after it has taken off or before it lands. */
 export const climb = (t: number): number => (t <= 0 ? 0 : 1.9 * t ** 2.1);
 
-/** Clouds that roll away over the ground from the fire. `uT`: seconds since it started, and below 0 none. */
-function smoke(kit: Kit, state: { uFire: { value: number } }): { mesh: Mesh; t: { value: number } } {
-  const n = kit.fine ? 150 : 70, t = { value: -1 }, g = kit.d.add(new InstancedBufferGeometry()), q = new PlaneGeometry(1, 1), seed = new Float32Array(n * 4); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
-  for (let i = 0; i < n; i++) seed.set([(i * 0.618) % 1, (i * 0.381) % 1, (i * 0.747) % 1, (i / n) * 7], i * 4); g.setAttribute('aSeed', new InstancedBufferAttribute(seed, 4)); g.instanceCount = n;
-  const mesh = new Mesh(g, kit.d.add(new ShaderMaterial({ uniforms: { uT: t, uFire: state.uFire }, transparent: true, depthWrite: false,
-    vertexShader: /* glsl */`attribute vec4 aSeed; uniform float uT; varying vec2 vQ; varying float vAge, vLow, vOdd;
-      void main() {
-        float age = uT - aSeed.w, a = aSeed.x * 6.2832, k = 1.0 - exp( - max( 0.0, age ) * 0.9 ); vAge = age; vQ = uv * 2.0 - 1.0; vOdd = aSeed.y; vec3 p = vec3( cos( a ), 0.0, sin( a ) ) * ( 2.5 + ( 15.0 + 14.0 * aSeed.y ) * k ); p.y = 1.0 + age * ( 0.5 + 1.3 * aSeed.z ); vLow = p.y;
-        vec4 e = modelViewMatrix * vec4( p, 1.0 ); float s = age < 0.0 || age > 9.0 ? 0.0 : 2.5 + 7.5 * k, c = cos( a + age * 0.3 ), w = sin( a + age * 0.3 ); e.xy += mat2( c, w, - w, c ) * position.xy * s; gl_Position = projectionMatrix * e; }`,
-    fragmentShader: /* glsl */`uniform float uFire; varying vec2 vQ; varying float vAge, vLow, vOdd;
-      void main() { float r = length( vQ ), lump = 0.75 + 0.25 * sin( vQ.x * 7.0 + vOdd * 30.0 ) * sin( vQ.y * 6.0 - vOdd * 20.0 ), a = ( 1.0 - smoothstep( 0.15, 1.0, r / lump ) ) * 0.5 * smoothstep( 0.0, 0.25, vAge ) * ( 1.0 - smoothstep( 3.5, 9.0, vAge ) ); if ( a < 0.004 ) discard;
-        gl_FragColor = vec4( mix( vec3( 0.2, 0.21, 0.27 ), vec3( 0.42, 0.4, 0.5 ), 0.5 + 0.5 * vQ.y ) + vec3( 1.0, 0.45, 0.14 ) * uFire * exp( - vLow * 0.25 - vAge * 0.5 ) * 1.4, a ); }`,
-  }))); q.dispose(); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 3; return { mesh, t };
-}
-
 /** The space port on the meadow by the river, and the parts of the rocket where they lie in the city. */
 export class RocketSite implements Extra {
   private readonly root = new Group(); private readonly port = new Group(); private readonly ship = new Group(); private readonly foot = { value: new Vector3() };
   private readonly kit: Kit; private readonly state = site(); private gone = false; private asked = false; private ready = false;
-  private board: Screen | null = null; private sky: { power(k: number): void } | null = null; private cloud: ReturnType<typeof smoke> | null = null; private jets: Mesh[] = [];
+  private board: Screen | null = null; private sky: { power(k: number): void } | null = null; private blast: Blast | null = null; private jets: Mesh[] = [];
   private lies: { part: Part; kit: Kit; body: Object3D; ping: number; glow: { power(k: number): void }; y: number } | null = null; private loading: string | null = null;
   /** how many parts the picture shows, and seconds since the last one was put in */ private shown = 0; private weld = Infinity; private act: { land: boolean; t: number } | null = null;
   constructor(world: Object3D, private readonly s: Shared, private readonly ground: Ground, private readonly rocket: () => Rocket, private readonly fine: boolean) {
@@ -54,9 +40,8 @@ export class RocketSite implements Extra {
     for (let k = 0; k < PAD.steps; k++) { const top = PAD.top - k * PAD.rise, m = put(kit.d.add(new CylinderGeometry(PAD.r + k * PAD.tread, PAD.r + k * PAD.tread, PAD.rise + (k === PAD.steps - 1 ? 1.5 : 0), 96, 1).translate(0, top - (PAD.rise + (k === PAD.steps - 1 ? 1.5 : 0)) / 2, 0)), pad); m.position.x = PAD.aside; all.push(m); }
     all.push(put(tower.shape, towerLook(kit.d, s, state, foot))); all.at(-1)!.position.y = PAD.top;
     ship.scale.setScalar(STAND.scale); ship.rotation.y = STAND.turn; ship.position.y = PAD.top + STAND.y; port.add(ship);
-    all.push(put(rocket.shape, rocketLook(kit.d, s, state, rocket.maps!, foot), ship), put(rocket.shape, ghostLook(kit.d, s, state, foot), ship));
-    const jet = jetLook(kit.d, s.uniforms.uTime, state), cone = kit.d.add(new CylinderGeometry(1.15, 0.35, 1, 24, 12, true).translate(0, -0.5, 0));
-    for (const [x, z] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) { const m = new Mesh(cone, jet); m.position.set(x, 0.5, z); m.scale.set(x || z ? 0.8 : 1, 20, x || z ? 0.8 : 1); m.visible = false; ship.add(m); this.jets.push(m); all.push(m); }
+    all.push(put(rocket.shape, rocketLook(kit.d, s, state, rocket.maps!, words(kit.d), foot), ship), put(rocket.shape, ghostLook(kit.d, s, state, foot), ship), put(capShape(kit.d), capLook(kit.d, { uTime: s.uniforms.uTime, uUp: state.uUp }, 'uniform float uUp; float hash1( float x ) { return fract( sin( x * 91.7 ) * 4375.5 ); } void gate() { if ( vP.y > uUp ) discard; }'), ship));
+    this.jets = jets(kit.d, ship, s.uniforms.uTime, state.uFire); all.push(...this.jets);
     const desk = put(panel.shape, thingLook(kit.d, s, state, panel.maps!, foot)); desk.position.set(DESK.x - AXIS.x, PAD.top, DESK.z - AXIS.z - 0.72); all.push(desk);
     // the floodlights with their beams, and a lamp at the top of the tower
     const on = new Group(); on.position.y = PAD.top; port.add(on);
@@ -70,7 +55,7 @@ export class RocketSite implements Extra {
     const top = kit.halo('#ff3322', 5, 8, PAD.top + 42.3, 0, port); this.sky = top;
     this.board = kit.screen(8.4, 1.8, 1024, (c, w, h, text) => this.write(c, w, h, String(text)), this.says(), { bright: 1.15, to: port }); this.board.mesh.position.set(4.1, PAD.top + 2.92, 7.5);
     const back = kit.solid([part(block(8.7, 2.06, 0.1, 0, -1.03, 0), [0.05, 0.055, 0.07])], port); back.position.set(4.1, PAD.top + 2.92, 7.43);
-    this.cloud = smoke(kit, state); this.cloud.mesh.position.set(0, PAD.top, 0); port.add(this.cloud.mesh); port.add(kit.group);
+    this.blast = new Blast(kit.d, this.fine, s.uniforms.uTime, state.uFire, PAD.top); port.add(this.blast.group, kit.group);
     for (const m of all) await this.warm(m);
     if (this.gone) return; for (const m of all) m.visible = true; for (const m of this.jets) m.visible = false; this.ready = true; port.visible = true;
   }
@@ -101,10 +86,10 @@ export class RocketSite implements Extra {
     try {
       const m: Piece = await piece(kit.d, p.model as Model), y = this.ground.height(x, z); if (this.gone || this.loading !== p.id || y === null) { kit.dispose(); return; }
       const state = site(), foot = { value: new Vector3() }, body = new Group(), g = kit.group; state.uFlood.value = 0; g.position.set(x, y, z); this.root.add(g); g.add(body);
-      const mesh = new Mesh(m.shape, thingLook(kit.d, this.s, state, m.maps!, foot)); mesh.onBeforeRender = () => foot.value.setFromMatrixPosition(g.matrixWorld); const k = ({ helmet: 1.7, oxygen: 1.35 } as Partial<Record<Model, number>>)[p.model!] ?? 1; mesh.scale.setScalar(k); body.add(mesh);
+      const k = ({ helmet: 1.7, oxygen: 1.35 } as Partial<Record<Model, number>>)[p.model!] ?? 1; for (const q of [m, ...(m.also ?? [])]) { const mesh = new Mesh(q.shape, thingLook(kit.d, this.s, state, q.maps!, foot, q.glow)); mesh.onBeforeRender = () => foot.value.setFromMatrixPosition(g.matrixWorld); mesh.scale.setScalar(k); body.add(mesh); }
       kit.solid([part(new CylinderGeometry(0.85, 0.95, 0.16, 32).translate(0, 0.08, 0), [0.07, 0.075, 0.09]), part(new CylinderGeometry(0.87, 0.87, 0.03, 32).translate(0, 0.145, 0), [0.1, 0.8, 1], 1.3)]);
       kit.clear(new CylinderGeometry(0.5, 0.75, 26, 20, 1, true).translate(0, 13, 0), '#19c8ff', 0.2, g, -1); const glow = kit.halo('#2ad0ff', 3.4, 0, 1, 0); kit.shade(3, 3);
-      await this.warm(mesh); if (this.gone || this.loading !== p.id) { kit.dispose(); return; } mesh.visible = true; this.lies = { part: p, kit, body, ping: 0, glow, y };
+      for (const q of [...body.children]) await this.warm(q as Mesh); if (this.gone || this.loading !== p.id) { kit.dispose(); return; } body.visible = true; this.lies = { part: p, kit, body, ping: 0, glow, y };
     } catch (e) { kit.dispose(); console.error('Rakete: Teil fehlt', e); } finally { if (this.loading === p.id) this.loading = null; }
   }
 
@@ -122,16 +107,16 @@ export class RocketSite implements Extra {
     }
   }
   private move(dt: number, r: Rocket, time: number) {
-    const { state: u, act, ship, cloud } = this; this.weld += dt;
+    const { state: u, act, ship, blast } = this; this.weld += dt;
     const k = ramp(this.weld, 0, WELD), was = Math.max(0, this.shown - 1), welding = this.weld < WELD; if (!welding) this.shown = r.built;
-    let up: number = welding ? GROWN[was] + (GROWN[this.shown] - GROWN[was]) * k : GROWN[this.shown], side = this.shown > 3 || (this.shown === 3 && !welding) ? SIDE : this.shown === 3 ? 3.4 + (SIDE - 3.4) * k : 0, fire = 0, rise = 0, puff = -1;
+    let up: number = welding ? GROWN[was] + (GROWN[this.shown] - GROWN[was]) * k : GROWN[this.shown], side = this.shown > 3 || (this.shown === 3 && !welding) ? SIDE : this.shown === 3 ? 3.4 + (SIDE - 3.4) * k : 0, fire = 0, rise = 0, puff = -1, show = 0;
     if (act) {
       up = GROWN[PARTS.length]; side = SIDE; const { t } = act;
-      if (act.land) { rise = climb((LANDING.down - t) * 1.05); fire = 1 - ramp(t, LANDING.down, LANDING.down + 0.9); puff = t - LANDING.down + 2.6; } else { rise = climb(t - LAUNCH.lift); fire = ramp(t, LAUNCH.fire, LAUNCH.fire + 0.7); puff = t - LAUNCH.fire; }
+      if (act.land) { rise = climb((LANDING.down - t) * 1.05); fire = 1 - ramp(t, LANDING.down, LANDING.down + 0.9); puff = t - LANDING.down + 2.6; show = 0.8 * ramp(t, LANDING.down - 3, LANDING.down - 1); } else { rise = climb(t - LAUNCH.lift); fire = ramp(t, LAUNCH.fire, LAUNCH.fire + 0.7); puff = t - LAUNCH.fire; show = ramp(t, 3, 4.5) * (0.6 + 0.4 * ramp(t, LAUNCH.fire, LAUNCH.fire + 0.5)); }
     }
     u.uUp.value = up; u.uSide.value = side; u.uWeld.value = welding ? 0.6 + 0.4 * Math.sin(time * 47) * Math.sin(time * 31) : 0; u.uFire.value = fire; u.uRise.value = rise + STAND.y;
-    ship.position.y = PAD.top + STAND.y + rise + (fire > 0 && rise < 0.5 ? 0.02 * Math.sin(time * 90) * fire : 0); for (const j of this.jets) { j.visible = fire > 0.01; j.scale.y = (9 + 15 * Math.min(1, rise / 30)) * fire + 0.01; }
-    if (cloud) { cloud.mesh.visible = puff > 0; cloud.t.value = puff; }
+    ship.position.y = PAD.top + STAND.y + rise + (fire > 0 && rise < 0.5 ? 0.02 * Math.sin(time * 90) * fire : 0); for (const j of this.jets) { j.visible = fire > 0.01; j.scale.y = ((5 + 27 * Math.min(1, rise / 24)) * fire + 0.01) * (j.userData.share as number); }
+    blast?.set(puff, rise, show, time);
     this.sky?.power(Math.sin(time * 2.6) > 0.2 ? 1.3 : 0.06); this.board?.put(this.says());
   }
   dispose(): void { this.gone = true; this.loading = null; this.lies?.kit.dispose(); this.lies = null; this.kit.dispose(); this.root.removeFromParent(); }

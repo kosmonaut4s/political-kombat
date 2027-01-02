@@ -1,6 +1,7 @@
-import { AdditiveBlending, type BufferGeometry, Color, DoubleSide, type IUniform, type Mesh, type MeshStandardMaterial, ShaderMaterial, type Texture, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, type CanvasTexture, DoubleSide, type IUniform, LatheGeometry, type Mesh, type MeshStandardMaterial, RepeatWrapping, ShaderMaterial, type Texture, Vector2, Vector3 } from 'three';
 import { loadModel, releaseModel } from '@/game/engine/assets';
-import type { Disposer } from '@/game/arenas/kit';
+import { canvasTexture, type Disposer } from '@/game/arenas/kit';
+import { tr } from '@/i18n';
 import { PAD, TOWER } from '../rocket/plan';
 import { fog } from './city/LifeShape';
 import { DUSK_GLSL } from './city/PropsTrees';
@@ -9,13 +10,61 @@ import { RELIEF } from './VoteLook';
 
 /** The files of assets/rocket: one shape each, and all but the tower with three pictures (colour, slopes, and how rough and how much metal). */
 export type Model = 'rocket' | 'tower' | 'engine' | 'panel' | 'helmet' | 'oxygen' | 'suit';
-export interface Piece { shape: BufferGeometry; maps: readonly [Texture, Texture, Texture] | null }
+export interface Piece { shape: BufferGeometry; maps: readonly [Texture, Texture, Texture] | null; /** what shines by itself */ glow?: Texture | null; /** what belongs to it but has pictures of its own, like the pack of the suit */ also?: Piece[] }
 /** Whoever takes one gives it back with the disposer. */
 export async function piece(d: Disposer, name: Model): Promise<Piece> {
   const path = `assets/rocket/${name}.glb`, { scene } = await loadModel(path); d.add({ dispose: () => releaseModel(path) });
-  let found: Mesh | null = null; scene.traverse((o) => { if ((o as Mesh).isMesh) found = o as Mesh; }); const m = found as Mesh | null; if (!m) throw new Error(`Modell fehlt: ${name}`);
-  const { map, normalMap, roughnessMap } = m.material as MeshStandardMaterial; return { shape: m.geometry, maps: map && normalMap && roughnessMap ? [map, normalMap, roughnessMap] : null };
+  const found: Mesh[] = []; scene.updateMatrixWorld(true); scene.traverse((o) => { if ((o as Mesh).isMesh) found.push(o as Mesh); }); if (!found.length) throw new Error(`Modell fehlt: ${name}`);
+  const one = ({ geometry: shape, material }: Mesh): Piece => { const { map, normalMap, roughnessMap, emissiveMap } = material as MeshStandardMaterial; return { shape, maps: map && normalMap && roughnessMap ? [map, normalMap, roughnessMap] : null, glow: emissiveMap }; }, first = one(found[0]);
+  return name === 'rocket' ? { ...first, shape: d.add(whole(found)) } : { ...first, also: found.slice(1).map(one) };
 }
+/** The rocket out of its two shapes: the booster is in the file once and stands around the middle four times. `aOwn`: how open each corner lies, and 1 for a booster. */
+function whole(parts: readonly Mesh[]): BufferGeometry {
+  const sets = parts.flatMap((m) => (m.name === 'booster' ? [0, 1, 2, 3] : [-1]).map((k) => ({ g: m.geometry, size: m.matrixWorld.elements[0], turn: Math.max(0, k), side: k >= 0 ? 255 : 0 }))), n = sets.reduce((s, { g }) => s + g.attributes.position.count, 0), many = sets.reduce((s, { g }) => s + g.index!.count, 0);
+  const at = new Float32Array(n * 3), face = new Int8Array(n * 4), uv = new Uint16Array(n * 2), own = new Uint8Array(n * 4), index = new Uint32Array(many); let v = 0, i = 0;
+  for (const { g, size, turn, side } of sets) {
+    const { position: p, normal: q, uv: u, color: c } = g.attributes, [co, si] = [[1, 0], [0, -1], [-1, 0], [0, 1]][turn]; for (let k = 0; k < g.index!.count; k++) index[i++] = g.index!.getX(k) + v; uv.set(u.array as Uint16Array, v * 2);
+    for (let k = 0; k < p.count; k++, v++) { const x = p.getX(k) * size, z = p.getZ(k) * size, a = q.getX(k) * 127, b = q.getZ(k) * 127; at.set([x * co - z * si, p.getY(k) * size, x * si + z * co], v * 3); face.set([a * co - b * si, q.getY(k) * 127, a * si + b * co], v * 4); own.set([c.getX(k) * 255, side], v * 4); }
+  }
+  const g = new BufferGeometry(); g.setIndex(new BufferAttribute(index, 1)); g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('normal', new BufferAttribute(face, 4, true)); g.setAttribute('uv', new BufferAttribute(uv, 2, true)); g.setAttribute('aOwn', new BufferAttribute(own, 4, true)); return g;
+}
+
+/** What runs over the boosters and around the middle, in the language of the player: one line each, sixteen times as long as it is high. */
+const WORDS = ['KOMPROMISS', 'VERTAGT', 'AUSSCHUSS', 'MEHRHEIT', 'ZIEL: ZUKUNFT · ANKUNFT: UNVERBINDLICH ·', 'BITTE NUMMER ZIEHEN UND ABHEBEN ·'] as const;
+export function words(d: Disposer): CanvasTexture {
+  const t = canvasTexture(d, 2048, 96 * WORDS.length, (c, w) => {
+    c.fillStyle = '#000'; c.fillRect(0, 0, w, 96 * WORDS.length); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '800 88px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+    WORDS.forEach((text, i) => { const n = i < 4 ? 3 : 1; for (let k = 0; k < n; k++) { c.fillText(tr(text), ((k + 0.5) / n) * w, 96 * i + 50, (w / n) * (i < 4 ? 0.8 : 0.97)); if (n > 1) { c.beginPath(); c.arc(((k + 1) / n) * w - (k === n - 1 ? 14 : 0), 96 * i + 48, 12, 0, 7); c.fill(); } } });
+  }); t.wrapS = RepeatWrapping; t.anisotropy = 4; return t;
+}
+/** The skin of the rocket: what hull.py painted, and everything on it that shines by itself. Wants vP, vOwn and the three pictures; `power` is how much of its light is on. */
+export const SKIN_GLSL = /* glsl */`uniform sampler2D tWords; varying vec2 vOwn; vec3 glow;
+/** A line of writing out of small lamps. */
+float lamps( float u, float v, float row ) { vec2 g = vec2( u * 320.0, v * 20.0 ), w = fwidth( g ); float far = smoothstep( 0.25, 0.9, max( w.x, w.y ) ); vec2 c = mix( ( floor( g ) + 0.5 ), g, far ) / vec2( 320.0, 20.0 ); if ( v < 0.02 || v > 0.98 ) return 0.0; return texture2D( tWords, vec2( c.x, 1.0 - ( row + 1.0 - clamp( c.y, 0.03, 0.97 ) ) / 6.0 ) ).r * mix( 1.5 * ( 1.0 - smoothstep( 0.28, 0.5, length( fract( g ) - 0.5 ) ) ), 0.75, far ); }
+/** Every booster has the colour of its partner. */
+vec3 partner( vec2 p, out vec2 e, out float row ) { if ( abs( p.x ) > abs( p.y ) ) { e = vec2( sign( p.x ), 0.0 ); row = p.x > 0.0 ? 0.0 : 1.0; } else { e = vec2( 0.0, sign( p.y ) ); row = p.y > 0.0 ? 2.0 : 3.0; } return row < 0.5 ? vec3( 1.0, 0.05, 0.09 ) : row < 1.5 ? vec3( 1.0, 0.52, 0.03 ) : row < 2.5 ? vec3( 0.06, 1.0, 0.32 ) : vec3( 0.05, 0.62, 1.0 ); }
+void dress( inout vec3 skin, float metal, float shines, float time, float power ) {
+  vec2 e; float row; vec3 hue = partner( vP.xz, e, row ); bool side = vOwn.y > 0.5; float white = step( 0.72, min( skin.r, min( skin.g, skin.b ) ) ) * step( 0.9, shines ), y = vP.y;
+  if ( side && y > 15.1 && metal < 0.5 ) skin *= mix( hue, vec3( 1.0 ), 0.12 ) * 0.9;
+  // engines that have run before: straw, violet and blue
+  if ( y < 1.47 && metal > 0.7 ) skin *= mix( mix( vec3( 1.0, 0.78, 0.5 ), vec3( 0.75, 0.5, 0.95 ), smoothstep( 0.2, 0.6, y ) ), vec3( 0.55, 0.7, 1.15 ), smoothstep( 0.6, 1.2, y ) );
+  float run = pow( max( 0.0, fract( y * 0.11 - time * 0.55 ) ), 5.0 ), beat = 0.85 + 0.15 * sin( time * 2.3 + y );
+  glow = skin * shines * ( white > 0.5 ? 0.0 : 1.15 * beat ) + white * shines * ( side ? hue : y > 28.0 ? vec3( 0.55, 0.85, 1.0 ) : mix( vec3( 0.06, 0.7, 1.0 ), vec3( 1.0, 0.12, 0.62 ), smoothstep( 3.0, 17.0, y ) ) ) * ( y > 20.0 ? 1.5 : 0.55 + 2.6 * run );
+  if ( side && length( skin ) < 0.06 && y > 5.4 && y < 13.5 ) { vec2 q = vec2( dot( vP.xz, vec2( e.y, - e.x ) ), dot( vP.xz, e ) - 3.27 ); if ( q.y > 1.1 && abs( q.x ) < 0.42 ) glow += hue * lamps( ( y - 5.4 ) / 12.6 - time * 0.045, 0.5 + q.x / 0.78 * -1.0, row ) * 2.2; }
+  float round = atan( vP.z, - vP.x ) / 6.28318 + 0.5; if ( ! side && abs( y - 18.58 ) < 0.56 ) glow += vec3( 1.0, 0.5, 0.06 ) * lamps( round + time * 0.02, ( y - 18.58 ) / 0.9 + 0.5, 4.0 ) * 1.9; if ( ! side && abs( y - 24.61 ) < 0.56 ) glow += vec3( 0.1, 0.85, 1.0 ) * lamps( round - time * 0.026, ( y - 24.61 ) / 0.9 + 0.5, 5.0 ) * 1.9;
+  glow *= power; skin *= 1.0 - 0.85 * shines;
+}`;
+/** The glass over the tip, in metres of the rocket: radius and height of it as in tools/rocket/cyber.py. `gate`: GLSL that leaves out what is not there yet. */
+const CAP = { y: 29.1, r: 1.9, high: 2.35 } as const;
+export const capShape = (d: Disposer) => d.add(new LatheGeometry(Array.from({ length: 15 }, (_, i) => { const y = (i / 14) * 2.2; return new Vector2(CAP.r * Math.sqrt(1 - ((y / CAP.high) * 0.97) ** 2.3), CAP.y + y); }), 48));
+export const capLook = (d: Disposer, uniforms: Record<string, IUniform>, gate: string) => d.add(new ShaderMaterial({ uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
+  vertexShader: 'varying vec3 vP, vN, vTo; void main() { vP = position; vec4 w = modelMatrix * vec4( position, 1.0 ); vN = mat3( modelMatrix ) * normal; vTo = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+  fragmentShader: /* glsl */`uniform float uTime; varying vec3 vP, vN, vTo; ${gate}
+    void main() {
+      gate(); vec3 n = normalize( vN ), to = normalize( vTo ); n = dot( n, to ) < 0.0 ? - n : n; float rim = pow( clamp( 1.0 - dot( n, to ), 0.0, 1.0 ), 2.5 ), a = atan( vP.z, vP.x ); vec3 r = reflect( - to, n );
+      float pane = hash1( floor( a * 2.5465 ) + floor( vP.y * 2.4 ) * 17.0 ), glint = pow( max( 0.0, dot( r, normalize( vec3( -0.5, 0.6, 0.6 ) ) ) ), 24.0 );
+      gl_FragColor = vec4( mix( vec3( 0.05, 0.4, 0.7 ), vec3( 0.75, 0.14, 0.6 ), 0.5 + 0.5 * sin( a + uTime * 0.5 ) ) * ( 0.05 + 0.75 * rim ) * ( 0.7 + 0.6 * pane ) + vec3( 1.0, 0.75, 0.4 ) * 0.07 + vec3( 0.8, 0.9, 1.0 ) * glint * 0.7, 1.0 );
+    }` }));
 
 /** Four floodlights at the edge of the stand, seen from the axis of the rocket, and their colours. */
 export const FLOODS: readonly (readonly [number, number, number])[] = [[-5.6, 0.7, 8], [13.6, 0.7, 8], [-5.6, 0.7, -8], [13.6, 0.7, -8]];
@@ -42,12 +91,18 @@ vec3 shine( vec3 skin, float metal, float rough, float ao, vec3 n, vec3 to ) {
     c += uHues[ i ] * uFlood * face * ao * ( paint + f * pow( max( 0.001, dot( n, normalize( way + to ) ) ), sharp ) * ( 0.4 + sharp * 0.05 ) );
   }
   vec3 fire = vec3( 0.0, uRise - 2.0, 0.0 ) - vAt; float hot = dot( fire, fire );
-  return c + vec3( 1.0, 0.5, 0.16 ) * uFire * ( 0.35 + 0.65 * max( 0.0, dot( n, normalize( fire ) ) ) ) * ( paint + f ) * 60.0 / ( 20.0 + hot ) * ( 0.9 + 0.1 * sin( uTime * 41.0 ) );
+  return c + vec3( 1.0, 0.45, 0.14 ) * 1.6 * uFire * ( 0.35 + 0.65 * max( 0.0, dot( n, normalize( fire ) ) ) ) * ( paint + f ) * 60.0 / ( 20.0 + hot ) * ( 0.9 + 0.1 * sin( uTime * 41.0 ) );
 }`;
 const VERTEX = /* glsl */`
 uniform vec3 uFoot; varying vec3 vN, vP, vSpot, vAt; varying vec2 vUv;
 #include <fog_pars_vertex>
+#ifdef OWN
+attribute vec4 aOwn; varying vec2 vOwn;
+#endif
 void main() {
+  #ifdef OWN
+  vOwn = aOwn.xy;
+  #endif
   #ifdef TEXTURED
   vUv = uv;
   #endif
@@ -57,42 +112,40 @@ void main() {
 const MAPS = /* glsl */`uniform sampler2D tColour, tSlope, tMore; varying vec3 vP; varying vec2 vUv; ${RELIEF}
 vec3 skin, orm, n, to;
 void read() { skin = texture2D( tColour, vUv ).rgb; orm = texture2D( tMore, vUv ).rgb; vec2 m = texture2D( tSlope, vUv ).rg * 2.0 - 1.0; vec3 q = normalize( cross( dFdx( vSpot ), dFdy( vSpot ) ) ); n = normalize( vN ); n = dot( n, q ) < - 0.2 ? - n : n; n = normalize( n + ( relief( n, m ) - n ) * 0.8 ); to = normalize( cameraPosition - vSpot ); }`;
-/** Whether a place of the rocket is there already: the middle grows from below, the four at its sides come at once. */
-const BUILT = /* glsl */`bool built() { return length( vP.xz ) > 1.96 && vP.y < 20.5 && vP.y > 3.4 ? vP.y < uSide : vP.y < uUp; }`;
+/** Whether a place of the rocket is there already: the middle and the boosters grow from below. */
+const BUILT = /* glsl */`bool built() { return vOwn.y > 0.5 ? vP.y < uSide : vP.y < uUp; }`;
 
 /** The rocket as far as it is built. `foot`: the foot of the axis in the world. */
-export const rocketLook = (d: Disposer, s: Shared, state: Site, [colour, slope, more]: NonNullable<Piece['maps']>, foot: { value: Vector3 }) => d.add(new ShaderMaterial({
-  uniforms: { ...common(s, state), uFoot: foot, tColour: { value: colour }, tSlope: { value: slope }, tMore: { value: more } }, fog: true, side: DoubleSide, defines: { TEXTURED: 1 }, vertexShader: VERTEX,
-  fragmentShader: /* glsl */`${LIGHT} ${MAPS} ${BUILT}
+export const rocketLook = (d: Disposer, s: Shared, state: Site, [colour, slope, more]: NonNullable<Piece['maps']>, text: Texture, foot: { value: Vector3 }) => d.add(new ShaderMaterial({
+  uniforms: { ...common(s, state), uFoot: foot, tColour: { value: colour }, tSlope: { value: slope }, tMore: { value: more }, tWords: { value: text } }, fog: true, side: DoubleSide, defines: { TEXTURED: 1, OWN: 1 }, vertexShader: VERTEX,
+  fragmentShader: /* glsl */`${LIGHT} ${MAPS} ${SKIN_GLSL} ${BUILT}
     void main() {
-      if ( ! built() ) discard; read();
-      // joints of the plates, rivets and the soot of the last test: what a picture of a whole rocket is too coarse for
-      float a = atan( vP.z, vP.x ) * 2.5465, near = 1.0 - smoothstep( 0.004, 0.03, fwidth( vP.y ) ); vec2 q = vec2( fract( a ), fract( vP.y / 1.6 ) ), e = min( q, 1.0 - q ) * vec2( 0.7, 1.6 );
-      float joint = ( 1.0 - smoothstep( 0.004, 0.014, min( e.x, e.y ) ) ) * near, rivet = ( 1.0 - smoothstep( 0.008, 0.014, length( vec2( min( e.x, e.y ) - 0.05, ( fract( ( e.x < e.y ? vP.y : a * 0.7 ) * 8.0 ) - 0.5 ) / 8.0 ) ) ) ) * near;
-      skin *= 1.0 - 0.45 * joint + 0.1 * rivet; skin *= 0.6 * mix( 0.55, 1.0, smoothstep( 0.5, 6.0, vP.y ) ) * ( 0.86 + 0.14 * sin( a * 19.0 + sin( vP.y * 0.9 ) ) * sin( vP.y * 0.37 + a * 3.0 ) );
-      vec3 c = shine( skin, orm.b, clamp( orm.g * 0.85, 0.12, 1.0 ), 1.0 - 0.5 * joint, n, to );
-      float edge = uUp < 32.5 && length( vP.xz ) < 1.96 ? uUp - vP.y : 9.0; c += vec3( 1.0, 0.45, 0.1 ) * ( 0.15 + 2.2 * uWeld ) * ( 1.0 - smoothstep( 0.0, 0.35, edge ) );
-      // lines of light around the tip and the tanks, and the windows
-      float line = ( 1.0 - smoothstep( 0.0, 0.05, abs( vP.y - 24.4 ) ) ) + ( 1.0 - smoothstep( 0.0, 0.05, abs( vP.y - 19.2 ) ) ); c += vec3( 0.1, 0.8, 1.0 ) * line * ( 1.1 + 0.5 * sin( uTime * 2.2 ) * ( 1.0 - uStill ) );
+      if ( ! built() ) discard; read(); float shines = texture2D( tSlope, vUv ).b; shines *= step( 0.12, shines );
+      dress( skin, orm.b, shines, uTime * ( 1.0 - uStill ), smoothstep( 31.0, 33.0, uUp ) * 0.75 + 0.25 );
+      skin = min( skin * 2.1, vec3( 0.8 ) ); float open = vOwn.x * orm.r; vec3 c = shine( skin, orm.b, clamp( orm.g, 0.1, 1.0 ), 0.2 + 0.8 * open, n, to ) * mix( 0.45, 1.0, open ) + glow;
+      float edge = uUp < 32.5 && vOwn.y < 0.5 ? uUp - vP.y : 9.0; c += vec3( 1.0, 0.45, 0.1 ) * ( 0.15 + 2.2 * uWeld ) * ( 1.0 - smoothstep( 0.0, 0.35, edge ) );
       gl_FragColor = vec4( c, 1.0 );
       #include <fog_fragment>
     }`,
 }));
 /** What is still missing, drawn into the air with light. */
 export const ghostLook = (d: Disposer, s: Shared, state: Site, foot: { value: Vector3 }) => d.add(new ShaderMaterial({
-  uniforms: { ...common(s, state), uFoot: foot }, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false, defines: { GHOST: 1 }, vertexShader: VERTEX.replace('#include <fog_pars_vertex>', '').replace('#include <fog_vertex>', ''),
-  fragmentShader: /* glsl */`uniform float uTime, uStill, uUp, uSide; varying vec3 vN, vP, vSpot; ${BUILT}
+  uniforms: { ...common(s, state), uFoot: foot }, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false, defines: { GHOST: 1, OWN: 1 }, vertexShader: VERTEX.replace('#include <fog_pars_vertex>', '').replace('#include <fog_vertex>', ''),
+  fragmentShader: /* glsl */`uniform float uTime, uStill, uUp, uSide; varying vec3 vN, vP, vSpot; varying vec2 vOwn; ${BUILT}
     void main() {
       if ( built() ) discard; vec3 n = normalize( vN ), to = normalize( cameraPosition - vSpot ); float rim = pow( max( 0.0, 1.0 - abs( dot( n, to ) ) ), 2.0 ), t = uTime * ( 1.0 - uStill );
       float lines = smoothstep( 0.75, 1.0, sin( vP.y * 20.0 - t * 3.0 ) ) * ( 1.0 - smoothstep( 0.05, 0.25, fwidth( vP.y ) ) ), ribs = smoothstep( 0.94, 1.0, cos( atan( vP.z, vP.x ) * 12.0 ) ), sweep = ( 1.0 - smoothstep( 0.0, 1.4, abs( vP.y - mod( t * 7.0, 44.0 ) ) ) );
-      gl_FragColor = vec4( vec3( 0.06, 0.6, 1.0 ) * ( 0.05 + 0.8 * rim + 0.14 * lines + 0.2 * ribs + 0.45 * sweep ), 1.0 );
+      gl_FragColor = vec4( vec3( 0.06, 0.6, 1.0 ) * ( 0.02 + 0.4 * rim + 0.1 * lines + 0.1 * ribs + 0.3 * sweep ), 1.0 );
     }`,
 }));
 /** What lies in the street and the desk: the same light, without the building. */
-export const thingLook = (d: Disposer, s: Shared, state: Site, [colour, slope, more]: NonNullable<Piece['maps']>, foot: { value: Vector3 }) => d.add(new ShaderMaterial({
-  uniforms: { ...common(s, state), uFoot: foot, tColour: { value: colour }, tSlope: { value: slope }, tMore: { value: more } }, fog: true, side: DoubleSide, defines: { TEXTURED: 1 }, vertexShader: VERTEX,
-  fragmentShader: /* glsl */`${LIGHT} ${MAPS}
+export const thingLook = (d: Disposer, s: Shared, state: Site, [colour, slope, more]: NonNullable<Piece['maps']>, foot: { value: Vector3 }, glow: Texture | null = null) => d.add(new ShaderMaterial({
+  uniforms: { ...common(s, state), uFoot: foot, tColour: { value: colour }, tSlope: { value: slope }, tMore: { value: more }, tGlow: { value: glow } }, fog: true, side: DoubleSide, defines: { TEXTURED: 1, ...(glow && { GLOWS: 1 }) }, vertexShader: VERTEX,
+  fragmentShader: /* glsl */`${LIGHT} ${MAPS} uniform sampler2D tGlow;
     void main() { read(); gl_FragColor = vec4( shine( skin, orm.b, clamp( orm.g, 0.08, 1.0 ), orm.r * 0.5 + 0.5, n, to ), 1.0 );
+      #ifdef GLOWS
+      gl_FragColor.rgb += texture2D( tGlow, vUv ).rgb * 1.8;
+      #endif
       #include <fog_fragment>
     }`,
 }));
@@ -104,14 +157,18 @@ export const towerLook = (d: Disposer, s: Shared, state: Site, foot: { value: Ve
     float cloud( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( mix( hash( i ), hash( i + vec3( 1, 0, 0 ) ), f.x ), mix( hash( i + vec3( 0, 1, 0 ) ), hash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( hash( i + vec3( 0, 0, 1 ) ), hash( i + vec3( 1, 0, 1 ) ), f.x ), mix( hash( i + vec3( 0, 1, 1 ) ), hash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
     void main() {
       vec3 n = normalize( vN ), q = normalize( cross( dFdx( vSpot ), dFdy( vSpot ) ) ), to = normalize( cameraPosition - vSpot ); if ( dot( n, to ) < 0.0 ) n = - n;
-      float old = cloud( vP * vec3( 1.7, 0.5, 1.7 ) ) * 0.6 + cloud( vP * 6.0 ) * 0.4, rust = smoothstep( 0.62, 0.8, old ), fine = cloud( vP * 31.0 );
-      bool deck = vP.y < ${TOWER.deck.toFixed(1)} + 0.15; vec3 paint = deck ? vec3( 0.2, 0.22, 0.25 ) : mix( vec3( 0.4, 0.42, 0.45 ), vec3( 0.85, 0.24, 0.07 ), step( 0.5, fract( vP.y / 12.24 - 0.35 ) ) );
+      float old = cloud( vP * vec3( 1.7, 0.5, 1.7 ) ) * 0.6 + cloud( vP * 6.0 ) * 0.4, rust = smoothstep( 0.68, 0.84, old ), fine = cloud( vP * 31.0 );
+      bool deck = vP.y < ${TOWER.deck.toFixed(1)} + 0.15; float red = step( 0.5, fract( vP.y / 12.24 - 0.35 ) ); vec3 paint = deck ? vec3( 0.085, 0.095, 0.12 ) : mix( vec3( 0.1, 0.11, 0.145 ), vec3( 0.62, 0.1, 0.05 ), red );
+      // sheets with seams and rows of bolts
+      vec2 sheet = vec2( abs( n.x ) > abs( n.z ) ? vP.z : vP.x, vP.y ) / vec2( 0.9, 1.02 ), edge = min( fract( sheet ), 1.0 - fract( sheet ) ), nut = fract( sheet * vec2( 9.0, 9.0 ) ) - 0.5; float seam = 1.0 - smoothstep( 0.0, 0.025, min( edge.x, edge.y ) ), bolt = ( 1.0 - smoothstep( 0.16, 0.26, length( nut ) ) ) * step( min( edge.x, edge.y ), 0.11 ); paint *= ( 1.0 - 0.6 * seam ) * ( 1.0 + 0.9 * bolt ) * ( 0.82 + 0.36 * hash( vec3( floor( sheet ), 3.0 ) ) );
       // plates of the deck, and a band in black and yellow around its edge
       if ( deck && abs( n.y ) < 0.5 ) { float side = abs( n.x ) > abs( n.z ) ? vP.z : vP.x; vec2 g = vec2( side / 1.45, vP.y / 0.8 ); g = min( fract( g ), 1.0 - fract( g ) ); paint *= 0.55 + 0.45 * smoothstep( 0.0, 0.03, min( g.x, g.y ) ); if ( vP.y > 3.75 && vP.y < 4.2 ) paint = fract( ( side + vP.y ) * 1.1 ) < 0.5 ? vec3( 0.95, 0.62, 0.03 ) : vec3( 0.03 ); }
       paint = mix( paint * ( 0.75 + 0.35 * fine ), vec3( 0.2, 0.085, 0.035 ) * ( 0.6 + fine ), rust * 0.75 );
       vec3 c = shine( paint, mix( 0.35, 0.0, rust ), mix( 0.38, 0.85, rust ) - 0.1 * fine, 1.0, n, to );
       float corner = step( 9.0, vP.y ) * step( ${(TOWER.half * 0.29).toFixed(2)}, abs( vP.z ) ) * step( abs( vP.z ), 2.6 ), climb = fract( vP.y / 9.0 - uTime * 0.45 * ( 1.0 - uStill ) ), lamp = ( 1.0 - smoothstep( 0.0, 0.1, abs( fract( vP.y / 3.06 ) - 0.5 ) ) );
-      c += mix( vec3( 0.05, 0.75, 1.0 ), vec3( 1.0, 0.2, 0.7 ), smoothstep( 10.0, 42.0, vP.y ) ) * corner * lamp * ( 0.35 + 2.0 * pow( max( 0.0, climb ), 6.0 ) );
+      c += mix( vec3( 0.05, 0.75, 1.0 ), vec3( 1.0, 0.2, 0.7 ), smoothstep( 10.0, 42.0, vP.y ) ) * corner * lamp * ( 0.6 + 2.6 * pow( max( 0.0, climb ), 6.0 ) );
+      // a line of light at the edge of every floor and around the deck
+      if ( abs( n.y ) < 0.5 ) { float floor1 = deck ? 1.0 - smoothstep( 0.02, 0.05, abs( vP.y - 4.3 ) ) : ( 1.0 - smoothstep( 0.02, 0.05, abs( fract( vP.y / 3.06 ) - 0.5 ) * 3.06 ) ) * step( 2.2, max( abs( vP.x ), abs( vP.z ) ) ); c += mix( vec3( 0.05, 0.7, 1.0 ), vec3( 1.0, 0.15, 0.6 ), 0.5 + 0.5 * sin( vP.y * 0.16 + sheet.x * 0.25 - uTime * ( 1.0 - uStill ) ) ) * floor1 * 1.3; }
       gl_FragColor = vec4( c, 1.0 );
       #include <fog_fragment>
     }`,
@@ -136,17 +193,5 @@ export const padLook = (d: Disposer, s: Shared, state: Site, foot: { value: Vect
       c += mix( vec3( 0.05, 0.75, 1.0 ), vec3( 1.0, 0.18, 0.62 ), floor( y ) / ${PAD.steps - 1}.0 ) * edge * ( 0.4 + 1.1 * run );
       gl_FragColor = vec4( c, 1.0 );
       #include <fog_fragment>
-    }`,
-}));
-
-/** The jet below an engine: a cone that is open below, with the knots of light in it. Its own y is 0 at the nozzle and -1 at the end. */
-export const jetLook = (d: Disposer, time: { value: number }, state: Pick<Site, 'uFire'>) => d.add(new ShaderMaterial({
-  uniforms: { uTime: time, uFire: state.uFire, uHue: { value: new Color(1, 0.55, 0.2) } }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide,
-  vertexShader: 'varying vec3 vP, vN, vTo; void main() { vP = position; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vTo = - p.xyz; gl_Position = projectionMatrix * p; }',
-  fragmentShader: /* glsl */`uniform float uTime, uFire; uniform vec3 uHue; varying vec3 vP, vN, vTo;
-    void main() {
-      float k = - vP.y, a = atan( vP.z, vP.x ), face = abs( dot( normalize( vN ), normalize( vTo ) ) ), lick = 0.72 + 0.28 * sin( a * 5.0 + k * 22.0 - uTime * 46.0 ) * sin( a * 3.0 - k * 9.0 + uTime * 31.0 );
-      float knot = 0.75 + 0.5 * pow( max( 0.0, 0.5 + 0.5 * cos( k * 40.0 - uTime * 3.0 ) ), 3.0 ) * ( 1.0 - k ), fade = pow( max( 0.0, 1.0 - k ), 1.4 ) * smoothstep( 0.0, 0.5, face );
-      gl_FragColor = vec4( mix( uHue, vec3( 1.0, 0.9, 0.75 ), pow( max( 0.0, 1.0 - k ), 3.0 ) ) * fade * lick * knot * uFire * 1.6, 1.0 );
     }`,
 }));

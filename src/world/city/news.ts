@@ -11,7 +11,8 @@ export const NEWS: readonly News[] = [
     points: [
       'Am Spreebogen steht ein Raumhafen mit einem 42 Meter hohen Startturm. Am Startpult übernimmst Du die Baustelle und baust die Rakete in fünf Schritten. Was noch fehlt, siehst Du als Hologramm.',
       'Zum Fliegen brauchst Du Raumanzug, Helm und Sauerstoff. Sie liegen in der Stadt, andere Teile gibt es für Aufträge, Straßenkämpfe und einen Sieg in der Arena.',
-      'Der Flug führt zur Lobby-Insel oder nach Litauen in PixelMine und zurück. In der Mitte zerfällt die Rakete in Würfel, oder die Würfel werden zur echten Rakete.',
+      'Der Flug führt zur Lobby-Insel oder nach Litauen in PixelMine und zurück. Draußen im All zerfällt die Rakete in Würfel, oder die Würfel werden zur echten Rakete. Berlin ist von dort eine Kugel: Was gebaut ist, leuchtet, der Rest liegt noch im Dunkeln.',
+      'Die Rakete ist ein fliegendes Regierungsviertel: drei Etagen Büros mit Licht, Leuchtschrift, vier Hilfsraketen in Parteifarben und eine Kuppel aus Glas. Beim Start und bei der Landung rollen Feuer und Rauch über die Wiese, dazu gibt es eine Lichtshow. Der Raumanzug ist auch neu.',
       'Das Regierungsviertel ist das dritte Viertel, das auf sein Licht wartet. Reichstag, Glaskuppel und Kanzleramt stehen im Dunkeln, bis Du hindurchläufst und die vierzehn Stellen reparierst. Dann steigt das Licht an den Mauern hoch.',
       'Auf der Wiese steht das Denkmal des unbekannten Formulars: ein Klemmbrett aus Messing, so hoch wie ein Haus. Jede Reparatur hakt dort ein Feld ab, mit Licht gezeichnet.',
       'Sind alle vierzehn Felder voll, erscheint das Formular riesengroß am Himmel, und ein Stempel aus Licht kracht darauf. Danach regnet es Konfetti aus Licht.',

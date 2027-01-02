@@ -20,7 +20,7 @@ export const LAUNCHING: CityScene = {
     ...[5.2, 6.2, 7.2].map((t) => sound(t, 'gong', 0.55)),
     ride(5.9, 2.3, cam([0, 30, 0], -28, -8, 15, 8.4, { fov: 44, up: { wide: 9 } }), cam([0, 34, 0], -14, -4, 18, 10, { fov: 44, up: { wide: 11 } })),
     // it lights
-    glide(8.2, 2.2, cam([0, 5, 0], 24, 6, 21, 12, { fov: 46, up: { wide: 15 } }), cam([0, 5.5, 0], 34, 4, 25, 14, { fov: 48, up: { wide: 17 } })), sound(fire, 'thunder', 1), sound(fire + 0.1, 'hitEnergy', 0.6), flash(fire, 0.35, [1, 0.7, 0.35]), shake(fire, 0.5), shake(fire + 0.8, 0.5), shake(fire + 1.5, 0.6), sound(fire + 1.3, 'thunder', 0.9),
+    glide(8.2, 2.2, cam([0, 6.5, 0], 24, 1, 27, 15, { fov: 44, up: { wide: 16 } }), cam([0, 8, 0], 36, -1, 33, 19, { fov: 46, up: { wide: 19 } })), sound(fire, 'thunder', 1), sound(fire + 0.1, 'hitEnergy', 0.6), flash(fire, 0.35, [1, 0.7, 0.35]), shake(fire, 0.5), shake(fire + 0.8, 0.5), shake(fire + 1.5, 0.6), sound(fire + 1.3, 'thunder', 0.9),
     // and rises over the meadow, the tower and the houses
     glide(lift, 3.3, cam([0, 20, 0], 30, -5, 62, 35, { fov: 54, up: { wide: 32 } }), cam([at(lift + 3.3)[0], at(lift + 3.3)[1], 0], 20, -9, 74, 42, { fov: 56, up: { wide: 36 } })), sound(lift, 'thunder', 1), sound(lift + 0.2, 'whoosh', 1), shake(lift, 0.8), shake(lift + 1, 0.6), shake(lift + 2, 0.4), sound(lift + 2, 'thunder', 0.8), sound(lift + 2.5, 'cheer', 0.5),
     glide(lift + 3.3, 3.5, cam(at(lift + 3.3, 4), -35, 38, 80, 45, { fov: 58, up: { wide: 42 } }), cam(at(lift + 6.8, 4), -15, 58, 120, 68, { fov: 62, up: { wide: 62 } })), sound(lift + 3.4, 'whoosh', 0.8), sound(lift + 4.6, 'thunder', 0.5), flash(LEAVES - 0.25, 1, [0.75, 0.92, 1]), { at: LEAVES - 0.5, do: 'fade', to: 1, for: 0.5 },

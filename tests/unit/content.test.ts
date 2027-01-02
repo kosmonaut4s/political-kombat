@@ -176,7 +176,7 @@ describe('assets', () => {
     // the World Clock (0.20.0), fetched by whoever comes to the square; on LOW 3.1 of it
     expect(files.filter(clockAsset).sort()).toEqual(['clock.glb', 'figures.bin', 'light-low.webp', 'light.webp', 'names-low.webp', 'names.webp'].map((n) => `assets/worldclock/${n}`)); expect(size(files.filter(clockAsset))).toBeLessThan(4.2);
     // the space port (0.21.0): the site for whoever comes near it, each part only where it lies, the suit for whoever wears it
-    expect(files.filter(rocketAsset).sort()).toEqual([...['engine', 'helmet', 'oxygen', 'panel'].map((n) => `assets/rocket/${n}.glb`), 'assets/rocket/pixel.json', ...['rocket', 'suit', 'tower'].map((n) => `assets/rocket/${n}.glb`)]); expect(size(files.filter(rocketAsset))).toBeLessThan(6.2);
+    expect(files.filter(rocketAsset).sort()).toEqual([...['engine', 'helmet', 'oxygen', 'panel'].map((n) => `assets/rocket/${n}.glb`), 'assets/rocket/pixel.json', ...['rocket', 'suit', 'tower'].map((n) => `assets/rocket/${n}.glb`)]); expect(size(files.filter(rocketAsset))).toBeLessThan(9.3);
     // and so are those who walk there. A phone gets no higher than MEDIUM by itself, which only takes the first twelve; all of them are for HIGH and ULTRA
     const later = CAST.slice(12).map((p) => `assets/people/${p.id}.glb`);
     expect(size(files.filter((f) => peopleAsset(f) && !later.includes(f)))).toBeLessThan(7);
