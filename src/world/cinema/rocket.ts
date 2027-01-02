@@ -13,7 +13,8 @@ export const LEAVES = 17.2;
 export const LAUNCHING: CityScene = {
   text: ['Der erste Raumhafen von Berlin-Mitte. Genehmigt wurde er aus Versehen, gebaut hast ihn Du. Drei. Zwei. Eins. Und diesmal hebt wirklich etwas ab.'],
   plan: { cast: { hero: { at: FACE, heading: 200, rest: 'stand' } }, beats: [{ say: 0.6, rest: 9.5, cues: [
-    glide(0, 3, cam([FACE[0], 1.45, FACE[1]], 18, 2, 4.6, 2.6, { fov: 46, up: { wide: 2.2 } }), cam([FACE[0], 1.6, FACE[1]], 32, -3, 5.4, 3.1, { fov: 50, up: { wide: 2.6 } })), look(0, 'hero', [0, 30, 0]), smile(0.8, 'hero'), sound(0.3, 'tick', 0.5),
+    // the figure in its suit is there a moment after the city
+    { at: 0, do: 'fade', to: 1, for: 0 }, { at: 0.4, do: 'fade', to: 0, for: 0.6 }, glide(0, 3, cam([FACE[0], 1.45, FACE[1]], 18, 2, 4.6, 2.6, { fov: 46, up: { wide: 2.2 } }), cam([FACE[0], 1.6, FACE[1]], 32, -3, 5.4, 3.1, { fov: 50, up: { wide: 2.6 } })), look(0, 'hero', [0, 30, 0]), smile(0.8, 'hero'), sound(0.3, 'tick', 0.5),
     walk(2.4, 'hero', [[3.2, 9.2]], 195, { pace: 1 }),
     // once around it
     glide(3, 2.9, cam([1, 12, 0], 52, 3, 44, 25, { fov: 50, up: { wide: 24 } }), cam([0, 21, 0], 16, 7, 50, 28, { fov: 50, up: { wide: 26 } })), sound(3.1, 'whoosh', 0.5), { at: 4.2, do: 'leave', who: 'hero' },
@@ -23,7 +24,7 @@ export const LAUNCHING: CityScene = {
     glide(8.2, 2.2, cam([0, 6.5, 0], 24, 1, 27, 15, { fov: 44, up: { wide: 16 } }), cam([0, 8, 0], 36, -1, 33, 19, { fov: 46, up: { wide: 19 } })), sound(fire, 'thunder', 1), sound(fire + 0.1, 'hitEnergy', 0.6), flash(fire, 0.35, [1, 0.7, 0.35]), shake(fire, 0.5), shake(fire + 0.8, 0.5), shake(fire + 1.5, 0.6), sound(fire + 1.3, 'thunder', 0.9),
     // and rises over the meadow, the tower and the houses
     glide(lift, 3.3, cam([0, 20, 0], 30, -5, 62, 35, { fov: 54, up: { wide: 32 } }), cam([at(lift + 3.3)[0], at(lift + 3.3)[1], 0], 20, -9, 74, 42, { fov: 56, up: { wide: 36 } })), sound(lift, 'thunder', 1), sound(lift + 0.2, 'whoosh', 1), shake(lift, 0.8), shake(lift + 1, 0.6), shake(lift + 2, 0.4), sound(lift + 2, 'thunder', 0.8), sound(lift + 2.5, 'cheer', 0.5),
-    glide(lift + 3.3, 3.5, cam(at(lift + 3.3, 4), -35, 38, 80, 45, { fov: 58, up: { wide: 42 } }), cam(at(lift + 6.8, 4), -15, 58, 120, 68, { fov: 62, up: { wide: 62 } })), sound(lift + 3.4, 'whoosh', 0.8), sound(lift + 4.6, 'thunder', 0.5), flash(LEAVES - 0.25, 1, [0.75, 0.92, 1]), { at: LEAVES - 0.5, do: 'fade', to: 1, for: 0.5 },
+    glide(lift + 3.3, 3.5, cam(at(lift + 3.3, 4), -35, 38, 80, 45, { fov: 58, up: { wide: 42 } }), cam(at(lift + 6.8, 4), -15, 58, 120, 68, { fov: 62, up: { wide: 62 } })), sound(lift + 3.4, 'whoosh', 0.8), sound(lift + 4.6, 'thunder', 0.5), ...[0.3, 0.2, 0.1, 0, -0.1, -0.2, -0.3].map((s) => flash(LEAVES - s, 1, [0.8, 0.95, 1])),
   ] }] },
 };
 export const ARRIVING: CityScene = {

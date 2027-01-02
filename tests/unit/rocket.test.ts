@@ -12,6 +12,7 @@ import { findWay } from '@/world/guide/way';
 import { Haunts } from '@/world/view/city/Life';
 import { APRON, CENTRE, HALL, portBlocks, PROPS, PUMP, TEST } from '@/world/rocket/port';
 import { ENDS, endOf, pixelMine } from '@/world/rocket/links';
+import { COURSE, fly, type Flight, GATES, permits, type Stick, takeOff } from '@/world/rocket/flight';
 import { ALL, arrive, AXIS, blocks, comeHome, condition, depart, DESK, FRESH, FUEL, GROWN, has, KIT, LIFT, lying, MISSIONS, next, PAD, PARTS, type Rocket, SIDES, TOWER, turnBack } from '@/world/rocket/plan';
 // @ts-expect-error plain JavaScript of the server
 import { PRICES } from '../../server/src/catalog.js';
@@ -82,4 +83,15 @@ describe('the way to the parts', () => {
     for (let i = 0; i < 80; i++) { const all = findWay(roll, x, z, tx, tz); let s = all.next(); while (!s.done) s = all.next(); if (!s.value || s.value.length < 2) break; const nx = s.value.at(-2)!, nz = s.value.at(-1)!; if (Math.hypot(nx - x, nz - z) < 0.1) break; x = nx; z = nz; }
     expect(Math.hypot(x - tx, z - tz)).toBeLessThan(3.4);
   });
+});
+
+describe('the flight between the games', () => {
+  const run = (stick: (f: Flight) => Stick, dt = 1 / 60) => { const f = takeOff(); let seconds = 0; while (f.at < COURSE.length && seconds < 200) { fly(f, dt, stick(f)); seconds += dt; expect(Math.abs(f.side)).toBeLessThanOrEqual(COURSE.wide); for (const v of [f.fuel, f.air, f.power]) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(100); } } return { f, seconds }; };
+  const ACE = (f: Flight): Stick => { const g = GATES.find((_, i) => f.gates[i] === null), d = g ? g[1] - f.side - f.drift * 0.15 : 0; return { side: Math.abs(d) < 0.6 ? 0 : Math.sign(d), push: 0 }; };
+  it('arrives whatever somebody does', () => {
+    for (const s of [{ side: 0, push: 0 }, { side: 1, push: 1 }, { side: -1, push: -1 }, { side: NaN, push: NaN }, { side: 99, push: -99 }]) { const { f, seconds } = run(() => s); expect(f.at).toBe(COURSE.length); expect(seconds).toBeGreaterThan(15); expect(seconds).toBeLessThan(65); expect(f.gates).not.toContain(null); }
+  });
+  it('lets a good pilot through every gate, at any picture rate', () => { for (const dt of [1 / 144, 1 / 60, 1 / 20]) { const { f } = run(ACE, dt); expect(permits(f)).toBe(GATES.length); expect(f.fuel).toBeGreaterThan(0); } });
+  it('does not give them away', () => { expect(permits(run(() => ({ side: 0, push: 0 })).f)).toBeLessThan(6); });
+  it('takes a stopped clock and a page that slept', () => { const f = takeOff(); expect(fly(f, 0, { side: 0, push: 0 })).toBeNull(); expect(f.at).toBe(0); fly(f, 3600, { side: 1, push: 1 }); expect(f.at).toBeLessThan(0.2); });
 });

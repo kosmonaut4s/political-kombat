@@ -241,6 +241,7 @@ Lizenztext von world-atlas (ISC):
 | `assets/rocket/hangar.glb` (Werkstatt) | mint.gg/free-3d-models/aircraft-hangar, 2665696 Byte, sha256 0b9b17380cfc1484588c48b13c199d5c6c1f208854cba50c62889cc38b8e8ebc, geladen am 02.01.2027 ohne Anmeldung | CC0 1.0 laut Angabe der Seite, Nennung nicht nötig | mit `tools/rocket/parts.py` auf Maß gebracht und verringert, Bilder als WebP |
 | `assets/rocket/power.glb` (Generator) | mint.gg/free-3d-models/sci-fi-power-generator, 2800180 Byte, sha256 ba9f311ac1f35f7845ba68571ab00a3e7c5694c696d6bb8d5148853bb8bc613d, geladen am 02.01.2027 ohne Anmeldung | CC0 1.0 laut Angabe der Seite, Nennung nicht nötig | mit `tools/rocket/parts.py` auf Maß gebracht und verringert, Bilder als WebP |
 | `assets/rocket/port.glb` (Kontrollzentrum, Tanklager, Leitung, Treppe, Masten, Absperrung) | eigenes Modell, gebaut in Blender mit `tools/rocket/port.py` und `tools/rocket/shapes.py`; trägt im Spiel die Bilder der Rakete | eigener Inhalt | ohne Bilder, Maße in `src/world/rocket/port.ts` |
+| `assets/rocket/clouds.webp` (Wolken im Sinkflug) | eigenes Bild, gerechnet mit `tools/rocket/clouds.py` | eigener Inhalt | 768 × 768 mit Deckkraft |
 | `assets/rocket/pixel.json` (Würfelrakete) | eigenes Modell aus PixelMine (Projektinhaber) | eigener Inhalt | mit `tools/rocket/pixel.mjs` aus dem Bauplan ausgelesen |
 
 ## Denkmal des unbekannten Formulars
