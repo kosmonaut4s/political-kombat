@@ -25,6 +25,7 @@ export const NEWS: readonly News[] = [
       'Auf Wiesen klingen Deine Schritte weich und nass. Auf den Wegen daneben bleiben sie hart.',
       'Auf der Karte liegt kein Zeichen mehr auf einem anderen. Viertel, Reparaturen und das Stadtereignis bekommen jedes seinen eigenen Platz.',
       'Am Himmel blitzen keine schwarzen Dreiecke mehr auf, wenn Du über die Dächer fliegst.',
+      'Die automatische Grafik hilft jetzt auch im Kampf: Ist das Bild zu langsam, wird es zwischen zwei Runden auf eine leichtere Stufe umgebaut. In Online-Kämpfen bleibt alles, wie es ist.',
     ],
     places: [
       { id: 'raumhafen', x: -428, z: -302, heading: 3.14, title: 'Raumhafen Berlin-Mitte', text: 'Übernimm am Startpult die Baustelle. Steht die Rakete als Hologramm auf dem Turm? Als Admin baust Du sie im Admin Center sofort fertig.' },
