@@ -13,10 +13,10 @@ import { FLIGHT, FlightView, realness } from '@/world/view/FlightView';
 
 /** From which second on a line is read. On the way to Berlin the picture gets sharper, on the way back it does the opposite. */
 const LINES = {
-  berlin: [[0, 'Achtung, Sie verlassen die Pixelwelt. Bitte Ecken einklappen.'], [3, 'Die Auflösung steigt. Die Zahl der Formulare leider auch.'], [7.6, 'Berlin in Sicht. Bitte halten Sie Ihren Termin bereit.']],
-  home: [[0, 'Berlin liegt unter uns. Von hier oben wirkt alles fertig.'], [5.6, 'Runde Kanten sind ab hier nicht mehr zulässig.'], [10.4, 'Willkommen in der Pixelwelt. Hier passt noch jeder Stein.']],
+  berlin: [[0, 'Achtung, Sie verlassen die Pixelwelt. Bitte Ecken einklappen.'], [5, 'Die Auflösung steigt. Die Zahl der Formulare leider auch.'], [10.6, 'Berlin in Sicht. Was gebaut ist, leuchtet. Der Rest ist in Planung.'], [16, 'Bitte halten Sie Ihren Termin bereit.']],
+  home: [[0, 'Berlin liegt unter uns. Von hier oben wirkt alles fertig.'], [8.6, 'Runde Kanten sind ab hier nicht mehr zulässig.'], [15, 'Willkommen in der Pixelwelt. Hier passt noch jeder Stein.']],
 } as const;
-const SOUNDS = { berlin: [[0.1, 'whoosh'], [0.6, 'thunder'], [2.6, 'teleport'], [4.6, 'hitEnergy'], [6.8, 'combo'], [9, 'whoosh'], [11.8, 'thunder']], home: [[0.1, 'whoosh'], [0.8, 'thunder'], [5.6, 'teleport'], [7.8, 'hitEnergy'], [10.2, 'combo'], [12, 'whoosh']] } as const;
+const SOUNDS = { berlin: [[0.1, 'whoosh'], [0.6, 'thunder'], [5, 'teleport'], [7.4, 'hitEnergy'], [9.2, 'teleport'], [10.8, 'combo'], [15.4, 'whoosh'], [16.4, 'thunder'], [18.4, 'thunder']], home: [[0.1, 'whoosh'], [0.8, 'thunder'], [9, 'teleport'], [11.4, 'hitEnergy'], [14.8, 'combo'], [16.6, 'whoosh'], [18, 'thunder']] } as const;
 
 /** Between the two games: `/flug/berlin?von=lobby` comes from PixelMine, `/flug/lobby` and `/flug/lt` lead there. Nothing that is won comes along, only the traveller. */
 export function FlightScreen() {

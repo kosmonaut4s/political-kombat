@@ -23,7 +23,7 @@ float fbm( vec2 p ) { float a = 0.5, s = 0.0; for ( int i = 0; i < 5; i++ ) { s 
  * Berlin is a globe already: in the middle lies what is built, as the picture from the air that the map of the game uses. Everything around it is only drawn on paper and dark.
  */
 const BACK = /* glsl */`
-uniform float uTime, uReal; uniform vec3 uX, uY, uZ; uniform vec2 uLens; uniform vec4 uCube, uBall; uniform sampler2D tCity, tWords; varying vec2 vQ;
+uniform float uTime, uReal, uTilt; uniform vec3 uX, uY, uZ; uniform vec2 uLens; uniform vec4 uCube, uBall; uniform sampler2D tCity, tWords; varying vec2 vQ;
 ${HASH}
 /** Where a ray from the camera meets a ball, and below 0 where it does not. */
 float meets( vec3 d, vec3 c, float r ) { float b = dot( d, c ), h = b * b - dot( c, c ) + r * r; return h < 0.0 ? - 1.0 : b - sqrt( h ); }
@@ -50,10 +50,10 @@ float beam( vec3 d, vec3 foot, vec3 way, float high ) { vec3 w = - foot; float b
 vec3 berlin( vec2 q ) {
   vec3 d = normalize( vec3( q.x * uLens.y, q.y * uLens.y, - 1.0 ) ), w = uX * d.x + uY * d.y + uZ * d.z;
   // clouds of gas in the colours of the city, and between them more stars than anybody asked for
-  vec2 s = vec2( atan( w.x, w.z ) * 1.3, w.y * 2.1 ); float gas = fbm( s * 1.4 + 0.8 * fbm( s * 2.3 + uTime * 0.008 ) ), veil = fbm( s * 3.1 + 21.0 ), lane = exp( - pow( ( w.y * 0.85 + w.x * 0.5 ) * 2.6, 2.0 ) );
-  vec3 c = vec3( 0.006, 0.007, 0.02 ) + mix( vec3( 0.06, 0.28, 0.6 ), vec3( 0.75, 0.1, 0.5 ), smoothstep( 0.36, 0.64, veil ) ) * pow( max( 0.0, gas - 0.3 ), 1.7 ) * ( 0.5 + 1.5 * lane ) + vec3( 1.0, 0.55, 0.25 ) * 0.5 * lane * pow( max( 0.0, gas * veil - 0.18 ), 1.6 );
-  c += stars( w, 34.0, 0.22 ) + stars( w, 78.0, 0.3 ) * ( 0.35 + lane );
-  vec3 C = uBall.xyz; float along = dot( d, C ), air = length( C - d * along ), t = meets( d, C, 1.0 ); mat3 R = turn( uBall.w, -0.06 );
+  vec2 s = vec2( w.x * 1.5 + w.z * 0.9, w.y * 2.1 + w.z * 0.6 ); float gas = fbm( s * 2.2 + 1.5 * fbm( s * 3.1 + uTime * 0.008 ) ), veil = fbm( s * 2.3 + 21.0 + 0.7 * gas ), lane = exp( - pow( ( w.y * 0.85 + w.x * 0.5 ) * 2.6, 2.0 ) );
+  vec3 c = vec3( 0.006, 0.007, 0.02 ) + mix( vec3( 0.06, 0.28, 0.6 ), vec3( 0.75, 0.1, 0.5 ), smoothstep( 0.36, 0.64, veil ) ) * pow( max( 0.0, gas - 0.34 ), 1.8 ) * ( 0.3 + 1.3 * lane ) * ( 0.55 + 0.9 * fbm( s * 11.0 ) ) + vec3( 1.0, 0.55, 0.25 ) * 0.5 * lane * pow( max( 0.0, gas * veil - 0.18 ), 1.6 );
+  c += stars( w, 30.0, 0.085 ) * 1.5 + stars( w, 78.0, 0.15 ) * ( 0.45 + lane );
+  vec3 C = uBall.xyz; float along = dot( d, C ), air = length( C - d * along ), t = meets( d, C, 1.0 ); mat3 R = turn( uBall.w, uTilt );
   if ( along > 0.0 && t < 0.0 ) { float o = max( 0.0, air - 1.0 ); vec3 e = normalize( d * along - C ); float curtain = 0.55 + 0.45 * noise( vec2( atan( e.y, e.x ) * 9.0, uTime * 0.3 ) ); c += mix( vec3( 0.05, 0.65, 1.0 ), vec3( 1.0, 0.14, 0.62 ), smoothstep( -0.5, 0.7, e.x + 0.3 * e.y ) ) * ( 1.3 * exp( - o * 34.0 ) + 0.34 * curtain * exp( - o * 7.0 ) ); }
   if ( t > 0.0 ) {
     vec3 n = d * t - C, m = R * n; float far = acos( clamp( m.z, -1.0, 1.0 ) ); vec2 p = m.xy / max( 0.0001, length( m.xy ) ) * far; float face = max( 0.0, - dot( n, d ) ), px = max( 0.0004, length( vec2( fwidth( p.x ), fwidth( p.y ) ) ) );
@@ -61,9 +61,9 @@ vec3 berlin( vec2 q ) {
     vec2 g = p * 13.0 + 0.5 * vec2( noise( p * 5.0 ), noise( p * 5.0 + 9.0 ) ), big = abs( fract( g ) - 0.5 ), small = abs( fract( g * 4.0 ) - 0.5 ); float fat = px * 13.0, wide = smoothstep( 0.49 - fat, 0.5, max( big.x, big.y ) ), thin = smoothstep( 0.485 - fat * 4.0, 0.5, max( small.x, small.y ) ) * ( 1.0 - smoothstep( 0.05, 0.2, fat * 4.0 ) ), land = fbm( p * 3.3 + 5.0 );
     vec3 k = mix( vec3( 0.006, 0.01, 0.028 ), vec3( 0.014, 0.014, 0.034 ), step( 0.45, land ) ) + vec3( 0.03, 0.13, 0.26 ) * ( 0.5 * wide + 0.2 * thin ) * ( 0.25 + 0.75 * land ); vec2 i = floor( p * 30.0 ), f = fract( p * 30.0 ) - 0.5; k += step( 0.965, hash( i ) ) * vec3( 1.0, 0.5, 0.12 ) * 0.5 * exp( - dot( f, f ) * 40.0 ) * step( 0.2, sin( uTime * ( 1.0 + 2.0 * hash( i + 2.0 ) ) + hash( i + 4.0 ) * 30.0 ) );
     // what is built: the city from the air, as bright as it is at night
-    vec2 uv1 = 0.5 + p / vec2( 1.5, 0.9 ); vec2 e = min( uv1, 1.0 - uv1 ); float in1 = smoothstep( 0.0, 0.1, e.x ) * smoothstep( 0.0, 0.16, e.y );
-    if ( in1 > 0.0 ) { vec3 city = texture2D( tCity, uv1 ).rgb, blur = textureLod( tCity, uv1, 5.0 ).rgb; float lum = dot( city, vec3( 0.3, 0.5, 0.2 ) ); city = mix( vec3( lum ), city, 1.25 ); k = mix( k, max( vec3( 0.0 ), city * 1.35 + city * smoothstep( 0.25, 0.8, lum ) * 1.6 + blur * 0.55 ) * ( 0.92 + 0.08 * sin( uTime * 2.0 + p.x * 30.0 ) ), in1 ); k += vec3( 0.1, 0.55, 1.0 ) * 0.12 * in1 * pow( max( 0.0, 1.0 - abs( far - fract( uTime * 0.22 ) * 0.9 ) * 9.0 ), 4.0 ); }
-    float cloud = smoothstep( 0.56, 0.82, fbm( p * 4.2 + vec2( uTime * 0.02, 3.0 ) ) ); k = mix( k, k * 0.5 + vec3( 0.05, 0.045, 0.1 ), cloud * 0.65 * ( 1.0 - 0.7 * in1 ) );
+    vec2 uv1 = 0.5 + p / vec2( 1.5, 0.9 ); vec2 e = min( uv1, 1.0 - uv1 ); float edge = min( e.x * 1.5, e.y * 0.9 ) - 0.15 * fbm( floor( p * 34.0 ) / 34.0 * 7.0 + 2.0 ) - 0.05 * hash( floor( p * 34.0 ) ) - 0.28 * max( 0.0, length( p / vec2( 0.75, 0.45 ) ) - 0.86 ), in1 = min( min( e.x, e.y ) > 0.0 ? 1.0 : 0.0, smoothstep( -0.03, 0.05, edge ) );
+    if ( in1 > 0.0 ) { vec3 city = texture2D( tCity, uv1 ).rgb, blur = textureLod( tCity, uv1, 5.0 ).rgb; float lum = dot( city, vec3( 0.3, 0.5, 0.2 ) ); city = mix( vec3( lum ), city, 1.25 ); k = mix( k, max( vec3( 0.0 ), city * ( 1.05 + 4.2 * smoothstep( 0.1, 0.5, lum ) ) + blur * ( 0.5 + blur * 5.0 ) ) * ( 0.92 + 0.08 * sin( uTime * 2.0 + p.x * 30.0 ) ), in1 ); k += vec3( 0.1, 0.55, 1.0 ) * 0.12 * in1 * pow( max( 0.0, 1.0 - abs( far - fract( uTime * 0.22 ) * 0.9 ) * 9.0 ), 4.0 ); }
+    k += vec3( 1.0, 0.5, 0.14 ) * 0.5 * in1 * ( 1.0 - in1 ) * step( 0.55, hash( floor( p * 90.0 ) ) ); float cloud = smoothstep( 0.56, 0.82, fbm( p * 4.2 + vec2( uTime * 0.02, 3.0 ) ) ); k = mix( k, k * 0.5 + vec3( 0.05, 0.045, 0.1 ), cloud * 0.65 * ( 1.0 - 0.7 * in1 ) );
     float rim = pow( clamp( 1.0 - face, 0.0, 1.0 ), 3.0 ); k *= 0.35 + 0.65 * smoothstep( 0.0, 0.5, face ); c = k + mix( vec3( 0.05, 0.6, 1.0 ), vec3( 1.0, 0.14, 0.62 ), smoothstep( -0.5, 0.7, n.x + 0.3 * n.y ) ) * rim * 0.95 + vec3( 0.4, 0.5, 0.8 ) * 0.06 * max( 0.0, dot( n, SUN ) );
   }
   if ( along > 0.0 ) {
@@ -87,7 +87,7 @@ const TURN = /* glsl */`float turned( float high, float odd ) { return clamp( ( 
 /** What falls on a rocket here: the sun, the glow of the worlds it flies between, and the fire. */
 const LIT = /* glsl */`
 vec3 lit( vec3 skin, float metal, float rough, vec3 n, vec3 to, float y ) {
-  vec3 moon = normalize( vec3( -0.5, 0.55, 0.65 ) ), side = normalize( vec3( 0.9, 0.1, -0.35 ) ), r = reflect( - to, n ), f0 = mix( vec3( 0.04 ), skin, metal ), paint = skin * ( 1.0 - 0.8 * metal ), key = mix( vec3( 1.5, 1.42, 1.25 ), vec3( 0.95, 1.0, 1.25 ), uReal ), rim = mix( vec3( 0.25, 0.45, 0.9 ), vec3( 1.7, 0.25, 0.95 ), uReal ), low = mix( vec3( 0.16, 0.24, 0.36 ), vec3( 0.34, 0.16, 0.3 ), uReal ), high = mix( vec3( 0.16, 0.2, 0.34 ), vec3( 0.1, 0.2, 0.36 ), uReal );
+  vec3 moon = normalize( vec3( -0.5, 0.55, 0.65 ) ), side = normalize( vec3( 0.9, 0.1, -0.35 ) ), r = reflect( - to, n ), f0 = mix( vec3( 0.04 ), skin, metal ), paint = skin * ( 1.0 - 0.8 * metal ), key = mix( vec3( 1.5, 1.42, 1.25 ), vec3( 0.95, 1.0, 1.25 ), uReal ), rim = mix( vec3( 0.25, 0.45, 0.9 ), vec3( 1.5, 0.18, 0.8 ), uReal ), low = mix( vec3( 0.16, 0.24, 0.36 ), vec3( 0.2, 0.07, 0.17 ), uReal ), high = mix( vec3( 0.16, 0.2, 0.34 ), vec3( 0.05, 0.11, 0.22 ), uReal );
   vec3 c = paint * ( key * max( 0.0, dot( n, moon ) ) + rim * max( 0.0, dot( n, side ) ) + mix( low, high, 0.5 + 0.5 * n.y ) ); float sharp = mix( 220.0, 10.0, rough ), edge = pow( max( 0.0, 1.0 - max( 0.0, dot( n, to ) ) ), 4.0 );
   c += ( f0 + ( 1.0 - f0 ) * edge * ( 1.0 - rough ) ) * ( mix( low, high, 0.5 + 0.5 * r.y ) * 1.2 + key * pow( max( 0.001, dot( r, moon ) ), sharp ) * ( 1.0 + sharp * 0.03 ) + rim * pow( max( 0.001, dot( r, side ) ), sharp ) * ( 1.0 + sharp * 0.02 ) );
   return c + paint * vec3( 1.0, 0.5, 0.18 ) * 1.5 * exp( - max( 0.0, y ) * 0.2 ) * ( 0.9 + 0.1 * sin( uTime * 40.0 ) );
@@ -96,7 +96,7 @@ vec3 lit( vec3 skin, float metal, float rough, vec3 n, vec3 to, float y ) {
 /** The rocket on its way between PixelMine and Berlin: far out the cubes become a real one, and the stars and the worlds with them. */
 export class FlightView {
   private readonly d = new Disposer(); private readonly scene = new Scene(); private readonly cam = new PerspectiveCamera(46, 1, 0.5, 400); private readonly ship = new Group(); private readonly post = { ...defaultPost(), vignette: 0.45, bloom: 0.85, grain: 0.02 };
-  private readonly time = { value: 0 }; private readonly real = { value: 0 }; private readonly fire = { uFire: { value: 0.75 } }; private readonly heat = { value: 0 }; private readonly eye = { uX: { value: new Vector3() }, uY: { value: new Vector3() }, uZ: { value: new Vector3() }, uLens: { value: { x: 1, y: 1 } }, uCube: { value: new Vector4(0, 0, 9, 0) }, uBall: { value: new Vector4(0, 0, 9, 0) } }; private jets: Mesh[] = []; private ring: Mesh | null = null; private glow: Mesh | null = null;
+  private readonly time = { value: 0 }; private readonly real = { value: 0 }; private readonly fire = { uFire: { value: 0.5 } }; private readonly heat = { value: 0 }; private readonly eye = { uX: { value: new Vector3() }, uY: { value: new Vector3() }, uZ: { value: new Vector3() }, uLens: { value: { x: 1, y: 1 } }, uCube: { value: new Vector4(0, 0, 9, 0) }, uBall: { value: new Vector4(0, 0, 9, 0) }, uTilt: { value: 0 } }; private jets: Mesh[] = []; private ring: Mesh | null = null; private glow: Mesh | null = null;
   private constructor(private readonly gr: GameRenderer, private readonly home: boolean, private readonly calm: boolean) { this.scene.add(this.ship); }
   /** `home`: away from Berlin. */
   static async open(gr: GameRenderer, home: boolean, calm: boolean): Promise<FlightView> {
@@ -154,15 +154,15 @@ export class FlightView {
   update(t: number): void {
     const { cam, ship, home, calm, eye } = this, k = Math.min(1, Math.max(0, t / FLIGHT.length)), r = realness(t, home), soft = (a: number, b: number) => { const f = Math.min(1, Math.max(0, (t - a) / (b - a))); return f * f * (3 - 2 * f); }, turning = r * (1 - r) * 4, dive = soft(15.5, 20);
     this.time.value = t; this.real.value = r; const shake = calm ? 0 : 0.04 + 0.22 * turning + 0.5 * dive;
-    ship.rotation.set(0.16 - 0.5 * dive, 0.5 + t * 0.085, -0.5 + 0.1 * Math.sin(t * 0.4) + 0.3 * soft(11, 16)); ship.position.set(Math.sin(t * 31) * shake * 0.3, -14 + Math.sin(t * 0.7) * 0.7, Math.cos(t * 37) * shake * 0.3); for (const j of this.jets) { j.visible = r > 0.3; j.scale.y = ((27 + 2 * Math.sin(t * 21)) * r + 0.01) * (j.userData.share as number); }
+    ship.rotation.set(0.16 - 0.5 * dive, 0.5 + t * 0.085, -0.5 + 0.1 * Math.sin(t * 0.4) + 0.3 * soft(11, 16)); ship.position.set(Math.sin(t * 31) * shake * 0.3, -14 + 5 * r + Math.sin(t * 0.7) * 0.7, Math.cos(t * 37) * shake * 0.3); for (const j of this.jets) { j.visible = r > 0.3; j.scale.y = ((27 + 2 * Math.sin(t * 21)) * r + 0.01) * (j.userData.share as number); }
     const front = (r * 1.24 - 0.22) / 0.78; if (this.ring) { this.ring.visible = r > 0 && r < 1; this.ring.position.y = front * HIGH; } this.heat.value = calm ? 0.4 * dive : soft(16, 19); if (this.glow) this.glow.visible = this.heat.value > 0.01;
-    const tall = this.gr.aspect < 1, turn = -0.55 + 1.5 * k, away = (66 - 24 * Math.sin(Math.min(1, Math.max(0, (t - 4) / 9)) * Math.PI) + 16 * dive) * (tall ? 1.5 : 1); cam.fov = 46; cam.aspect = this.gr.aspect; cam.position.set(Math.sin(turn) * away, 7 + 13 * Math.cos(k * 2.8), Math.cos(turn) * away); cam.lookAt(2, 1, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const tall = this.gr.aspect < 1, turn = -0.55 + 1.5 * k, away = (66 - 24 * Math.sin(Math.min(1, Math.max(0, (t - 4) / 9)) * Math.PI) + 9 * r + 16 * dive) * (tall ? 1.5 : 1); cam.fov = 46; cam.aspect = this.gr.aspect; cam.position.set(Math.sin(turn) * away, 7 + 13 * Math.cos(k * 2.8), Math.cos(turn) * away); cam.lookAt(2, 1, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     cam.matrixWorld.extractBasis(eye.uX.value, eye.uY.value, eye.uZ.value); const half = Math.tan((cam.fov * Math.PI) / 360); eye.uLens.value.x = half * cam.aspect; eye.uLens.value.y = half;
     // the world behind sinks away to the lower left, the one ahead comes up from the right and fills everything at the end
     const wide = Math.min(1, cam.aspect / 1.6), back = home ? eye.uBall.value : eye.uCube.value, ahead = home ? eye.uCube.value : eye.uBall.value, gone = 1.75 + 0.05 * t + 7.5 * soft(1, 11), left = 11 * (1 - soft(6.5, 15.5)) + 1.62 + (2.9 - 1.62) * (1 - soft(13, 18)) - 0.42 * dive;
-    back.set(gone * -0.3 * wide, gone * -0.2 - 0.62 * (1 - soft(0, 7)), -gone, (home ? 0 : 0.6) + t * 0.03); const aside = 1 - soft(12.5, 18.5); ahead.set(left * 0.3 * wide * aside, left * 0.1 * aside, -left, (home ? 1.4 : 0.34 * (1 - soft(11, 19))) + (home ? t * 0.03 : 0));
+    eye.uTilt.value = home ? 0.85 - 0.3 * soft(2, 12) : -0.06; back.set(gone * -0.3 * wide, gone * -0.2 - 0.62 * (1 - soft(0, 7)), -gone, (home ? 0 : 0.6) + t * 0.03); const aside = 1 - soft(12.5, 18.5); ahead.set(left * 0.3 * wide * aside, left * 0.1 * aside, -left, (home ? 1.4 : 0.34 * (1 - soft(11, 19))) + (home ? t * 0.03 : 0));
     // white at both ends: there the other picture takes over
-    const white = calm ? 0 : Math.max(0, 1 - t / 0.9, 1 - (FLIGHT.length - t) / 0.7) ** 2; this.post.flash.setRGB(white * 0.8, white * 0.95, white); this.post.fade = calm ? Math.max(0, 1 - t / 0.6, 1 - (FLIGHT.length - t) / 0.6) : 0; this.post.aberration = calm ? 0 : 0.012 * turning + 0.01 * dive; this.post.radial = calm ? 0 : 0.03 * turning + 0.06 * dive;
+    const white = calm ? 0 : Math.max(0, 1 - t / 0.9, 1 - (FLIGHT.length - t) / 0.7) ** 2; this.post.flash.setRGB(white * 0.8, white * 0.95, white); this.post.fade = calm ? Math.max(0, 1 - t / 0.6, 1 - (FLIGHT.length - t) / 0.6) : 0; this.post.aberration = calm ? 0 : 0.004 * turning + 0.005 * dive; this.post.radial = calm ? 0 : 0.012 * turning + 0.05 * dive;
   }
   draw(): void { const { gr } = this; gr.beginFrame(this.scene); gr.render(this.scene, this.cam, this.post, this.time.value); }
   dispose(): void { this.d.dispose(); this.scene.clear(); }
