@@ -1,6 +1,8 @@
 import { CELLS, CHUNK, type Chunk, type Hole, type Solid, type Thing } from '../core/chunk';
 import { type Arrays, PROP, SURF, unpack, WIDE } from './format';
 import { WAYS } from './ways';
+import { AXIS } from '../rocket/plan';
+import { APRON } from '../rocket/port';
 
 /** A piece of the real city as it was stored. `format.ts` and `tools/world/build.mjs` say what is in the arrays. */
 export interface City { /** height of the river or pond in this piece */ water: number | null; a: Arrays }
@@ -33,12 +35,16 @@ function lamps({ lamps: l, surf }: Arrays): Arrays[string] {
   return l.filter((_, i) => !wet(i - (i % 6)));
 }
 
+/** No tree stands where the space port has its apron. */
+const felled = (t: Arrays[string], x0: number, z0: number): Arrays[string] => t.filter((_, k) => { const i = k - (k % 6), x = x0 + t[i] / 100 - AXIS.x, z = z0 + t[i + 2] / 100 - AXIS.z, far = APRON.steps * APRON.tread + 1; return x < APRON.x0 - far || x > APRON.x1 + far || z < APRON.z0 - far || z > APRON.z1 + far; });
+
 /** Makes something to walk on out of a stored piece. Knows nothing of pictures, so that a server can do it as well. `things` is told how high the ground is, for what stands on it. */
 export function readCity(data: ArrayBuffer | ReturnType<typeof unpack>, things: (cx: number, cz: number, high: (x: number, z: number) => number) => { solids: Solid[]; things: Thing[]; low?: number[]; holes?: Hole[] }): Chunk {
   const { info, arrays: a } = 'info' in data ? data : unpack(data), { cx, cz, water } = info as { cx: number; cz: number; water: number | null }, solids: Solid[] = [], point = (v: number) => Math.max(0, Math.min(CELLS, Math.round((v * CELLS) / CHUNK)));
   // shortcut: the nearest point of the grid, right for what stands on level stone; on a slope it needs the height between the points as `Ground` works it out
   const extra = things(cx, cz, (x, z) => a.heights[point(z - cz * CHUNK) * (CELLS + 1) + point(x - cx * CHUNK)] / 100), low = extra.low ?? [];
   if (water !== null) { a.lamps = lamps(a); lift(a.skirts, water, cx * CHUNK, cz * CHUNK); }
+  a.trees = felled(a.trees, cx * CHUNK, cz * CHUNK);
   let from = 0;
   a.ringEnd.forEach((end, i) => {
     solids.push({ ring: Array.from(a.ring.subarray(from, end), (v) => v / WIDE + CHUNK / 2), base: a.solidBase[i] / 100, top: a.solidTop[i] / 100, kind: a.solidKind[i], thin: a.solidKind[i] === 1 }); from = end;

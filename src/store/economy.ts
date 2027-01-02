@@ -178,7 +178,7 @@ export function shareOut(paid?: number): Moved {
   return { n: paid ?? 0, why: paid ? '' : paid === 0 ? 'Für heute hast Du genug davon eingesteckt.' : 'Die Stadt war kurz nicht erreichbar. Dafür gibt es leider nichts.' };
 }
 /** Pays for something: empty when it is paid, otherwise what to say. What was bought comes only after that. */
-export async function pay(kind: 'tip' | 'tour' | 'rival' | 'file' | 'energy' | 'taxi' | 'vending' | 'stall', price: number): Promise<string> {
+export async function pay(kind: 'tip' | 'tour' | 'rival' | 'file' | 'energy' | 'taxi' | 'vending' | 'stall' | `rocket-${string}`, price: number): Promise<string> {
   if (!get().live) return useWallet.getState().spend(price) ? '' : wrong({ ok: false, error: 'poor' });
   const r = await send('/wallet/spend', { kind });
   return r.ok ? '' : wrong(r);

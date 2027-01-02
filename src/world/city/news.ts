@@ -9,8 +9,10 @@ export const NEWS: readonly News[] = [
   {
     version: '0.21.0', title: 'Mit der Rakete in die Pixelwelt',
     points: [
-      'Am Spreebogen steht ein Raumhafen mit einem 42 Meter hohen Startturm. Am Startpult übernimmst Du die Baustelle und baust die Rakete in fünf Schritten. Was noch fehlt, siehst Du als Hologramm.',
-      'Zum Fliegen brauchst Du Raumanzug, Helm und Sauerstoff. Sie liegen in der Stadt, andere Teile gibt es für Aufträge, Straßenkämpfe und einen Sieg in der Arena.',
+      'Am Spreebogen steht ein Raumhafen mit einem 42 Meter hohen Startturm. Am Startpult übernimmst Du die Baustelle und baust die Rakete aus zehn Teilen. Was noch fehlt, siehst Du als Hologramm.',
+      'Zum Fliegen brauchst Du Raumanzug, Helm und Sauerstoff. Teile und Ausrüstung liegen in der Stadt, stehen zum Verkauf oder kommen als Lohn für Aufträge, Straßenkämpfe, einen Sieg in der Arena und reparierte Lichter.',
+      'Der Raumhafen hat jetzt ein Kontrollzentrum zum Hineingehen, eine Werkstatt mit Roboterarmen, ein Tanklager und einen Landekreis. Die Wandschirme zeigen die echten Werte Deiner Rakete. Mit dem Aufzug fährst Du auf die Spitze des Startturms.',
+      'Vor dem Flug tankst Du, prüfst alle Systeme und bekommst die Startfreigabe. Zehn Missionen führen Dich vom leeren Turm bis zum ersten Linienflug.',
       'Der Flug führt zur Lobby-Insel oder nach Litauen in PixelMine und zurück. Draußen im All zerfällt die Rakete in Würfel, oder die Würfel werden zur echten Rakete. Berlin ist von dort eine Kugel: Was gebaut ist, leuchtet, der Rest liegt noch im Dunkeln.',
       'Die Rakete ist ein fliegendes Regierungsviertel: drei Etagen Büros mit Licht, Leuchtschrift, vier Hilfsraketen in Parteifarben und eine Kuppel aus Glas. Beim Start und bei der Landung rollen Feuer und Rauch über die Wiese, dazu gibt es eine Lichtshow. Der Raumanzug ist auch neu.',
       'Das Regierungsviertel ist das dritte Viertel, das auf sein Licht wartet. Reichstag, Glaskuppel und Kanzleramt stehen im Dunkeln, bis Du hindurchläufst und die vierzehn Stellen reparierst. Dann steigt das Licht an den Mauern hoch.',
@@ -29,6 +31,7 @@ export const NEWS: readonly News[] = [
     ],
     places: [
       { id: 'raumhafen', x: -428, z: -302, heading: 3.14, title: 'Raumhafen Berlin-Mitte', text: 'Übernimm am Startpult die Baustelle. Steht die Rakete als Hologramm auf dem Turm? Als Admin baust Du sie im Admin Center sofort fertig.' },
+      { id: 'kontrollzentrum', x: -403, z: -319.6, heading: 1.57, title: 'Kontrollzentrum', text: 'Geh durch die offene Tür hinein. Zeigen die Schirme, wie weit Deine Rakete ist? Am Pult mit dem Lichtrahmen prüfst Du die Systeme, draußen an der Zapfsäule tankst Du.' },
       { id: 'formular', x: -385, z: 32, heading: -1.57, title: 'Das Formular am Reichstag', text: 'Repariere eine der vierzehn Stellen und komm zurück. Hakt das Denkmal sie ab? Sind Reichstag und Kanzleramt am Anfang wirklich dunkel?' },
       { id: 'lobby-jagd', x: -376, z: -38, heading: -1.84, title: 'Lobby-Jagd', text: 'Lauf auf einen Koffer zu und hinter ihm her. Ruft er etwas und rennt weg? Bleibt er nach ein paar Sekunden stehen, lauf in ihn hinein: Geht das Licht an, und kommt der Gesetzentwurf heraus?' },
       { id: 'nasse-haeuser', x: 2444, z: 881, heading: 2.63, title: 'Nasse Wände', text: 'Stell Dich nah an eine Hauswand und schau an ihr entlang die Straße hinunter. Siehst Du die Lichter von gegenüber im Glanz? Schau dann hoch zu den Balkonen.' },

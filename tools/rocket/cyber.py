@@ -11,7 +11,7 @@ from mathutils import Matrix, Vector
 
 SKIN, OUT, *SEE = (os.path.abspath(p) for p in sys.argv[sys.argv.index('--') + 1:]); random.seed(38)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from shapes import AREAS, F, PI, T, V, at, bell, bend, bolts, box, face, lathe, move, ring, size, slab, spin, tube, uv
+from shapes import AREAS, F, PI, T, V, at, bell, bend, bolts, box, depth, face, lathe, mesh, move, pack, ring, size, slab, spin, tube, uv
 
 R = 1.28; OFF = 3.27
 def booster():
@@ -118,46 +118,16 @@ with at(move(OFF, 0, 0)): booster()
 own = len(F); core(); dome()
 
 bpy.ops.wm.read_factory_settings(use_empty=True); scene = bpy.context.scene
-import bmesh
-from mathutils.bvhtree import BVHTree
-def mesh(name, faces, uvs):
-    """One of the two shapes: the booster is in the file once, and the game sets it up four times."""
-    used = sorted({i for f in faces for i in f}); new = {i: k for k, i in enumerate(used)}; me = bpy.data.meshes.new(name); me.from_pydata([V[i][:] for i in used], [], [tuple(new[i] for i in f) for f in faces]); me.uv_layers.new(name='uv').data.foreach_set('uv', np.array(uvs, np.float32).ravel())
-    b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=.0005); bmesh.ops.dissolve_degenerate(b, dist=.0005, edges=b.edges); bmesh.ops.triangulate(b, faces=b.faces); b.to_mesh(me); b.free(); me.validate(); me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(38)); o = bpy.data.objects.new(name, me); scene.collection.objects.link(o); o.select_set(True); return o
 cut = sum(len(f) for f in F[:own]); parts = [mesh('booster', F[:own], T[:cut]), mesh('core', F[own:], T[cut:])]; bpy.context.view_layer.objects.active = parts[1]
 # how deep each corner lies between the others: rays into the half of space in front of it, with all four boosters around
 pts, tri = [], []
 for o, turns in ((parts[0], 4), (parts[1], 1)):
     for k in range(turns): n = len(pts); pts += [spin(k * PI / 2) @ v.co for v in o.data.vertices]; tri += [tuple(n + i for i in p.vertices) for p in o.data.polygons]
-tree = BVHTree.FromPolygons(pts, tri, all_triangles=True); RAYS = [Vector((math.sqrt(q) * math.cos(i * 2.39996), math.sqrt(q) * math.sin(i * 2.39996), math.sqrt(1 - q))) for i in range(20) for q in ((i + .5) / 20,)]; FAR = 1.3
-for o in parts:
-    me = o.data; k = np.ones((len(me.vertices), 4), np.float32)
-    for v in me.vertices:
-        m = v.normal.to_track_quat('Z', 'X').to_matrix(); start = v.co + v.normal * .012; lost = 0
-        for r in RAYS:
-            d = tree.ray_cast(start, m @ r, FAR)[3]
-            if d is not None: lost += 1 - (d / FAR) ** .7
-        k[v.index, :3] = max(0, 1 - lost / len(RAYS))
-    ao = me.color_attributes.new('Color', 'BYTE_COLOR', 'POINT'); ao.data.foreach_set('color', k.ravel()); me.color_attributes.active_color = ao; me.color_attributes.render_color_index = 0; print('AO', o.name, k[:, 0].min(), k[:, 0].mean(), len(me.polygons), 'triangles', len(me.vertices), 'corners')
+depth(parts, pts, tri)
 mat = bpy.data.materials.new('rocket'); mat.use_nodes = True; [o.data.materials.append(mat) for o in parts]; N, L = mat.node_tree.nodes, mat.node_tree.links; main = N['Principled BSDF']
 def pic(name, srgb): i = bpy.data.images.load(os.path.join(SKIN, f'hull_{name}.png')); i.colorspace_settings.name = 'sRGB' if srgb else 'Non-Color'; t = N.new('ShaderNodeTexImage'); t.image = i; return t
 c, s, m = pic('c', True), pic('n', False), pic('m', False); part = N.new('ShaderNodeSeparateColor'); bump = N.new('ShaderNodeNormalMap'); L.new(c.outputs[0], main.inputs['Base Color']); L.new(m.outputs[0], part.inputs[0]); L.new(part.outputs[1], main.inputs['Roughness']); L.new(part.outputs[2], main.inputs['Metallic']); L.new(s.outputs[0], bump.inputs['Color']); L.new(bump.outputs[0], main.inputs['Normal'])
 bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True, export_image_format='WEBP', export_image_quality=84, export_vertex_color='ACTIVE', export_all_vertex_colors=False)
-def pack(path):
-    """The same file with whole numbers in place of floats: places in steps of a millimetre, directions in a byte, and no more corners than 16 bits can count."""
-    import json, struct
-    raw = open(path, 'rb').read(); n = struct.unpack('<I', raw[12:16])[0]; j = json.loads(raw[20:20 + n]); old = raw[28 + n:]; out = bytearray(); views, accs = [], []
-    def read(i): a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; t = {5126: '<f4', 5125: '<u4', 5123: '<u2', 5121: 'u1'}[a['componentType']]; w = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]; return np.frombuffer(old, t, a['count'] * w, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, w)
-    def view(b, **more): out.extend(b'\0' * (-len(out) % 4)); views.append({'buffer': 0, 'byteOffset': len(out), 'byteLength': len(b), **more}); out.extend(b); return len(views) - 1
-    def put(a, kind, comp, **more): accs.append({'bufferView': view(a.tobytes(), target=34963 if kind == 'SCALAR' else 34962, **({} if kind == 'SCALAR' else {'byteStride': a.strides[0]})), 'componentType': comp, 'count': len(a), 'type': kind, **more}); return len(accs) - 1
-    for m in j['meshes']:
-        q = m['primitives'][0]; A = q['attributes']; P, N_, U, C_ = (read(A[k]) for k in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0')); I = read(q['indices'])[:, 0]; assert len(P) < 65536, len(P)
-        four = lambda a, t: np.c_[a, np.zeros(len(a))].astype(t); mm = four((P * 1000).round(), '<i2'); depth = C_[:, 0].astype(float) / (1 if C_.dtype.kind == 'f' else np.iinfo(C_.dtype).max)
-        q['attributes'] = {'POSITION': put(mm, 'VEC3', 5122, min=[int(x) for x in mm[:, :3].min(0)], max=[int(x) for x in mm[:, :3].max(0)]), 'NORMAL': put(four((N_ * 127).round(), 'i1'), 'VEC3', 5120, normalized=True), 'TEXCOORD_0': put((U.clip(0, 1) * 65535).round().astype('<u2'), 'VEC2', 5123, normalized=True), 'COLOR_0': put(np.repeat((depth * 255).round()[:, None], 4, 1).astype('u1'), 'VEC4', 5121, normalized=True)}; q['indices'] = put(I.astype('<u2'), 'SCALAR', 5123)
-    for i in j['images']: v = j['bufferViews'][i['bufferView']]; i['bufferView'] = view(old[v['byteOffset']:v['byteOffset'] + v['byteLength']])
-    for x in j['nodes']: x['scale'] = [.001] * 3
-    for k in ('extensionsUsed', 'extensionsRequired'): j[k] = [*j.get(k, []), 'KHR_mesh_quantization']
-    out.extend(b'\0' * (-len(out) % 4)); j['accessors'], j['bufferViews'], j['buffers'] = accs, views, [{'byteLength': len(out)}]; t = json.dumps(j, separators=(',', ':')).encode(); t += b' ' * (-len(t) % 4); open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(t) + len(out)) + struct.pack('<II', len(t), 0x4E4F534A) + t + struct.pack('<II', len(out), 0x004E4942) + bytes(out))
 pack(OUT); print('ROCKET', os.path.getsize(OUT))
 if SEE:
     scene.world = bpy.data.worlds.new('w')

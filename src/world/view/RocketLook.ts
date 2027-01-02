@@ -3,13 +3,14 @@ import { loadModel, releaseModel } from '@/game/engine/assets';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { tr } from '@/i18n';
 import { PAD, TOWER } from '../rocket/plan';
+import { APRON, CENTRE, CIRCLE, HALL, LAMP, MASTS } from '../rocket/port';
 import { fog } from './city/LifeShape';
 import { DUSK_GLSL } from './city/PropsTrees';
 import { AROUND_GLSL, GLOW_GLSL, type Shared, uStill } from './city/shared';
 import { RELIEF } from './VoteLook';
 
 /** The files of assets/rocket: one shape each, and all but the tower with three pictures (colour, slopes, and how rough and how much metal). */
-export type Model = 'rocket' | 'tower' | 'engine' | 'panel' | 'helmet' | 'oxygen' | 'suit';
+export type Model = 'rocket' | 'tower' | 'engine' | 'panel' | 'helmet' | 'oxygen' | 'suit' | 'gear' | 'box' | 'dish' | 'capsule' | 'power' | 'terminal' | 'rack' | 'pump' | 'barrel' | 'crate' | 'arm' | 'truck' | 'barrier' | 'hangar' | 'port';
 export interface Piece { shape: BufferGeometry; maps: readonly [Texture, Texture, Texture] | null; /** what shines by itself */ glow?: Texture | null; /** what belongs to it but has pictures of its own, like the pack of the suit */ also?: Piece[] }
 /** Whoever takes one gives it back with the disposer. */
 export async function piece(d: Disposer, name: Model): Promise<Piece> {
@@ -72,11 +73,15 @@ const HUES: readonly (readonly [number, number, number])[] = [[1, 0.86, 0.68], [
 /** What all of it shares. `uUp`, `uSide`: how far the rocket is built; `uWeld`: 1 while something is put in; `uFire`: the engines; `uFlood`: the floodlights; `uRise`: metres it has taken off. */
 export const site = () => ({ uUp: { value: 0 }, uSide: { value: 0 }, uWeld: { value: 0 }, uFire: { value: 0 }, uFlood: { value: 1 }, uRise: { value: 0 } });
 export type Site = ReturnType<typeof site>;
+const uMasts = { value: MASTS.map(([x, z]) => new Vector3(x, APRON.top - PAD.top + LAMP, z)) };
 const uFloods = { value: FLOODS.map((p) => new Vector3(...p)) }, uHues = { value: HUES.map((c) => new Vector3(...c)) };
 const common = ({ uniforms: { uTime, uGlow, uHaze }, around }: Shared, s: Site): Record<string, IUniform> => ({ uTime, uGlow, uHaze, uStill, uFloods, uHues, ...s, ...around, ...fog() });
 
 /** `vAt`: metres from the foot of the axis, where the floodlights are known; `vSpot`: the same in the world. */
 const LIGHT = /* glsl */`
+#ifdef PORT
+uniform vec3 uMasts[ 6 ]; const vec3 ROOM = vec3( ${CENTRE.x.toFixed(1)}, ${(APRON.top - PAD.top + 2.4).toFixed(2)}, ${CENTRE.z.toFixed(1)} ), SHED = vec3( ${HALL.x.toFixed(1)}, ${(APRON.top - PAD.top + 3.9).toFixed(2)}, ${HALL.z.toFixed(1)} );
+#endif
 uniform vec3 uHaze, uFloods[ 4 ], uHues[ 4 ]; uniform float uTime, uStill, uUp, uSide, uWeld, uFire, uFlood, uRise; varying vec3 vSpot, vAt, vN;
 #include <fog_pars_fragment>
 ${GLOW_GLSL} ${DUSK_GLSL} ${AROUND_GLSL}
@@ -90,6 +95,13 @@ vec3 shine( vec3 skin, float metal, float rough, float ao, vec3 n, vec3 to ) {
     vec3 d = uFloods[ i ] - vAt; float far = dot( d, d ); vec3 way = d * inversesqrt( far ); float face = max( 0.0, dot( n, way ) ) * 15.0 / ( 30.0 + far ), sharp = mix( 260.0, 9.0, rough );
     c += uHues[ i ] * uFlood * face * ao * ( paint + f * pow( max( 0.001, dot( n, normalize( way + to ) ) ), sharp ) * ( 0.4 + sharp * 0.05 ) );
   }
+  #ifdef PORT
+  // the masts of the apron, and the lamps below the ceiling of the control centre
+  for ( int i = 0; i < 6; i++ ) { vec3 d = uMasts[ i ] - vAt; float far = dot( d, d ); vec3 way = d * inversesqrt( far ); float face = max( 0.0, dot( n, way ) ) * 46.0 / ( 70.0 + far ), sharp = mix( 260.0, 9.0, rough ); c += mix( vec3( 1.0, 0.9, 0.76 ), vec3( 0.5, 0.82, 1.0 ), fract( float( i ) * 0.5 ) * 2.0 ) * face * ao * ( paint + f * pow( max( 0.001, dot( n, normalize( way + to ) ) ), sharp ) * ( 0.4 + sharp * 0.05 ) ); }
+  vec3 room = abs( vAt - ROOM ); float inside = ( 1.0 - smoothstep( 4.4, 5.6, room.x ) ) * ( 1.0 - smoothstep( 6.7, 7.0, room.z ) ) * step( room.y, 2.5 ); c += ( paint + 0.3 * f ) * inside * ao * vec3( 0.62, 0.78, 1.0 ) * ( 0.42 + 0.3 * max( 0.0, n.y ) );
+  vec3 shed = abs( vAt - SHED ); inside = ( 1.0 - smoothstep( 8.8, 11.0, shed.x ) ) * step( shed.z, 8.0 ) * step( shed.y, 3.9 ); c += ( paint + 0.3 * f ) * inside * ao * vec3( 1.0, 0.72, 0.42 ) * ( 0.3 + 0.3 * max( 0.0, n.y ) );
+  { vec3 d = SHED + vec3( -7.0, 1.4, 1.5 ) - vAt, way = normalize( d ); float sharp = mix( 200.0, 8.0, rough ); c += vec3( 1.0, 0.82, 0.58 ) * inside * ( 0.4 + 0.6 * ao ) * max( 0.0, dot( n, way ) ) * 30.0 / ( 14.0 + dot( d, d ) ) * ( paint + 0.04 + f * pow( max( 0.001, dot( n, normalize( way + to ) ) ), sharp ) * ( 0.4 + sharp * 0.05 ) ); }
+  #endif
   vec3 fire = vec3( 0.0, uRise - 2.0, 0.0 ) - vAt; float hot = dot( fire, fire );
   return c + vec3( 1.0, 0.45, 0.14 ) * 1.6 * uFire * ( 0.35 + 0.65 * max( 0.0, dot( n, normalize( fire ) ) ) ) * ( paint + f ) * 60.0 / ( 20.0 + hot ) * ( 0.9 + 0.1 * sin( uTime * 41.0 ) );
 }`;
@@ -106,7 +118,11 @@ void main() {
   #ifdef TEXTURED
   vUv = uv;
   #endif
-  vP = position; vN = mat3( modelMatrix ) * normal; vec4 w = modelMatrix * vec4( position, 1.0 ); vSpot = w.xyz; vAt = w.xyz - uFoot; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
+  mat4 own = modelMatrix;
+  #ifdef USE_INSTANCING
+  own = modelMatrix * instanceMatrix;
+  #endif
+  vP = position; vN = mat3( own ) * normal; vec4 w = own * vec4( position, 1.0 ); vSpot = w.xyz; vAt = w.xyz - uFoot; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
 const MAPS = /* glsl */`uniform sampler2D tColour, tSlope, tMore; varying vec3 vP; varying vec2 vUv; ${RELIEF}
@@ -139,12 +155,37 @@ export const ghostLook = (d: Disposer, s: Shared, state: Site, foot: { value: Ve
     }`,
 }));
 /** What lies in the street and the desk: the same light, without the building. */
-export const thingLook = (d: Disposer, s: Shared, state: Site, [colour, slope, more]: NonNullable<Piece['maps']>, foot: { value: Vector3 }, glow: Texture | null = null) => d.add(new ShaderMaterial({
-  uniforms: { ...common(s, state), uFoot: foot, tColour: { value: colour }, tSlope: { value: slope }, tMore: { value: more }, tGlow: { value: glow } }, fog: true, side: DoubleSide, defines: { TEXTURED: 1, ...(glow && { GLOWS: 1 }) }, vertexShader: VERTEX,
-  fragmentShader: /* glsl */`${LIGHT} ${MAPS} uniform sampler2D tGlow;
-    void main() { read(); gl_FragColor = vec4( shine( skin, orm.b, clamp( orm.g, 0.08, 1.0 ), orm.r * 0.5 + 0.5, n, to ), 1.0 );
+export const thingLook = (d: Disposer, s: Shared, state: Site, [colour, slope, more]: NonNullable<Piece['maps']>, foot: { value: Vector3 }, glow: Texture | null = null, /** how much its blue lines shine, for what stands on the apron */ port = -1, /** what makes it more than the model it was: a coat of paint with lines of light, or a picture on its screen */ extra?: 'HALL' | 'TRUCK' | 'DESK' | 'COAT', live = { value: 1 }) => d.add(new ShaderMaterial({
+  uniforms: { ...common(s, state), uFoot: foot, tColour: { value: colour }, tSlope: { value: slope }, tMore: { value: more }, tGlow: { value: glow }, ...(port >= 0 && { uMasts, uLines: { value: port }, uLive: live }) }, fog: true, side: DoubleSide, defines: { TEXTURED: 1, ...(glow && { GLOWS: 1 }), ...(port >= 0 && { PORT: 1 }), ...(extra && { [extra]: 1 }) }, vertexShader: VERTEX,
+  fragmentShader: /* glsl */`${LIGHT} ${MAPS} uniform sampler2D tGlow; uniform float uLines, uLive;
+    float line( float d, float w ) { float e = fwidth( d ) + 0.002; return ( 1.0 - smoothstep( w - e, w + e, abs( d ) ) ) * min( 1.0, w * 2.0 / e ); }
+    void main() { read(); vec3 lit = vec3( 0.0 ); float pale = smoothstep( 0.22, 0.5, min( skin.r, min( skin.g, skin.b ) ) );
+      #ifdef HALL
+      // the gate is open: in the model what lies behind it is only painted
+      if ( vP.z > 8.1 && vP.z < 8.55 && abs( vP.x + 0.2 ) < 3.85 && vP.y < 4.5 ) discard;
+      // dark sheet steel; an arch of light every few metres, and one along the foot
+      float rib = abs( fract( vP.z / 3.8 ) - 0.5 ) * 3.8, out0 = step( 6.9, length( vP.xy * vec2( 0.9, 1.0 ) ) ); skin *= mix( vec3( 1.0 ), vec3( 0.2, 0.23, 0.33 ) * ( 0.82 + 0.3 * step( 0.5, fract( vP.z / 1.9 ) ) ), out0 * ( 0.35 + 0.65 * pale ) ); orm.g = mix( orm.g, 0.34, out0 ); orm.b = mix( orm.b, 0.75, out0 ); skin *= 1.0 - 0.82 * step( vP.y, 0.3 ) * step( 0.8, n.y );
+      vec3 hue = mix( vec3( 0.06, 0.75, 1.0 ), vec3( 1.0, 0.16, 0.62 ), smoothstep( -8.0, 8.0, vP.z ) ); lit = hue * out0 * line( rib, 0.05 ) * ( 0.7 + 0.9 * pow( max( 0.0, fract( vP.y * 0.12 - uTime * 0.22 * ( 1.0 - uStill ) ) ), 4.0 ) ) * 1.5;
+      #endif
+      #ifdef TRUCK
+      // graphite, seams around the tank, a stripe in warning colours and lines of light
+      float seam = line( abs( fract( vP.z / 1.06 ) - 0.5 ) * 1.06, 0.012 ) * step( 1.35, vP.y ), low = step( 0.9, abs( vP.x ) ); skin *= mix( vec3( 1.0 ), vec3( 0.13, 0.15, 0.2 ), pale ) * ( 1.0 - 0.7 * seam ); float stripe = pale * step( abs( vP.y - 1.62 ), 0.11 ) * low; skin = mix( skin, fract( ( vP.z + vP.y ) * 2.2 ) < 0.5 ? vec3( 0.85, 0.5, 0.03 ) : vec3( 0.03 ), stripe ); orm.g = mix( orm.g, 0.28, pale ); orm.b = mix( orm.b, 0.6, pale );
+      lit = ( vec3( 0.06, 0.8, 1.0 ) * line( vP.y - 1.44, 0.028 ) + vec3( 1.0, 0.16, 0.6 ) * line( vP.y - 1.8, 0.022 ) ) * low * 2.0;
+      #endif
+      #ifdef COAT
+      skin *= mix( vec3( 1.0 ), vec3( 0.17, 0.2, 0.28 ), pale ); orm.g = mix( orm.g, 0.3, pale ); orm.b = mix( orm.b, 0.5, pale );
+      #endif
+      #ifdef DESK
+      float face = smoothstep( 0.72, 0.85, dot( n, vec3( -0.91, 0.41, 0.0 ) ) ) * ( 1.0 - smoothstep( 0.05, 0.14, max( skin.r, max( skin.g, skin.b ) ) ) ) * step( 1.06, vP.y ) * step( abs( vP.x ), 0.235 );
+      vec2 q = vec2( vP.x / 0.47 + 0.5, ( vP.y - 1.06 ) / 0.58 ), row = vec2( floor( q.y * 11.0 ), floor( vSpot.z * 0.7 + vSpot.x ) ); float seed = fract( sin( dot( row + floor( uTime * 0.6 * ( 1.0 - uStill ) ) * vec2( 0.0, 0.37 ), vec2( 12.99, 78.2 ) ) ) * 4375.5 ), words = step( 0.06, q.x ) * step( q.x, 0.2 + 0.7 * seed ) * step( 0.3, fract( q.y * 11.0 ) ) * step( 0.16, fract( q.x * 17.0 + seed * 3.0 ) );
+      lit = face * mix( vec3( 0.3, 0.02, 0.05 ), vec3( 0.0, 0.05, 0.09 ) + words * ( seed > 0.72 ? vec3( 1.0, 0.25, 0.65 ) : vec3( 0.15, 0.85, 1.0 ) ), uLive ) * 1.3;
+      #endif
+      gl_FragColor = vec4( shine( skin, orm.b, clamp( orm.g, 0.08, 1.0 ), orm.r * 0.5 + 0.5, n, to ) + lit, 1.0 );
       #ifdef GLOWS
       gl_FragColor.rgb += texture2D( tGlow, vUv ).rgb * 1.8;
+      #endif
+      #ifdef PORT
+      gl_FragColor.rgb += skin * uLines * 2.4 * smoothstep( 0.18, 0.4, skin.b - 0.75 * skin.r ) * ( 0.8 + 0.2 * sin( uTime * 2.0 + vAt.x ) );
       #endif
       #include <fog_fragment>
     }`,
@@ -192,6 +233,52 @@ export const padLook = (d: Disposer, s: Shared, state: Site, foot: { value: Vect
       float y = ( ${PAD.top.toFixed(2)} - vP.y ) / ${PAD.rise.toFixed(2)}, edge = ( 1.0 - top ) * step( y, ${PAD.steps}.0 ) * ( 1.0 - smoothstep( 0.12, 0.3, abs( fract( y ) - 0.2 ) ) ), run = 0.55 + 0.45 * sin( a * 50.0 - uTime * 2.4 * ( 1.0 - uStill ) + floor( y ) * 0.9 );
       c += mix( vec3( 0.05, 0.75, 1.0 ), vec3( 1.0, 0.18, 0.62 ), floor( y ) / ${PAD.steps - 1}.0 ) * edge * ( 0.4 + 1.1 * run );
       gl_FragColor = vec4( c, 1.0 );
+      #include <fog_fragment>
+    }`,
+}));
+/** The large things of the apron: they wear the pictures of the rocket, and their lamps are cyan in the west and pink in the east. */
+export const portLook = (d: Disposer, s: Shared, state: Site, [colour, slope, more]: NonNullable<Piece['maps']>, foot: { value: Vector3 }, live: { value: number }) => d.add(new ShaderMaterial({
+  uniforms: { ...common(s, state), uFoot: foot, tColour: { value: colour }, tSlope: { value: slope }, tMore: { value: more }, uMasts, uLive: live }, fog: true, side: DoubleSide, defines: { TEXTURED: 1, PORT: 1, OWN: 1 }, vertexShader: VERTEX.replace('attribute vec4 aOwn;', 'attribute vec4 color;').replace('aOwn.xy', 'color.xy'),
+  fragmentShader: /* glsl */`${LIGHT} ${MAPS} varying vec2 vOwn; uniform float uLive;
+    void main() {
+      read(); float shines = texture2D( tSlope, vUv ).b; shines *= step( 0.12, shines ); float white = step( 0.72, min( skin.r, min( skin.g, skin.b ) ) ) * step( 0.9, shines ), open = vOwn.x * orm.r, hut = step( abs( vAt.x - ROOM.x ), 6.0 ) * step( abs( vAt.z - ROOM.z ), 8.5 ), high = step( 9.0, vAt.y );
+      vec3 hue = mix( vec3( 0.06, 0.72, 1.0 ), vec3( 1.0, 0.16, 0.62 ), smoothstep( 20.0, 62.0, vAt.x + 6.0 * sin( vAt.z * 0.2 ) ) ), glow = skin * shines * ( 1.0 - white ) * 0.9 + white * mix( hue * ( 0.75 + 0.5 * sin( vAt.y * 1.6 + vAt.x * 0.4 + vAt.z * 0.4 - uTime * 2.0 * ( 1.0 - uStill ) ) ), vec3( 1.0, 0.94, 0.82 ) * 2.6, high ) * mix( 1.0, 0.25 + 0.75 * uLive, hut );
+      skin = min( skin * 1.9, vec3( 0.75 ) ) * ( 1.0 - 0.85 * shines ); gl_FragColor = vec4( shine( skin, orm.b, clamp( orm.g, 0.12, 1.0 ), 0.25 + 0.75 * open, n, to ) * mix( 0.5, 1.0, open ) + glow, 1.0 );
+      #include <fog_fragment>
+    }`,
+}));
+/** The glass of the control centre: the night in it, and the light behind it. */
+export const paneLook = (d: Disposer, s: Shared, state: Site, foot: { value: Vector3 }) => d.add(new ShaderMaterial({
+  uniforms: { ...common(s, state), uFoot: foot }, fog: true, side: DoubleSide, transparent: true, depthWrite: false, vertexShader: VERTEX,
+  fragmentShader: /* glsl */`${LIGHT} void main() { vec3 n = normalize( vN ), to = normalize( cameraPosition - vSpot ); if ( dot( n, to ) < 0.0 ) n = - n; float rim = pow( clamp( 1.0 - dot( n, to ), 0.0, 1.0 ), 4.0 ); vec3 c = shine( vec3( 0.01, 0.02, 0.03 ), 0.0, 0.06, 1.0, n, to ); gl_FragColor = vec4( c * 1.5 + vec3( 0.02, 0.07, 0.1 ), 0.16 + 0.6 * rim + 0.5 * min( 1.0, dot( c, vec3( 0.33 ) ) ) );
+    #include <fog_fragment>
+  }`,
+}));
+/** The apron: slabs of concrete, wet, with lines that lead from the stand to the centre, the workshop and the pump, and a ring to land on. */
+export const apronLook = (d: Disposer, s: Shared, state: Site, foot: { value: Vector3 }) => d.add(new ShaderMaterial({
+  uniforms: { ...common(s, state), uFoot: foot, uMasts }, fog: true, defines: { PORT: 1 }, vertexShader: VERTEX,
+  fragmentShader: /* glsl */`${LIGHT} varying vec3 vP;
+    float hash( vec2 p ) { return fract( sin( dot( p, vec2( 41.3, 289.1 ) ) ) * 4758.5 ); }
+    float cloud( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( hash( i ), hash( i + vec2( 1, 0 ) ), f.x ), mix( hash( i + vec2( 0, 1 ) ), hash( i + vec2( 1, 1 ) ), f.x ), f.y ); }
+    float band( float d, float w ) { float e = fwidth( d ) + 0.004; return 1.0 - smoothstep( w - e, w + e, abs( d ) ); }
+    /** Metres to a stretch of a line; y runs along it. */
+    vec2 way( vec2 p, vec2 a, vec2 b ) { vec2 k = b - a; float l = length( k ), t = clamp( dot( p - a, k ) / l, 0.0, l ); return vec2( length( p - a - k / l * t ), t ); }
+    void main() {
+      vec3 n = normalize( vN ), to = normalize( cameraPosition - vSpot ); vec2 p = vAt.xz; float top = step( 0.5, n.y ), level = ( ${(APRON.top - PAD.top).toFixed(2)} - vAt.y ) / ${APRON.rise.toFixed(2)}, main0 = top * step( level, 0.5 );
+      vec2 slab = p / vec2( 4.45, 4.3 ), cell = fract( slab ), e = min( cell, 1.0 - cell ) * 4.4; float gap = ( 1.0 - smoothstep( 0.015, 0.04, min( e.x, e.y ) ) ) * main0, fine = cloud( p * 9.0 + vAt.y * 7.0 ) * 0.5 + cloud( p * 37.0 ) * 0.5, wet = smoothstep( 0.42, 0.72, cloud( p * 0.32 + 3.0 ) * 0.7 + cloud( p * 1.1 ) * 0.3 );
+      vec3 paint = vec3( 0.21, 0.215, 0.235 ) * ( 0.7 + 0.42 * fine ) * ( 0.86 + 0.28 * hash( floor( slab ) ) ) * ( 1.0 - 0.65 * gap ); float oil = smoothstep( 0.62, 0.8, cloud( p * 0.55 + 31.0 ) ) * 0.4; paint *= 1.0 - oil * main0;
+      float worn = ( 0.5 + 0.5 * smoothstep( 0.28, 0.55, fine ) ) * main0;
+      // the edge in warning colours
+      vec2 rim = min( p - vec2( ${APRON.x0.toFixed(1)}, ${APRON.z0.toFixed(1)} ), vec2( ${APRON.x1.toFixed(1)}, ${APRON.z1.toFixed(1)} ) - p ); float inner = min( rim.x, rim.y ); paint = mix( paint, fract( ( p.x + p.y ) * 0.9 ) < 0.5 ? vec3( 0.85, 0.53, 0.03 ) : vec3( 0.03 ), step( 0.25, inner ) * step( inner, 0.62 ) * worn );
+      // ring to land on
+      vec2 q = p - vec2( ${CIRCLE.x.toFixed(1)}, ${CIRCLE.z.toFixed(1)} ); float r = length( q ), a = atan( q.y, q.x ) / 6.28318, mark = max( band( r - ${CIRCLE.r.toFixed(1)}, 0.16 ), band( r - 5.9, 0.07 ) * step( 0.4, fract( a * 24.0 ) ) ); vec2 h = abs( q ); float sign0 = max( step( abs( h.x - 1.55 ), 0.32 ) * step( h.y, 2.3 ), step( h.x, 1.55 ) * step( h.y, 0.32 ) ); paint = mix( paint, vec3( 0.82 ), max( mark, sign0 ) * worn );
+      float turn = fract( a - uTime * 0.11 * ( 1.0 - uStill ) ), lamp = band( r - 7.45, 0.1 ) * ( 1.0 - smoothstep( 0.2, 0.5, abs( fract( a * 32.0 ) - 0.5 ) * 2.0 ) ) * ( 0.35 + 1.9 * pow( max( 0.0, 1.0 - turn ), 5.0 ) );
+      // lines of light: to the centre, the pump, the workshop, the ring and the way in from the south
+      vec2 w = way( p, vec2( 15.5, 1.5 ), vec2( 31.0, -0.6 ) ), b = way( p, vec2( 17.5, 1.5 ), vec2( 21.8, -6.0 ) ); w = b.x < w.x ? b : w; b = way( p, vec2( 23.0, 0.48 ), vec2( 25.0, 15.5 ) ); w = b.x < w.x ? b : w; b = way( p, vec2( 31.0, -0.6 ), vec2( 41.0, 13.0 ) ); w = b.x < w.x ? b : w; b = way( p, vec2( 41.0, 13.0 ), vec2( 44.5, 24.0 ) ); w = b.x < w.x ? b : w; b = way( p, vec2( 33.0, 38.0 ), vec2( 31.5, 31.0 ) ); w = b.x < w.x ? b : w;
+      float run = pow( max( 0.0, fract( w.y * 0.16 - uTime * 0.5 * ( 1.0 - uStill ) ) ), 4.0 ), lead = ( band( w.x, 0.05 ) * ( 0.5 + 2.2 * run ) + 0.1 * ( 1.0 - smoothstep( 0.0, 0.55, w.x ) ) ) * step( 0.7, inner );
+      vec3 c = shine( paint, 0.0, mix( 0.78, 0.1, wet * top ), 1.0 - 0.5 * gap, n, to );
+      float edge = ( 1.0 - top ) * step( level, ${APRON.steps}.0 ) * ( 1.0 - smoothstep( 0.12, 0.3, abs( fract( level ) - 0.2 ) ) ); c += mix( vec3( 0.05, 0.75, 1.0 ), vec3( 1.0, 0.18, 0.62 ), clamp( floor( level ) / 4.0, 0.0, 1.0 ) ) * edge * ( 0.5 + 0.9 * ( 0.5 + 0.5 * sin( ( p.x + p.y ) * 1.3 - uTime * 2.4 * ( 1.0 - uStill ) + floor( level ) ) ) );
+      c += ( vec3( 0.06, 0.75, 1.0 ) * lead * 1.5 + mix( vec3( 1.0, 0.18, 0.6 ), vec3( 0.1, 0.9, 1.0 ), turn ) * lamp * 1.8 ) * main0; gl_FragColor = vec4( c, 1.0 );
       #include <fog_fragment>
     }`,
 }));
