@@ -71,9 +71,9 @@ export const rocketLook = (d: Disposer, s: Shared, state: Site, [colour, slope, 
       float joint = ( 1.0 - smoothstep( 0.004, 0.014, min( e.x, e.y ) ) ) * near, rivet = ( 1.0 - smoothstep( 0.008, 0.014, length( vec2( min( e.x, e.y ) - 0.05, ( fract( ( e.x < e.y ? vP.y : a * 0.7 ) * 8.0 ) - 0.5 ) / 8.0 ) ) ) ) * near;
       skin *= 1.0 - 0.45 * joint + 0.1 * rivet; skin *= 0.6 * mix( 0.55, 1.0, smoothstep( 0.5, 6.0, vP.y ) ) * ( 0.86 + 0.14 * sin( a * 19.0 + sin( vP.y * 0.9 ) ) * sin( vP.y * 0.37 + a * 3.0 ) );
       vec3 c = shine( skin, orm.b, clamp( orm.g * 0.85, 0.12, 1.0 ), 1.0 - 0.5 * joint, n, to );
-      float edge = uUp < 32.5 && length( vP.xz ) < 1.96 ? uUp - vP.y : 9.0; c += vec3( 1.0, 0.45, 0.1 ) * ( 0.15 + 2.2 * uWeld ) * smoothstep( 0.35, 0.0, edge );
+      float edge = uUp < 32.5 && length( vP.xz ) < 1.96 ? uUp - vP.y : 9.0; c += vec3( 1.0, 0.45, 0.1 ) * ( 0.15 + 2.2 * uWeld ) * ( 1.0 - smoothstep( 0.0, 0.35, edge ) );
       // lines of light around the tip and the tanks, and the windows
-      float line = smoothstep( 0.05, 0.0, abs( vP.y - 24.4 ) ) + smoothstep( 0.05, 0.0, abs( vP.y - 19.2 ) ); c += vec3( 0.1, 0.8, 1.0 ) * line * ( 1.1 + 0.5 * sin( uTime * 2.2 ) * ( 1.0 - uStill ) );
+      float line = ( 1.0 - smoothstep( 0.0, 0.05, abs( vP.y - 24.4 ) ) ) + ( 1.0 - smoothstep( 0.0, 0.05, abs( vP.y - 19.2 ) ) ); c += vec3( 0.1, 0.8, 1.0 ) * line * ( 1.1 + 0.5 * sin( uTime * 2.2 ) * ( 1.0 - uStill ) );
       gl_FragColor = vec4( c, 1.0 );
       #include <fog_fragment>
     }`,
@@ -83,8 +83,8 @@ export const ghostLook = (d: Disposer, s: Shared, state: Site, foot: { value: Ve
   uniforms: { ...common(s, state), uFoot: foot }, transparent: true, depthWrite: false, blending: AdditiveBlending, fog: false, defines: { GHOST: 1 }, vertexShader: VERTEX.replace('#include <fog_pars_vertex>', '').replace('#include <fog_vertex>', ''),
   fragmentShader: /* glsl */`uniform float uTime, uStill, uUp, uSide; varying vec3 vN, vP, vSpot; ${BUILT}
     void main() {
-      if ( built() ) discard; vec3 n = normalize( vN ), to = normalize( cameraPosition - vSpot ); float rim = pow( 1.0 - abs( dot( n, to ) ), 2.0 ), t = uTime * ( 1.0 - uStill );
-      float lines = smoothstep( 0.75, 1.0, sin( vP.y * 20.0 - t * 3.0 ) ) * ( 1.0 - smoothstep( 0.05, 0.25, fwidth( vP.y ) ) ), ribs = smoothstep( 0.94, 1.0, cos( atan( vP.z, vP.x ) * 12.0 ) ), sweep = smoothstep( 1.4, 0.0, abs( vP.y - mod( t * 7.0, 44.0 ) ) );
+      if ( built() ) discard; vec3 n = normalize( vN ), to = normalize( cameraPosition - vSpot ); float rim = pow( max( 0.0, 1.0 - abs( dot( n, to ) ) ), 2.0 ), t = uTime * ( 1.0 - uStill );
+      float lines = smoothstep( 0.75, 1.0, sin( vP.y * 20.0 - t * 3.0 ) ) * ( 1.0 - smoothstep( 0.05, 0.25, fwidth( vP.y ) ) ), ribs = smoothstep( 0.94, 1.0, cos( atan( vP.z, vP.x ) * 12.0 ) ), sweep = ( 1.0 - smoothstep( 0.0, 1.4, abs( vP.y - mod( t * 7.0, 44.0 ) ) ) );
       gl_FragColor = vec4( vec3( 0.06, 0.6, 1.0 ) * ( 0.05 + 0.8 * rim + 0.14 * lines + 0.2 * ribs + 0.45 * sweep ), 1.0 );
     }`,
 }));
@@ -110,8 +110,8 @@ export const towerLook = (d: Disposer, s: Shared, state: Site, foot: { value: Ve
       if ( deck && abs( n.y ) < 0.5 ) { float side = abs( n.x ) > abs( n.z ) ? vP.z : vP.x; vec2 g = vec2( side / 1.45, vP.y / 0.8 ); g = min( fract( g ), 1.0 - fract( g ) ); paint *= 0.55 + 0.45 * smoothstep( 0.0, 0.03, min( g.x, g.y ) ); if ( vP.y > 3.75 && vP.y < 4.2 ) paint = fract( ( side + vP.y ) * 1.1 ) < 0.5 ? vec3( 0.95, 0.62, 0.03 ) : vec3( 0.03 ); }
       paint = mix( paint * ( 0.75 + 0.35 * fine ), vec3( 0.2, 0.085, 0.035 ) * ( 0.6 + fine ), rust * 0.75 );
       vec3 c = shine( paint, mix( 0.35, 0.0, rust ), mix( 0.38, 0.85, rust ) - 0.1 * fine, 1.0, n, to );
-      float corner = step( 9.0, vP.y ) * step( ${(TOWER.half * 0.29).toFixed(2)}, abs( vP.z ) ) * step( abs( vP.z ), 2.6 ), climb = fract( vP.y / 9.0 - uTime * 0.45 * ( 1.0 - uStill ) ), lamp = smoothstep( 0.1, 0.0, abs( fract( vP.y / 3.06 ) - 0.5 ) );
-      c += mix( vec3( 0.05, 0.75, 1.0 ), vec3( 1.0, 0.2, 0.7 ), smoothstep( 10.0, 42.0, vP.y ) ) * corner * lamp * ( 0.35 + 2.0 * pow( climb, 6.0 ) );
+      float corner = step( 9.0, vP.y ) * step( ${(TOWER.half * 0.29).toFixed(2)}, abs( vP.z ) ) * step( abs( vP.z ), 2.6 ), climb = fract( vP.y / 9.0 - uTime * 0.45 * ( 1.0 - uStill ) ), lamp = ( 1.0 - smoothstep( 0.0, 0.1, abs( fract( vP.y / 3.06 ) - 0.5 ) ) );
+      c += mix( vec3( 0.05, 0.75, 1.0 ), vec3( 1.0, 0.2, 0.7 ), smoothstep( 10.0, 42.0, vP.y ) ) * corner * lamp * ( 0.35 + 2.0 * pow( max( 0.0, climb ), 6.0 ) );
       gl_FragColor = vec4( c, 1.0 );
       #include <fog_fragment>
     }`,
@@ -127,12 +127,12 @@ export const padLook = (d: Disposer, s: Shared, state: Site, foot: { value: Vect
       float ring = floor( r / 2.2 ), many = max( 6.0, floor( ring * 7.0 ) ); vec2 cell = vec2( fract( a * many + ring * 0.5 ), fract( r / 2.2 ) ), e = min( cell, 1.0 - cell ) * vec2( 6.28 * r / many, 2.2 ); float gap = ( 1.0 - smoothstep( 0.012, 0.03, min( e.x, e.y ) ) ) * top;
       float fine = cloud( vP.xz * 9.0 + vP.y * 7.0 ) * 0.5 + cloud( vP.xz * 37.0 ) * 0.5, wet = smoothstep( 0.35, 0.7, cloud( vP.xz * 0.55 + 7.0 ) );
       vec3 paint = vec3( 0.25, 0.255, 0.27 ) * ( 0.72 + 0.4 * fine ) * ( 0.9 + 0.2 * hash( vec2( ring, floor( a * many + ring * 0.5 ) ) ) ) * ( 1.0 - 0.7 * gap );
-      float scorch = smoothstep( 11.0, 3.0, length( vAt.xz ) + 3.0 * cloud( vP.xz * 1.3 ) ); paint *= 1.0 - 0.6 * scorch * top;
+      float scorch = ( 1.0 - smoothstep( 3.0, 11.0, length( vAt.xz ) + 3.0 * cloud( vP.xz * 1.3 ) ) ); paint *= 1.0 - 0.6 * scorch * top;
       // a ring in warning colours and a white one, worn off by feet
-      float worn = 0.55 + 0.45 * smoothstep( 0.3, 0.55, fine ), band = step( 11.7, r ) * step( r, 12.25 ) * top * step( ${(PAD.top - 0.05).toFixed(2)}, vP.y ), thin = smoothstep( 0.05, 0.03, abs( r - 11.35 ) ) * top; paint = mix( paint, fract( a * 72.0 + r * 0.4 ) < 0.5 ? vec3( 0.9, 0.56, 0.03 ) : vec3( 0.035 ), band * worn ); paint = mix( paint, vec3( 0.8 ), thin * worn );
+      float worn = 0.55 + 0.45 * smoothstep( 0.3, 0.55, fine ), band = step( 11.7, r ) * step( r, 12.25 ) * top * step( ${(PAD.top - 0.05).toFixed(2)}, vP.y ), thin = ( 1.0 - smoothstep( 0.03, 0.05, abs( r - 11.35 ) ) ) * top; paint = mix( paint, fract( a * 72.0 + r * 0.4 ) < 0.5 ? vec3( 0.9, 0.56, 0.03 ) : vec3( 0.035 ), band * worn ); paint = mix( paint, vec3( 0.8 ), thin * worn );
       vec3 c = shine( paint, 0.0, mix( 0.8, 0.12, wet * top ), 1.0 - 0.5 * gap, n, to );
       // the edge of each step: its height says which one it is
-      float y = ( ${PAD.top.toFixed(2)} - vP.y ) / ${PAD.rise.toFixed(2)}, edge = ( 1.0 - top ) * step( y, ${PAD.steps}.0 ) * smoothstep( 0.3, 0.12, abs( fract( y ) - 0.2 ) ), run = 0.55 + 0.45 * sin( a * 50.0 - uTime * 2.4 * ( 1.0 - uStill ) + floor( y ) * 0.9 );
+      float y = ( ${PAD.top.toFixed(2)} - vP.y ) / ${PAD.rise.toFixed(2)}, edge = ( 1.0 - top ) * step( y, ${PAD.steps}.0 ) * ( 1.0 - smoothstep( 0.12, 0.3, abs( fract( y ) - 0.2 ) ) ), run = 0.55 + 0.45 * sin( a * 50.0 - uTime * 2.4 * ( 1.0 - uStill ) + floor( y ) * 0.9 );
       c += mix( vec3( 0.05, 0.75, 1.0 ), vec3( 1.0, 0.18, 0.62 ), floor( y ) / ${PAD.steps - 1}.0 ) * edge * ( 0.4 + 1.1 * run );
       gl_FragColor = vec4( c, 1.0 );
       #include <fog_fragment>
@@ -146,7 +146,7 @@ export const jetLook = (d: Disposer, time: { value: number }, state: Pick<Site, 
   fragmentShader: /* glsl */`uniform float uTime, uFire; uniform vec3 uHue; varying vec3 vP, vN, vTo;
     void main() {
       float k = - vP.y, a = atan( vP.z, vP.x ), face = abs( dot( normalize( vN ), normalize( vTo ) ) ), lick = 0.72 + 0.28 * sin( a * 5.0 + k * 22.0 - uTime * 46.0 ) * sin( a * 3.0 - k * 9.0 + uTime * 31.0 );
-      float knot = 0.75 + 0.5 * pow( 0.5 + 0.5 * cos( k * 40.0 - uTime * 3.0 ), 3.0 ) * ( 1.0 - k ), fade = pow( max( 0.0, 1.0 - k ), 1.4 ) * smoothstep( 0.0, 0.5, face );
-      gl_FragColor = vec4( mix( uHue, vec3( 1.0, 0.9, 0.75 ), pow( 1.0 - k, 3.0 ) ) * fade * lick * knot * uFire * 1.6, 1.0 );
+      float knot = 0.75 + 0.5 * pow( max( 0.0, 0.5 + 0.5 * cos( k * 40.0 - uTime * 3.0 ) ), 3.0 ) * ( 1.0 - k ), fade = pow( max( 0.0, 1.0 - k ), 1.4 ) * smoothstep( 0.0, 0.5, face );
+      gl_FragColor = vec4( mix( uHue, vec3( 1.0, 0.9, 0.75 ), pow( max( 0.0, 1.0 - k ), 3.0 ) ) * fade * lick * knot * uFire * 1.6, 1.0 );
     }`,
 }));

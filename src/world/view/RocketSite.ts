@@ -28,7 +28,7 @@ function smoke(kit: Kit, state: { uFire: { value: number } }): { mesh: Mesh; t: 
         float age = uT - aSeed.w, a = aSeed.x * 6.2832, k = 1.0 - exp( - max( 0.0, age ) * 0.9 ); vAge = age; vQ = uv * 2.0 - 1.0; vOdd = aSeed.y; vec3 p = vec3( cos( a ), 0.0, sin( a ) ) * ( 2.5 + ( 15.0 + 14.0 * aSeed.y ) * k ); p.y = 1.0 + age * ( 0.5 + 1.3 * aSeed.z ); vLow = p.y;
         vec4 e = modelViewMatrix * vec4( p, 1.0 ); float s = age < 0.0 || age > 9.0 ? 0.0 : 2.5 + 7.5 * k, c = cos( a + age * 0.3 ), w = sin( a + age * 0.3 ); e.xy += mat2( c, w, - w, c ) * position.xy * s; gl_Position = projectionMatrix * e; }`,
     fragmentShader: /* glsl */`uniform float uFire; varying vec2 vQ; varying float vAge, vLow, vOdd;
-      void main() { float r = length( vQ ), lump = 0.75 + 0.25 * sin( vQ.x * 7.0 + vOdd * 30.0 ) * sin( vQ.y * 6.0 - vOdd * 20.0 ), a = smoothstep( 1.0, 0.15, r / lump ) * 0.5 * smoothstep( 0.0, 0.25, vAge ) * smoothstep( 9.0, 3.5, vAge ); if ( a < 0.004 ) discard;
+      void main() { float r = length( vQ ), lump = 0.75 + 0.25 * sin( vQ.x * 7.0 + vOdd * 30.0 ) * sin( vQ.y * 6.0 - vOdd * 20.0 ), a = ( 1.0 - smoothstep( 0.15, 1.0, r / lump ) ) * 0.5 * smoothstep( 0.0, 0.25, vAge ) * ( 1.0 - smoothstep( 3.5, 9.0, vAge ) ); if ( a < 0.004 ) discard;
         gl_FragColor = vec4( mix( vec3( 0.2, 0.21, 0.27 ), vec3( 0.42, 0.4, 0.5 ), 0.5 + 0.5 * vQ.y ) + vec3( 1.0, 0.45, 0.14 ) * uFire * exp( - vLow * 0.25 - vAge * 0.5 ) * 1.4, a ); }`,
   }))); q.dispose(); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 3; return { mesh, t };
 }
