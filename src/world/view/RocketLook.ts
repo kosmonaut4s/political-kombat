@@ -153,14 +153,18 @@ export const towerLook = (d: Disposer, s: Shared, state: Site, foot: { value: Ve
     float cloud( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( mix( hash( i ), hash( i + vec3( 1, 0, 0 ) ), f.x ), mix( hash( i + vec3( 0, 1, 0 ) ), hash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( hash( i + vec3( 0, 0, 1 ) ), hash( i + vec3( 1, 0, 1 ) ), f.x ), mix( hash( i + vec3( 0, 1, 1 ) ), hash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
     void main() {
       vec3 n = normalize( vN ), q = normalize( cross( dFdx( vSpot ), dFdy( vSpot ) ) ), to = normalize( cameraPosition - vSpot ); if ( dot( n, to ) < 0.0 ) n = - n;
-      float old = cloud( vP * vec3( 1.7, 0.5, 1.7 ) ) * 0.6 + cloud( vP * 6.0 ) * 0.4, rust = smoothstep( 0.62, 0.8, old ), fine = cloud( vP * 31.0 );
-      bool deck = vP.y < ${TOWER.deck.toFixed(1)} + 0.15; vec3 paint = deck ? vec3( 0.2, 0.22, 0.25 ) : mix( vec3( 0.4, 0.42, 0.45 ), vec3( 0.85, 0.24, 0.07 ), step( 0.5, fract( vP.y / 12.24 - 0.35 ) ) );
+      float old = cloud( vP * vec3( 1.7, 0.5, 1.7 ) ) * 0.6 + cloud( vP * 6.0 ) * 0.4, rust = smoothstep( 0.68, 0.84, old ), fine = cloud( vP * 31.0 );
+      bool deck = vP.y < ${TOWER.deck.toFixed(1)} + 0.15; float red = step( 0.5, fract( vP.y / 12.24 - 0.35 ) ); vec3 paint = deck ? vec3( 0.085, 0.095, 0.12 ) : mix( vec3( 0.1, 0.11, 0.145 ), vec3( 0.62, 0.1, 0.05 ), red );
+      // sheets with seams and rows of bolts
+      vec2 sheet = vec2( abs( n.x ) > abs( n.z ) ? vP.z : vP.x, vP.y ) / vec2( 0.9, 1.02 ), edge = min( fract( sheet ), 1.0 - fract( sheet ) ), nut = fract( sheet * vec2( 9.0, 9.0 ) ) - 0.5; float seam = 1.0 - smoothstep( 0.0, 0.025, min( edge.x, edge.y ) ), bolt = ( 1.0 - smoothstep( 0.16, 0.26, length( nut ) ) ) * step( min( edge.x, edge.y ), 0.11 ); paint *= ( 1.0 - 0.6 * seam ) * ( 1.0 + 0.9 * bolt ) * ( 0.82 + 0.36 * hash( vec3( floor( sheet ), 3.0 ) ) );
       // plates of the deck, and a band in black and yellow around its edge
       if ( deck && abs( n.y ) < 0.5 ) { float side = abs( n.x ) > abs( n.z ) ? vP.z : vP.x; vec2 g = vec2( side / 1.45, vP.y / 0.8 ); g = min( fract( g ), 1.0 - fract( g ) ); paint *= 0.55 + 0.45 * smoothstep( 0.0, 0.03, min( g.x, g.y ) ); if ( vP.y > 3.75 && vP.y < 4.2 ) paint = fract( ( side + vP.y ) * 1.1 ) < 0.5 ? vec3( 0.95, 0.62, 0.03 ) : vec3( 0.03 ); }
       paint = mix( paint * ( 0.75 + 0.35 * fine ), vec3( 0.2, 0.085, 0.035 ) * ( 0.6 + fine ), rust * 0.75 );
       vec3 c = shine( paint, mix( 0.35, 0.0, rust ), mix( 0.38, 0.85, rust ) - 0.1 * fine, 1.0, n, to );
       float corner = step( 9.0, vP.y ) * step( ${(TOWER.half * 0.29).toFixed(2)}, abs( vP.z ) ) * step( abs( vP.z ), 2.6 ), climb = fract( vP.y / 9.0 - uTime * 0.45 * ( 1.0 - uStill ) ), lamp = ( 1.0 - smoothstep( 0.0, 0.1, abs( fract( vP.y / 3.06 ) - 0.5 ) ) );
-      c += mix( vec3( 0.05, 0.75, 1.0 ), vec3( 1.0, 0.2, 0.7 ), smoothstep( 10.0, 42.0, vP.y ) ) * corner * lamp * ( 0.35 + 2.0 * pow( max( 0.0, climb ), 6.0 ) );
+      c += mix( vec3( 0.05, 0.75, 1.0 ), vec3( 1.0, 0.2, 0.7 ), smoothstep( 10.0, 42.0, vP.y ) ) * corner * lamp * ( 0.6 + 2.6 * pow( max( 0.0, climb ), 6.0 ) );
+      // a line of light at the edge of every floor and around the deck
+      if ( abs( n.y ) < 0.5 ) { float floor1 = deck ? 1.0 - smoothstep( 0.02, 0.05, abs( vP.y - 4.3 ) ) : ( 1.0 - smoothstep( 0.02, 0.05, abs( fract( vP.y / 3.06 ) - 0.5 ) * 3.06 ) ) * step( 2.2, max( abs( vP.x ), abs( vP.z ) ) ); c += mix( vec3( 0.05, 0.7, 1.0 ), vec3( 1.0, 0.15, 0.6 ), 0.5 + 0.5 * sin( vP.y * 0.16 + sheet.x * 0.25 - uTime * ( 1.0 - uStill ) ) ) * floor1 * 1.3; }
       gl_FragColor = vec4( c, 1.0 );
       #include <fog_fragment>
     }`,

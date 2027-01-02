@@ -102,12 +102,32 @@ def behind(name):
     return k
 nc, nn, nm = behind('Base Color'), behind('Normal'), behind('Roughness'); c, b, r = (grid(k.image, n) for k in (nc, nn, nm)); R, G, B = c[..., 0], c[..., 1], c[..., 2]
 line = np.clip((R - 1.35 * np.maximum(G, .05) - .08) * 7, 0, 1) * (R > B * 1.5); glass = np.clip((B - 1.25 * R - .08) * 6, 0, 1) * (B > .3); dark = (1 - line) * (1 - glass)
-weave, worn = scan('Fabric004', 'Displacement', 16, n), scan('PaintedMetal002', 'Roughness', 4, n)[..., 0]; wn = scan('Fabric004', 'NormalGL', 16, n); lum = c[..., :3].mean(2)
+weave, worn = scan('Fabric004', 'Displacement', 16, n), scan('PaintedMetal002', 'Roughness', 4, n)[..., 0]; wn = scan('Fabric004', 'NormalGL', 16, n); # where on the body each point of the picture lies, so that it can be painted from outside
+me.data.calc_loop_triangles(); k = len(me.data.loop_triangles); tri = np.empty(k * 3, np.int32); me.data.loop_triangles.foreach_get('loops', tri); own = np.empty(len(me.data.loops), np.int32); me.data.loops.foreach_get('vertex_index', own); tuv = np.empty(len(own) * 2, np.float32); me.data.uv_layers[0].data.foreach_get('uv', tuv); tuv = tuv.reshape(-1, 2) % 1.0001; spot = np.zeros((n, n, 3), np.float32)
+for a in tri.reshape(-1, 3):
+    q = tuv[a] * n - .5; lo, hi = np.maximum(np.floor(q.min(0)).astype(int) - 2, 0), np.minimum(np.ceil(q.max(0)).astype(int) + 3, n); d = np.linalg.det(np.array((q[1] - q[0], q[2] - q[0])))
+    if abs(d) < 1e-9 or (hi - lo).max() > 400: continue
+    X, Y = np.meshgrid(np.arange(lo[0], hi[0]), np.arange(lo[1], hi[1])); w1 = ((X - q[0, 0]) * (q[2, 1] - q[0, 1]) - (Y - q[0, 1]) * (q[2, 0] - q[0, 0])) / d; w2 = ((q[1, 0] - q[0, 0]) * (Y - q[0, 1]) - (q[1, 1] - q[0, 1]) * (X - q[0, 0])) / d; m = 2.5 / max(1., abs(d) ** .5); ok = (w1 > -m) & (w2 > -m) & (w1 + w2 < 1 + m); p3 = v[own[a]] / H; cell = spot[lo[1]:hi[1], lo[0]:hi[0]]; cell[ok] = (p3[0] + w1[..., None] * (p3[1] - p3[0]) + w2[..., None] * (p3[2] - p3[0]))[ok]
+PX, PY, PZ = spot[..., 0], spot[..., 1], spot[..., 2]; AX = np.abs(PX); front = PY < -.01; rear = PY > .01; arms = (AX > .125) & (PZ < .79) & (PZ > .4); legs = (PZ < .5) & ~arms
+def stroke(x, w, soft=.0008): return np.clip((w - np.abs(x)) / soft + .5, 0, 1)
+lum = c[..., :3].mean(2)
 for _ in range(3): lum = (lum + np.roll(lum, 2, 0) + np.roll(lum, -2, 0) + np.roll(lum, 2, 1) + np.roll(lum, -2, 1)) / 5
 print('LUM', np.percentile(lum, [5, 25, 50, 75, 90]).round(3)); plate = np.clip((lum - .15) / .06, 0, 1)[..., None]; c[..., :3] = c[..., :3] * (1 - plate) + np.clip(c[..., :3].mean(2, keepdims=True) * 2.6 + .12, 0, .84) * np.array((.97, .98, 1.)) * plate; weave = weave * (1 - plate) + .5 * plate; wn = wn * (1 - plate) + .5 * plate
+# panels in graphite, seams, the band of the country on the arm, and a cross in a circle as on every ballot
+P = plate[..., 0]; grey = np.clip(arms * (PZ < .635) + legs * (PZ < .175) + legs * rear * (PZ > .2) * (PZ < .27) + (PZ > .86) * (stroke(PX, .016) + (AX > .052) * (PZ < .93)) + (PZ < .6) * (PZ > .5) * ~arms + (PZ > .62) * (PZ < .7) * ~arms * rear, 0, 1) * P
+c[..., :3] = c[..., :3] * (1 - grey[..., None]) + c[..., :3] * np.array((.2, .21, .25)) * grey[..., None]
+seam = np.zeros_like(P)
+for z, where in ((.752, ~arms), (.715, ~arms), (.683, ~arms), (.44, legs), (.405, legs), (.36, legs), (.235, legs), (.135, legs), (.105, legs), (.72, arms), (.6, arms), (.575, arms), (.905, PZ > .86), (.955, PZ > .86)): seam = np.maximum(seam, stroke(PZ - z, .0011) * where)
+for x, where in ((.03, (PZ > .87) & rear), (.045, (PZ > .68) & (PZ < .8)), (.085, (PZ > .68) & (PZ < .8)), (.065, legs & (PZ > .3)), (.11, legs & (PZ > .3)), (.095, legs & (PZ < .27))): seam = np.maximum(seam, stroke(AX - x, .0011) * where)
+bolt = np.clip(1.6 - np.hypot((PZ * 62) % 1 - .5, ((AX + PY) * 62) % 1 - .5) / .09, 0, 1) * ((PZ * 62 % 4 < 1) & ((AX + PY) * 62 % 3 < 1)); seam = np.clip(seam + bolt * .8, 0, 1) * P; c[..., :3] *= (1 - .8 * seam)[..., None]
+for i, k in enumerate(((.03, .03, .035), (.75, .03, .04), (.95, .62, .08))): m = (stroke(PZ - (.742 - .013 * i), .0065) * (PX > .12) * P)[..., None]; c[..., :3] = c[..., :3] * (1 - m) + np.array(k) * m
+def ballot(x, z, r, where):
+    a, b2 = (PX - x) / r, (PZ - z) / r; o = np.hypot(a, b2); return stroke(o, 1.25, .08) * where, stroke(o - 1, .1, .06) * where, np.maximum(stroke((a - b2) * .707, .13, .06), stroke((a + b2) * .707, .13, .06)) * (o < .78) * where
+signs = [ballot(.058, .757, .0155, front & ~arms), ballot(-.15, .745, .016, arms & (PX < 0)), ballot(0, .925, .024, rear & (PZ > .86))]; disc, hoop, cross = (np.max([k[i] for k in signs], 0) for i in range(3)); c[..., :3] = c[..., :3] * (1 - disc[..., None]) + np.array((.03, .03, .045)) * disc[..., None]
+neon = np.max([stroke(AX - .019, .0016) * (PZ > .88) * ~front, stroke(PZ - .595, .002) * arms * P, stroke(PZ - .182, .002) * legs * P, stroke(AX - .098, .0016) * legs * rear * (PZ < .17) * (PZ > .07), stroke(AX - .09, .0016) * legs * rear * (PZ > .34) * (PZ < .47)], 0) * (1 - glass); weave = np.where(grey[..., None] > .5, scan('Fabric004', 'Displacement', 16, n), weave)
 base = c[..., :3] * (.72 + .56 * weave) * (.8 + .5 * worn[..., None]) * 1.25; scratch = np.clip((worn - worn.mean() - .09) * 9, 0, 1)[..., None] * .22; base = base * (1 - scratch) + np.array((.5, .51, .55)) * scratch
 c[..., :3] = np.clip(base * dark[..., None] + np.array((1., .3, .06)) * line[..., None] + np.array((.02, .1, .16)) * glass[..., None], 0, 1); b[..., :2] = np.clip(b[..., :2] + (wn[..., :2] - .5) * .3 * dark[..., None], 0, 1); r[..., 1] = np.clip((r[..., 1] * .85 + (worn - worn.mean()) * .5) * dark + .4 * line + .06 * glass, .05, 1); r[..., 2] = r[..., 2] * (1 - glass) * (1 - .8 * plate[..., 0])
-e = np.array((1., .16, .02)) * line[..., None] + np.array((.0, .3, .5)) * glass[..., None] * .5
+e = np.array((1., .16, .02)) * line[..., None] + np.array((.0, .3, .5)) * glass[..., None] * .5 + np.array((.02, .55, 1.)) * np.maximum(neon, hoop)[..., None] + np.array((1., .05, .12)) * cross[..., None]
 for k, a, srgb in ((nc, c, True), (nn, b, False), (nm, r, False)): k.image = image(k.name, a, srgb)
 glowing = N.new('ShaderNodeTexImage'); glowing.image = image('suit_glow', e, True); L.new(glowing.outputs[0], main.inputs['Emission Color']); main.inputs['Emission Strength'].default_value = 2.6
 # what it breathes from: built with the same tools and surfaces as the rocket; it hangs on the upper back and moves with it

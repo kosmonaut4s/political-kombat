@@ -293,7 +293,7 @@ export function WorldScreen() {
   useEffect(() => {
     let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, guests: Guests | null = null, fellows: Others | null = null, nobody = () => {}, picked: string | undefined, /** where one would fight whoever has been asked */ stage: Spot | null = null, /** the money for something to eat is on its way */ paying = false, eggs: Eggs | null = null;
     const { avatar, chosen } = useStoryAvatar.getState(), first = !test && !chosen;
-    space.on = !test && useRocket.getState().suited;
+    space.on = !test && (useRocket.getState().suited || !!landed0);
     const hero = first ? new Promise<CharacterConfig>((yes, no) => { answer.current = (id) => { picked = id; yes(avatarConfig({ ...avatar, hero: id })); }; nobody = () => no(new Error('Niemand da')); }) : avatarConfig(avatar);
     // the film in front of the city does not just flash by
     const least = new Promise((yes) => setTimeout(yes, LEAST)), life = test ? null : useLife.getState().load();
@@ -563,7 +563,7 @@ export function WorldScreen() {
         if (!test) { s.listen(false); await s.gather((n) => { loaded.current = SETTLED + (1 - SETTLED) * n; }, () => gone); if (gone) return; if (!covered.current) s.listen(true); }
         setFull(true);
         const { arrived, beaten: all, finale, mark } = useScenes.getState();
-        if (landed0) play({ ...ARRIVING, live: (t) => site.current?.play(t, true) }, PORT_SPOT, () => { site.current?.play(null); useRocket.getState().mark({ flights: useRocket.getState().flights + 1 }); setNote(useRocket.getState().built < PARTS.length ? 'Gelandet. Das Amt hat Deine Rakete sofort zerlegt: Die Plakette fehlt. Für den Rückflug baust Du hier eine neue. Geh ans Startpult.' : 'Willkommen zurück in Berlin. Die Rakete steht wieder auf ihrem Platz.'); });
+        if (landed0) play({ ...ARRIVING, live: (t) => site.current?.play(t, true) }, PORT_SPOT, () => { site.current?.play(null); useRocket.getState().mark({ flights: useRocket.getState().flights + 1 }); if (!useRocket.getState().suited) void undress.current(false); setNote(useRocket.getState().built < PARTS.length ? 'Gelandet. Das Amt hat Deine Rakete sofort zerlegt: Die Plakette fehlt. Für den Rückflug baust Du hier eine neue. Geh ans Startpult.' : 'Willkommen zurück in Berlin. Die Rakete steht wieder auf ihrem Platz.'); });
         else if (!arrived) play(ARRIVAL, ARRIVAL_SPOT, (seen) => { if (seen) mark({ arrived: true }); setNote(GOAL); });
         // whoever closed the page or opened the map right after the last win still gets it
         else if (!finale && filmed() && all.length === RIVALS.length) play(FINALE, FINALE_SPOT, (seen) => { if (seen) mark({ finale: true }); });
@@ -829,7 +829,7 @@ export function WorldScreen() {
   const navi = useNavi(ready, atlas, useCallback((place: string) => setNote(tr('Du bist da: {place}', { place: tr(place) })), []));
   /** what somebody is doing leads there */
   const target = () => { if (!ready) return null; const { x, z } = ready.mover, j = errand?.job; return j ? j.leads(x, z) : way ?? leads(x, z) ?? tale.tale?.goal ?? null; };
-  const aims = useRef(target); useEffect(() => { aims.current = target; });
+  const undress = useRef(async (_on: boolean) => {}), aims = useRef(target); useEffect(() => { aims.current = target; });
   // what the line of light in the kerb says
   useEffect(() => {
     if (!ready || !navi) return;
@@ -863,7 +863,7 @@ export function WorldScreen() {
   /** At the desk of the space port: a part goes in, somebody is led to where one lies, puts the suit on, or leaves Berlin. */
   const install = (p: Part) => { const r = useRocket.getState(), step = next(r); if (step.do !== 'build' || step.part !== p) return; r.mark({ built: r.built + 1 }); setDock(false); site.current?.install(); audio.play('land'); window.setTimeout(() => audio.play('hitEnergy'), 500); window.setTimeout(() => audio.play('combo'), 3200); setNote(tr('{part} eingebaut. {n} von {all} Teilen.', { part: tr(p.name), n: r.built + 1, all: PARTS.length })); };
   const seek = (p: Part) => { if (!ready || !('find' in p.how)) return; const [x, z] = p.how.find, a = p.id.length * 1.7; setDock(false); setNote(p.hint); navi?.start({ name: `${tr('Suchgebiet')}: ${tr(p.name)}`, x: x + Math.sin(a) * 30, z: z + Math.cos(a) * 30 }, ready.mover.x, ready.mover.z); };
-  const suitUp = async (on: boolean) => { if (!ready) return; space.on = on; const there = await ready.dress(avatarConfig(useStoryAvatar.getState().avatar)).catch(() => false); if (!there) { space.on = !on; return; } useRocket.getState().mark({ suited: on }); audio.play('whoosh'); };
+  const suitUp = async (on: boolean) => { if (!ready) return; space.on = on; const there = await ready.dress(avatarConfig(useStoryAvatar.getState().avatar)).catch(() => false); if (!there) { space.on = !on; return; } useRocket.getState().mark({ suited: on }); audio.play('whoosh'); }; useEffect(() => { undress.current = suitUp; });
   const takeOff = (to: End) => {
     if (!ready || next(useRocket.getState()).do !== 'fly') return; setDock(false);
     const leave = () => { useRocket.getState().mark({ flights: useRocket.getState().flights + 1 }); void go(`/flug/${to}`); };
