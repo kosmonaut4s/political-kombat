@@ -12,7 +12,7 @@ export type Hue = readonly [number, number, number];
 export const HUES: readonly Hue[] = [[0.1, 1.35, 2.3], [2.5, 0.2, 1.3], [2.5, 1.6, 0.5], [3, 1.5, 0.32]];
 export const INKS = ['#4fe3ff', '#ff5fc4', '#ffd98a'] as const;
 const LIST = `const vec3 HUE[ 4 ] = vec3[]( ${HUES.map((h) => `vec3( ${h.map((v) => v.toFixed(2)).join(', ')} )`).join(', ')} );`;
-const DICE = 'float dice( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }';
+export const DICE = 'float dice( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }';
 
 /** The door of Poly Haven, as tools/vote/door.py writes it down: how many times as large it stands here, its middle, and the hinges of its wings. The opening is an arch: half its width, where the arch begins, and its radius. */
 export const DOOR = { size: 1.89, mid: -0.045, hinges: { right: [0.896, 1.1645, 0.0214], left: [-0.987, 1.1648, 0.0221] } } as const;

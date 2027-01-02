@@ -5,11 +5,12 @@ import { BOARDS, toStill, WAR_MEMORIAL, WAR_PLAN } from '../../city/places';
 import { STALLS } from '../../city/stalls';
 import { CHUNK, type Chunk, type Solid } from '../../core/chunk';
 import { RIVALS } from '../../fight/rivalList';
+import { POSTERS } from '../../guide/posters';
 import { toMemorial } from './BuildingsShape';
 import { BUSH } from './PropsTreesShape';
 
-/** Metres around a stage, a stall, an opponent and a board in which nothing grows. */
-const FREE = [...ARENAS.map((a) => [a.x, a.z, 13]), ...STALLS.map((s) => [s.x, s.z, 4.5]), ...RIVALS.map((r) => [r.x, r.z, 3]), ...BOARDS.map((b) => [b.x, b.z, 3])] as const;
+/** Metres around a stage, a stall, an opponent, a board and an election poster in which nothing grows. */
+const FREE = [...ARENAS.map((a) => [a.x, a.z, 13]), ...STALLS.map((s) => [s.x, s.z, 4.5]), ...RIVALS.map((r) => [r.x, r.z, 3]), ...BOARDS.map((b) => [b.x, b.z, 3]), ...POSTERS.map((p) => [p.x, p.z, 5.5])] as const;
 /** Whether something may grow there as far as the places are concerned that somebody has to get to. */
 export const open = (x: number, z: number): boolean => FREE.every(([a, b, r]) => Math.abs(x - a) > r || Math.abs(z - b) > r || Math.hypot(x - a, z - b) > r) && toStill(x, z) > 4 && Math.hypot(x - WAR_MEMORIAL.x, z - WAR_MEMORIAL.z) > WAR_PLAN.quiet && toMemorial(x, z) > 6;
 /** Most bushes in a piece of the city. */

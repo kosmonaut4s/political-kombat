@@ -34,6 +34,7 @@ import { DEAL } from '@/world/cinema/deal';
 import { CHAPTERS as TALKS, MOODS, WHO } from '@/world/guide/deal';
 import { OFFICES } from '@/world/guide/office';
 import { POLL_TEXTS } from '@/world/guide/poll';
+import { EMPTY as NOTHING_LEFT, OFFICES as PROMISERS, SMALL } from '@/world/guide/posters';
 import { COUNT_TEXTS, LINES, QUARTERS } from '@/world/guide/quarters';
 import { FILLERS, GAP, LINES as SPOKEN, QUESTIONS, RIVAL, VERDICTS } from '@/world/guide/speech';
 import { BACK, HEARD, NAMES as ON_DESK, SENT, THANKS as GLAD, VERDICTS as MOSTLY, WISHES as ASKED, WRONG } from '@/world/guide/hours';
@@ -128,6 +129,7 @@ describe('coverage of the game data in every language', () => {
     check('tale', [TALE, LUNCH, ...Object.values(TALKERS), ...SMALL_TALK, ...CRIES, ...STAMPS, ...END.map((l) => l.text), ...CLUES.flatMap((c) => [c.act, c.title, c.text]), ...CHAPTERS.flatMap((c) => [c.name, c.goal, c.place, c.tip, ...c.talk.map((l) => l.text)]), ...[MEET, BURSTS, LIGHT].flatMap((s) => s.text), 'Komm mit!', 'Geh ruhig nach Hause', 'Bis später', 'Weitergehen', 'Los geht’s', 'Weiter']);
     check('tale says', [...readFileSync('src/world/view/Tale.ts', 'utf8').matchAll(/say\('(?:lantern|fuse)', '([^']+)'|title: '([^']+)'/g)].map((m) => m[1] ?? m[2]));
     check('fest', Object.values(FEST_TEXTS).flatMap((f) => Object.values(f)));
+    check('posters', [SMALL, NOTHING_LEFT, ...PROMISERS.flatMap((o) => [o.name, ...o.says])]);
     check('count', [...QUARTERS.flatMap((q) => [q.short, q.name, q.hue]), ...LINES, ...Object.values(COUNT_TEXTS)]);
     check('news', [...Object.values(STORIES).flat(2), ...newsFilm({ up: 12, ahead: 24, high: 12 }).text, 'EILMELDUNG', 'Eilmeldung', 'Jetzt senden', 'Mit Film']);
     check('vote', [...GATES, ...GATES.map((g) => g.toUpperCase()), ...VOTED, ...LAWS.flatMap((l) => [l.name, l.ask, l.holds]), ...VOTE.text, 'Jetzt durch eine Tür!', 'Hol Dir eine Meinung in der Lobby!', 'Gilt für alle', 'Gilt zur Hälfte', 'Angenommen!', 'Abgelehnt!', 'Zur Hälfte angenommen!', 'Alles bleibt, wie es ist.', 'Nicht beschlussfähig', 'Vertagt auf unbestimmte Zeit, also auf Dienstag.', '{n} Stimme', '{n} Stimmen']);
