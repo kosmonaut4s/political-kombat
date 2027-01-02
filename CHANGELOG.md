@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.21.0 – in Arbeit
+## 0.21.0 – 2. Januar 2027
 
 * **Raketenflug zwischen PixelMine und Berlin (Prototyp):** Am Spreebogen steht ein Raumhafen mit Startturm. Die Rakete entsteht Teil für Teil aus der Stadt. Dazu Raumanzug, Helm und Sauerstoff aus der Stadt. Was fehlt, steht als Hologramm auf dem Turm. Start und Landung sind Filme in der Stadt, dazwischen liegt ein Flug, auf dem die Würfelrakete zur echten wird und umgekehrt (`src/world/view/FlightView.ts`). Zwischen den Spielen reist nur, wer fliegt: Gegenstände und Credits bleiben, wo sie sind. Andere Spieler sehen Raketenbau und Raumanzug noch nicht
 * **Rakete, Raumanzug und Flug neu gebaut:** Die Rakete ist eigenes Modell mit gemalter Haut aus freien Oberflächenscans: drei Etagen beleuchteter Büros, laufende Leuchtschrift in der Sprache des Spielers, vier Hilfsraketen in erfundenen Parteifarben, Glaskuppel. Der Raumanzug leuchtet und trägt ein Rückengerät mit Sauerstoff. Triebwerke, Flammen, Rauch, Funken, Staubring und Lichtkegel bei Start und Landung. Die Umwandlung zwischen Würfeln und echter Rakete geschieht jetzt draußen im All statt kurz vor der Landung. Berlin ist von dort eine Kugel: Das gebaute Gebiet leuchtet mit dem Luftbild der Spielkarte, der Rest ist ein dunkler Straßenplan. Die Stadt selbst bleibt flach
