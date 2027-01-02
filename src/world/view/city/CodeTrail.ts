@@ -22,7 +22,7 @@ const BUDGET = '§%€§%€+-+-=≠≤≥?!ROTGELBGRÜNJEINHAUSHALT§%€012345
 const FORMS = '§27B/LICHT✓FORMBLATT§GENEHMIGT✓ANTRAG✗☐✓§0123456789/-.ZUSTÄNDIG✓';
 
 /** Who of the story talks is not written on, or one could not see their face: where they stand in the city and how wide they are, -1 for nobody. */
-export const SPARED = { lantern: new Vector4(0, 0, 0, -1), fuse: new Vector4(0, 0, 0, -1), clerk: new Vector4(0, 0, 0, -1) }; const ALL = Object.values(SPARED);
+export const SPARED = { lantern: new Vector4(0, 0, 0, -1), fuse: new Vector4(0, 0, 0, -1), clerk: new Vector4(0, 0, 0, -1), /** the briefcase that is nearest */ bag: new Vector4(0, 0, 0, -1) }; const ALL = Object.values(SPARED);
 
 const letters = (text: string) => (c: CanvasRenderingContext2D): void => {
   c.fillStyle = '#000'; c.fillRect(0, 0, 512, 512); c.fillStyle = '#fff'; c.font = "700 50px Consolas, 'Courier New', monospace"; c.textAlign = 'center'; c.textBaseline = 'middle';

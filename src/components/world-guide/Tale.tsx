@@ -13,19 +13,14 @@ import type { CityScene } from '@/world/cinema/CityFilm';
 import { BURST_SPOT, BURSTS, LIGHT, LIGHT_SPOT, MEET, MEET_SPOT } from '@/world/cinema/tale';
 import type { Spot } from '@/world/fight/spot';
 import { CHAPTERS, CLUES, END, LAST, type Line, SMALL_TALK, TALE, TALKERS, type Who } from '@/world/guide/tale';
-import type { Part } from '@/world/view/clearOf';
 import { Tale } from '@/world/view/Tale';
 import type { WorldSession } from '@/world/WorldSession';
+import { covers } from './covers';
 import { useNow } from './EnergyChip';
 
 /** What the card shows: a talk line by line, or one sheet of paper with a title. `ends`: the buttons under the last line, otherwise there is one that goes on. */
 export interface Told { lines: readonly Line[]; title?: string; ends?: readonly { id: string; name: string; use(): void }[]; then?(): void }
 interface Host { play(scene: CityScene, spot: Spot, then: (seen: boolean) => void, rival?: string, calm?: boolean): void; tell(told: Told | null): void; note(text: string | null): void; covered: RefObject<boolean> }
-/** What lies over the city: everything in a box marked `data-covers`, or the box itself where it says `self`, as parts of the picture. Asked for anew several times a second while somebody speaks, since signs come and go. */
-const covers = (() => {
-  let at = 0, parts: Part[] = [];
-  return () => { const now = performance.now(); if (now - at > 150) { at = now; parts = [...document.querySelectorAll('[data-covers=true] > *, [data-covers=self]')].filter((e) => getComputedStyle(e).visibility !== 'hidden').map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => ({ left: r.left / innerWidth, right: r.right / innerWidth, top: r.top / innerHeight, bottom: r.bottom / innerHeight })); } return parts; };
-})();
 /** Metres a second with which she throws somebody, and up. */
 const THROWN = 7, UP = 4.5;
 

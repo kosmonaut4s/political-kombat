@@ -1,0 +1,5 @@
+/* A small screen has no room for five signs: this one is only there while somebody is hunting, and what is far away waits that long. */
+@media (max-height: 480px), (max-width: 600px) {
+  [data-testid='lobby']:not([data-near]) { display: none; }
+  .reports-list:has([data-testid='lobby'][data-near]) > :is([data-testid='tale'], [data-testid='fest']) { display: none; }
+}

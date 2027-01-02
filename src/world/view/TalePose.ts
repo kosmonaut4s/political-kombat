@@ -177,5 +177,33 @@ export class ClerkRig extends Rig {
     this.face({ wide: 0.3 * o.hurry + 0.8 * hill(down, 0.6, 0.9, 2, 3), glad: 0, tired: 0.5 * (1 - down), cross: 0.35 + 0.4 * o.hurry, talk: 0, shut: 0 }, { ...sight, high: down > 0.5 ? -0.8 : sight.high }, { yaw, pitch }, dt); for (const [e, side] of [['L', 1], ['R', -1]] as const) this.b(`curl${e}`).rotation.set(0, 0, side * s.to(`m${e}`, 0.05 * tick - 0.12 - 0.15 * down, 4, 0.35, dt));
   }
 }
+/** How a briefcase is right now, from 0 to 1 but `way`, `yaw` and the seconds since it was caught. */
+export interface BagPose { way: number; yaw: number; run: number; worn: number; caught: number }
+/** A briefcase of the lobby on the legs of a suit: it waddles, runs with a flapping lid, pants with it, and sits down when it is caught, and out comes what was in it. */
+export class BagRig extends Rig {
+  protected readonly floor = 0.385; readonly walk = new Walk(0.26, 0.3, 0.24);
+  constructor(fig: Puppet, hue: readonly [number, number, number]) { super(fig, 0.022); fig.state.uTint.value.set(...hue); fig.state.uIris.value.set(1.45, 0.8, 0.2); }
+  pose(p: BagPose, sight: Sight, dt: number): void {
+    const t = (this.time += dt), { s, walk: w } = this, { run, worn, caught } = p, calm = uStill.value ? 0.3 : 1, sits = caught > 0 ? 1 : 0, out = caught > 0.35 ? 1 : 0, { talk } = sight; w.update(p.way, p.yaw, dt); const down = s.to('sits', sits, 2.6, 0.5, dt), stands = 1 - down, still = (1 - w.much) * stands, pant = Math.sin(t * 8.5);
+    // ---------- it waddles when it walks, and hops when it runs ----------
+    const { body } = this.fig.bones, y = s.to('y', -0.02 * w.much - 0.014 * w.low * (1 - run) - 0.045 * run * w.low - 0.035 * worn + 0.010 * worn * pant, 7, 0.5, dt), lean = s.to('lean', 0.05 * w.much + 0.20 * run + 0.19 * worn + 0.02 * worn * pant - 0.1 * sits, 3, 0.45, dt), roll = s.to('roll', -(0.10 - 0.05 * run) * w.over - clamp(w.turn * w.speed * 0.014, -0.25, 0.25) + 0.05 * this.drift(0.7) * still, 3.4, 0.4, dt);
+    body.position.set(0.02 * w.over * (1 - run), lerp(this.floor + y, 0.03, down), -0.02 * down); body.rotation.set(lean, 0.12 * Math.sin(TAU * w.phase) * w.much * (1 - run), roll);
+    // ---------- legs, short as they are ----------
+    hips.copy(body.quaternion).invert(); for (const [e, at, side] of [['L', 0, 1], ['R', 0.5, -1]] as const) {
+      const f = w.foot(at, 0.06 + 0.07 * run), hip = this.at(`leg${e}`), ankle = this.at(`foot${e}`), tap = e === 'L' ? still * Math.max(0, this.drift(0.3, 5) - 0.3) * Math.max(0, Math.sin(t * 9)) : 0; aim.copy(hip).add(this.at(`shin${e}`)).add(ankle); aim.y += this.floor;
+      aim.set(lerp(aim.x + side * 0.015 * worn, side * 0.16, down), lerp(aim.y + f.y, 0.065, down), lerp(aim.z + f.z, 0.29, down)).sub(body.position).applyQuaternion(hips).sub(hip); pole.set(side * 0.15, 0.3 * down, 1);
+      reach(this.b(`leg${e}`), this.b(`shin${e}`), this.at(`shin${e}`), ankle, aim, pole, 1); foot.setFromAxisAngle(X, f.toes * stands - 0.35 * tap - down * (1.1 + 0.06 * Math.sin(t * 1.3 + side))).premultiply(q0.setFromAxisAngle(Y, side * (0.16 + 0.14 * down))); this.b(`foot${e}`).quaternion.copy(q0.copy(body.quaternion).multiply(this.b(`leg${e}`).quaternion).multiply(this.b(`shin${e}`).quaternion).invert()).multiply(foot);
+    }
+    // ---------- its lid is its mouth; below it the eyes look out ----------
+    const flaps = Math.sin(t * 19) * run * calm, lid = clamp(s.to('lid', 0.26 - 0.03 * w.low * w.much + 0.10 * run + 0.15 * flaps + worn * (0.20 + 0.13 * pant) + 0.16 * talk + 0.88 * sits, sits ? 2.6 : 6, 0.32, dt), 0.21, 1.3); this.b('lid').rotation.x = lid;
+    for (const [i, name] of ['tie1', 'tie2', 'tie3'].entries()) this.b(name).rotation.set(s.to(`tx${i}`, (i ? 0 : -lid * 0.9) - 0.12 * Math.max(0, flaps) + 0.03 * this.drift(0.9, i), 2.4 + i, 0.3, dt), 0, s.to(`tz${i}`, (i ? 0.4 : 1) * (0.45 * run * Math.sin(t * 7.3 - i) * calm + 0.16 * w.over * (1 - run) - roll), 2 + i, 0.22, dt));
+    this.b('grip').rotation.x = -clamp(s.to('grip', 0.06 + 0.5 * run + 0.4 * flaps + 1.35 * sits, 4, 0.25, dt), 0, 1.7); this.b('tag').rotation.set(s.to('gx1', 0.5 * run + 0.2 * w.low, 2.2, 0.15, dt), 0, s.to('gz1', -roll * 1.5 + 0.35 * flaps, 2, 0.15, dt));
+    this.lay('eyes', 0, s.to('ey', 0.02 * run - 0.05 * worn - 0.075 * sits + 0.008 * flaps, 4, 0.4, dt), 0.01 * sits); this.b('eyes').rotation.set(0, s.to('look', clamp(sight.side * 0.4, -0.35, 0.35) * stands, 2.5, 0.6, dt), 0); this.lay('law', 0, s.to('law', 0.37 * out + 0.012 * flaps, out ? 1.5 : 5, 0.38, dt), 0.012 * out); this.b('law').rotation.set(0, 0, s.to('lz', 0.05 * this.drift(0.8, 4) * out, 1.5, 0.3, dt));
+    this.face({ wide: Math.max(run * 0.9, out ? 0 : sits), glad: 0, tired: Math.max(worn, 0.7 * out), cross: 0.35 * still * (1 - out), talk, shut: 0 }, { ...sight, high: out ? 0.6 : sight.high }, { yaw: 0, pitch: 0 }, dt);
+    // ---------- the light it carries away, and gives back ----------
+    const { uFire, uTalk } = this.fig.state, power = Math.max(0, s.to('fire', sits ? (caught < 0.6 ? 3 : 0.1) : 0.85 + 0.35 * run + 0.1 * worn * pant, sits ? 1.6 : 3, 0.7, dt)) * (1 + 0.05 * calm * Math.sin(t * 13)); uFire.value.set(1.75, 1.0, 0.36).multiplyScalar(power); uTalk.value = s.to('voice', talk, 12, 0.8, dt);
+  }
+  get power(): number { return this.fig.state.uFire.value.x / 1.75; }
+}
 /** How high his hand is, over the floor he sits on, when the stamp lies on the counter. */
 export const STAMPED = 0.221;

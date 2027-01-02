@@ -41,16 +41,25 @@ export class LightWalk implements Extra {
     this.cool(dt); this.wide += ((s.dials ? 3 : 0.6) - this.wide) * Math.min(1, dt * 4); revival.trail.set(this.level, this.wide); this.say(d);
   }
   private step(d: District, x: number, y: number, z: number, metres: number) {
-    const { s, trod, clock } = this, field = s.view.districts!, revival = s.view.revival!, key = `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`, dark = d.shows.filter((p) => !field.walked(p.x, p.z));
+    const { s, trod, clock } = this, field = s.view.districts!, key = `${Math.floor(x / TILE)},${Math.floor(z / TILE)}`;
     // whoever runs in circles has no new ground
     if (key !== this.tile) { this.fresh = clock - (trod.get(key) ?? -Infinity) > FRESH; trod.set(key, clock); this.tile = key; }
     if (this.fresh && metres) { this.heat = Math.min(GROWS[4] + BREAKS, this.heat + metres); this.idle = 0; }
-    const { level } = this, reach = 20 + 6 * level, pace = 13 + 4 * level, { vx, vz } = s.mover, v = metres && Math.hypot(vx, vz), hx = v ? vx / v : 0, hz = v ? vz / v : 0, n = field.walk(x, z, reach, pace, hx, hz); revival.trail.touch(x, y, z, reach, pace, hx, hz);
-    if (n) { this.dirty = true; if (clock - this.ticks > 0.22) { this.ticks = clock; audio.play('tick', { gain: 0.35, rate: 0.8 + 0.14 * level }); } const had = this.shares.get(d.id) ?? 0, share = field.explored(d.id); this.shares.set(d.id, share); if (had < 1 && share >= 1) { field.fill(d.id); this.save(); this.told.whole(d); } }
-    for (const p of dark) if (field.walked(p.x, p.z)) this.arrive(p, true);
+    const { level } = this, { vx, vz } = s.mover, v = metres && Math.hypot(vx, vz); this.light(d, x, y, z, 20 + 6 * level, 13 + 4 * level, v ? vx / v : 0, v ? vz / v : 0);
     // the light reaches less far ahead than beside somebody: until it is there, a show has nothing to greet with
     for (const p of d.shows) if (field.walked(p.x, p.z) && Math.hypot(p.x - x, p.z - z) < p.r + 8) { if (clock - (this.been.get(p.id) ?? -Infinity) > 90) this.arrive(p, false); else this.been.set(p.id, clock); }
     this.grow(d, x, z);
+  }
+  /** From there it gets light to all sides, and that counts as walked. */
+  private light(d: District, x: number, y: number, z: number, reach: number, pace: number, hx = 0, hz = 0) {
+    const { s, clock } = this, field = s.view.districts!, dark = d.shows.filter((p) => !field.walked(p.x, p.z)), n = field.walk(x, z, reach, pace, hx, hz); s.view.revival!.trail.touch(x, y, z, reach, pace, hx, hz);
+    if (n) { this.dirty = true; if (clock - this.ticks > 0.22) { this.ticks = clock; audio.play('tick', { gain: 0.35, rate: 0.8 + 0.14 * this.level }); } const had = this.shares.get(d.id) ?? 0, share = field.explored(d.id); this.shares.set(d.id, share); if (had < 1 && share >= 1) { field.fill(d.id); this.save(); this.told.whole(d); } }
+    for (const p of dark) if (field.walked(p.x, p.z)) this.arrive(p, true);
+  }
+  /** Somebody has won the light of a place back, and it all comes at once. */
+  burst(x: number, z: number, reach: number): void {
+    const { s } = this, { revival } = s.view, d = districtAt(x, z); if (this.off || !d || !s.view.districts || !revival) return;
+    this.light(d, x, s.ground.height(x, z) ?? s.mover.y, z, reach, 26); /* not over whoever stands there, or they would see nothing of it */ const at = this.free(x, z); if (at) revival.wake(at, 'strom', uStill.value ? 1 : 2);
   }
   /** The wave has got larger, or breaks once more at its largest. */
   private grow(d: District, x: number, z: number) {
