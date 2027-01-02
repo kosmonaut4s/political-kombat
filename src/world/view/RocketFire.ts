@@ -2,6 +2,7 @@ import { AdditiveBlending, CircleGeometry, ConeGeometry, CylinderGeometry, Doubl
 import type { Disposer } from '@/game/arenas/kit';
 
 const NOISE = /* glsl */`
+float bell( float x ) { return exp( - x * x ); }
 float hash3( vec3 p ) { p = fract( p * 0.3183 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
 float puff( vec3 p ) { vec3 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( mix( hash3( i ), hash3( i + vec3( 1, 0, 0 ) ), f.x ), mix( hash3( i + vec3( 0, 1, 0 ) ), hash3( i + vec3( 1, 1, 0 ) ), f.x ), f.y ), mix( mix( hash3( i + vec3( 0, 0, 1 ) ), hash3( i + vec3( 1, 0, 1 ) ), f.x ), mix( hash3( i + vec3( 0, 1, 1 ) ), hash3( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z ); }
 float turmoil( vec3 p ) { return puff( p ) * 0.55 + puff( p * 2.1 + 3.0 ) * 0.28 + puff( p * 4.3 + 9.0 ) * 0.17; }
@@ -18,9 +19,9 @@ export function jets(d: Disposer, to: Object3D, time: IUniform<number>, fire: IU
       void main() {
         float k = - vP.y, a = atan( vP.z, vP.x ), face = abs( dot( normalize( vN ), normalize( vTo ) ) ); vec3 c;
         ${core ? `float beat = abs( fract( k * 7.0 - 0.15 ) - 0.5 ) * 2.0, knot = pow( max( 0.0, 1.0 - beat ), 2.5 ) * ( 1.0 - k ); c = mix( vec3( 0.35, 0.6, 1.0 ), vec3( 1.0, 0.95, 0.85 ), knot ) * ( 0.5 + 2.4 * knot ) * pow( max( 0.0, 1.0 - k ), 0.9 ) * smoothstep( 0.1, 0.7, face ) * ( 0.92 + 0.08 * sin( uTime * 60.0 ) );`
-      : `float t = turmoil( vec3( cos( a ) * 2.2, k * 7.0 - uTime * 9.0, sin( a ) * 2.2 ) ), heat = clamp( ( 1.15 - k ) * ( 0.45 + 0.9 * t ) * smoothstep( 0.0, 0.55, face ), 0.0, 1.0 ); heat *= smoothstep( 1.0, 0.72, k ); c = blaze( heat ) * heat * 0.95;`}
+      : `float t = turmoil( vec3( cos( a ) * 2.2, k * 7.0 - uTime * 9.0, sin( a ) * 2.2 ) ), heat = clamp( ( 1.15 - k ) * ( 0.45 + 0.9 * t ) * smoothstep( 0.0, 0.55, face ), 0.0, 1.0 ); heat *= 1.0 - smoothstep( 0.72, 1.0, k ); c = blaze( heat ) * heat * 0.95;`}
         gl_FragColor = vec4( c * uFire, 1.0 );
-      }`.replace('smoothstep( 1.0, 0.72, k )', '( 1.0 - smoothstep( 0.72, 1.0, k ) )') }));
+      }` }));
   const inner = look(true), outer = look(false), thin = d.add(new CylinderGeometry(0.62, 0.16, 1, 20, 14, true).translate(0, -0.5, 0)), wide = d.add(new CylinderGeometry(0.78, 1.5, 1, 28, 14, true).translate(0, -0.5, 0));
   return ENGINES.flatMap(([x, z, s]) => [thin, wide].map((g, i) => { const m = new Mesh(g, i ? outer : inner); m.position.set(x, 0.25, z); m.scale.set(s, 1, s); m.userData.share = i ? 1 : 0.62; m.visible = false; m.renderOrder = 4; to.add(m); return m; }));
 }
@@ -32,7 +33,7 @@ export class Blast {
     const u = { uT: this.t, uTime: time, uFire: fire, uLow: this.low, uShow: this.show }, flat = (r: number, y: number, body: string) => this.add(new Mesh(d.add(new CircleGeometry(r, 64).rotateX(-Math.PI / 2)), d.add(new ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: AdditiveBlending,
       vertexShader: 'varying vec2 vP; void main() { vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }', fragmentShader: /* glsl */`uniform float uT, uTime, uFire, uLow, uShow; varying vec2 vP; ${NOISE} void main() { float r = length( vP ), a = atan( vP.y, vP.x ); vec3 c; ${body} gl_FragColor = vec4( c, 1.0 ); }` }))), y);
     // light on the meadow, and the ring that runs out into it
-    flat(95, 0.16, `float flick = 0.86 + 0.14 * sin( uTime * 37.0 ) * sin( uTime * 23.0 ), k = 1.0 - smoothstep( 8.0, 95.0, r ), ring = exp( - pow( ( r - 13.0 - 34.0 * uT ) / 3.5, 2.0 ) ) * ( 1.0 - smoothstep( 0.6, 2.3, uT ) ) * step( 0.0, uT ); c = vec3( 1.0, 0.36, 0.1 ) * k * k * uFire * uLow * 0.55 * flick * ( 0.7 + 0.5 * puff( vec3( vP * 0.5, 2.0 ) ) ) + vec3( 0.5, 0.75, 1.0 ) * ring * 0.5; c += mix( vec3( 0.05, 0.6, 1.0 ), vec3( 1.0, 0.1, 0.6 ), 0.5 + 0.5 * sin( r * 0.3 - uTime * 3.0 ) ) * uShow * 0.12 * k * pow( max( 0.0, 0.5 + 0.5 * sin( r * 0.9 - uTime * 7.0 ) ), 6.0 );`);
+    flat(95, 0.16, `float flick = 0.86 + 0.14 * sin( uTime * 37.0 ) * sin( uTime * 23.0 ), k = 1.0 - smoothstep( 8.0, 95.0, r ), ring = bell( ( r - 13.0 - 34.0 * uT ) / 3.5 ) * ( 1.0 - smoothstep( 0.6, 2.3, uT ) ) * step( 0.0, uT ); c = vec3( 1.0, 0.36, 0.1 ) * k * k * uFire * uLow * 0.55 * flick * ( 0.7 + 0.5 * puff( vec3( vP * 0.5, 2.0 ) ) ) + vec3( 0.5, 0.75, 1.0 ) * ring * 0.5; c += mix( vec3( 0.05, 0.6, 1.0 ), vec3( 1.0, 0.1, 0.6 ), 0.5 + 0.5 * sin( r * 0.3 - uTime * 3.0 ) ) * uShow * 0.12 * k * pow( max( 0.0, 0.5 + 0.5 * sin( r * 0.9 - uTime * 7.0 ) ), 6.0 );`);
     // flames that roll over deck and stand
     for (const [y, r] of [[top + 4.42, 11], [top + 0.06, 17]] as const) flat(r, y, `float n = turmoil( vec3( cos( a ) * 3.0, r * 0.45 - uTime * 7.0, sin( a ) * 3.0 ) ), heat = clamp( ( 1.0 - r / ${r.toFixed(1)} ) * 1.5 * ( 0.25 + 1.3 * n ), 0.0, 1.0 ) * uFire * uLow; c = blaze( heat * 0.85 ) * heat * 0.8;`);
     this.smoke(fine ? 260 : 90, u, top); this.sparks(fine ? 260 : 90, u, top);

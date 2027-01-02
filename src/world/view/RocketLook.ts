@@ -10,12 +10,13 @@ import { RELIEF } from './VoteLook';
 
 /** The files of assets/rocket: one shape each, and all but the tower with three pictures (colour, slopes, and how rough and how much metal). */
 export type Model = 'rocket' | 'tower' | 'engine' | 'panel' | 'helmet' | 'oxygen' | 'suit';
-export interface Piece { shape: BufferGeometry; maps: readonly [Texture, Texture, Texture] | null }
+export interface Piece { shape: BufferGeometry; maps: readonly [Texture, Texture, Texture] | null; /** what shines by itself */ glow?: Texture | null; /** what belongs to it but has pictures of its own, like the pack of the suit */ also?: Piece[] }
 /** Whoever takes one gives it back with the disposer. */
 export async function piece(d: Disposer, name: Model): Promise<Piece> {
   const path = `assets/rocket/${name}.glb`, { scene } = await loadModel(path); d.add({ dispose: () => releaseModel(path) });
   const found: Mesh[] = []; scene.updateMatrixWorld(true); scene.traverse((o) => { if ((o as Mesh).isMesh) found.push(o as Mesh); }); if (!found.length) throw new Error(`Modell fehlt: ${name}`);
-  const { map, normalMap, roughnessMap } = found[0].material as MeshStandardMaterial; return { shape: name === 'rocket' ? d.add(whole(found)) : found[0].geometry, maps: map && normalMap && roughnessMap ? [map, normalMap, roughnessMap] : null };
+  const one = ({ geometry: shape, material }: Mesh): Piece => { const { map, normalMap, roughnessMap, emissiveMap } = material as MeshStandardMaterial; return { shape, maps: map && normalMap && roughnessMap ? [map, normalMap, roughnessMap] : null, glow: emissiveMap }; }, first = one(found[0]);
+  return name === 'rocket' ? { ...first, shape: d.add(whole(found)) } : { ...first, also: found.slice(1).map(one) };
 }
 /** The rocket out of its two shapes: the booster is in the file once and stands around the middle four times. `aOwn`: how open each corner lies, and 1 for a booster. */
 function whole(parts: readonly Mesh[]): BufferGeometry {
@@ -138,10 +139,13 @@ export const ghostLook = (d: Disposer, s: Shared, state: Site, foot: { value: Ve
     }`,
 }));
 /** What lies in the street and the desk: the same light, without the building. */
-export const thingLook = (d: Disposer, s: Shared, state: Site, [colour, slope, more]: NonNullable<Piece['maps']>, foot: { value: Vector3 }) => d.add(new ShaderMaterial({
-  uniforms: { ...common(s, state), uFoot: foot, tColour: { value: colour }, tSlope: { value: slope }, tMore: { value: more } }, fog: true, side: DoubleSide, defines: { TEXTURED: 1 }, vertexShader: VERTEX,
-  fragmentShader: /* glsl */`${LIGHT} ${MAPS}
+export const thingLook = (d: Disposer, s: Shared, state: Site, [colour, slope, more]: NonNullable<Piece['maps']>, foot: { value: Vector3 }, glow: Texture | null = null) => d.add(new ShaderMaterial({
+  uniforms: { ...common(s, state), uFoot: foot, tColour: { value: colour }, tSlope: { value: slope }, tMore: { value: more }, tGlow: { value: glow } }, fog: true, side: DoubleSide, defines: { TEXTURED: 1, ...(glow && { GLOWS: 1 }) }, vertexShader: VERTEX,
+  fragmentShader: /* glsl */`${LIGHT} ${MAPS} uniform sampler2D tGlow;
     void main() { read(); gl_FragColor = vec4( shine( skin, orm.b, clamp( orm.g, 0.08, 1.0 ), orm.r * 0.5 + 0.5, n, to ), 1.0 );
+      #ifdef GLOWS
+      gl_FragColor.rgb += texture2D( tGlow, vUv ).rgb * 1.8;
+      #endif
       #include <fog_fragment>
     }`,
 }));

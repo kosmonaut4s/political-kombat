@@ -11,7 +11,8 @@ export const NEWS: readonly News[] = [
     points: [
       'Am Spreebogen steht ein Raumhafen mit einem 42 Meter hohen Startturm. Am Startpult übernimmst Du die Baustelle und baust die Rakete in fünf Schritten. Was noch fehlt, siehst Du als Hologramm.',
       'Zum Fliegen brauchst Du Raumanzug, Helm und Sauerstoff. Sie liegen in der Stadt, andere Teile gibt es für Aufträge, Straßenkämpfe und einen Sieg in der Arena.',
-      'Der Flug führt zur Lobby-Insel oder nach Litauen in PixelMine und zurück. In der Mitte zerfällt die Rakete in Würfel, oder die Würfel werden zur echten Rakete.',
+      'Der Flug führt zur Lobby-Insel oder nach Litauen in PixelMine und zurück. Draußen im All zerfällt die Rakete in Würfel, oder die Würfel werden zur echten Rakete. Berlin ist von dort eine Kugel: Was gebaut ist, leuchtet, der Rest liegt noch im Dunkeln.',
+      'Die Rakete ist ein fliegendes Regierungsviertel: drei Etagen Büros mit Licht, Leuchtschrift, vier Hilfsraketen in Parteifarben und eine Kuppel aus Glas. Beim Start und bei der Landung rollen Feuer und Rauch über die Wiese, dazu gibt es eine Lichtshow. Der Raumanzug ist auch neu.',
       'Nasse Hauswände spiegeln jetzt: Leuchtschilder, Lampen und Schaufenster von gegenüber liegen als Glanz auf Putz, Ziegeln und Steinplatten, am stärksten, wenn Du an der Wand entlangschaust. Regen läuft in dunklen Spuren herunter. Das Spiegelbild gibt es auf HOCH und ULTRA, auf MITTEL glänzt die Wand ohne Bild.',
       'Das Band über den Läden ist jetzt schwarzes Glas. Unter den Balkonen siehst Du Beton mit Lampen darin statt einer einfarbigen Fläche.',
       'Der Brunnen der Völkerfreundschaft am Alexanderplatz rauscht und plätschert. Je näher Du kommst, desto lauter wird er. Solange er kaputt ist, bleibt er still: Bring ihm zuerst das Licht zurück.',

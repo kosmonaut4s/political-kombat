@@ -7,7 +7,7 @@ from mathutils import Vector
 
 SRC, OUT = (os.path.abspath(p) for p in sys.argv[sys.argv.index('--') + 1:][:2])
 # file, name in the game, height or longest side in metres, pixels of a picture
-PARTS = [('rocket-with-side-boosters', 'rocket', 32.0, 2048), ('sci-fi-astronaut-helmet', 'helmet', 0.42, 512), ('sci-fi-oxygen-tank', 'oxygen', 0.75, 512), ('sci-fi-control-panel', 'panel', 1.3, 1024), ('jet-engine-turbofan', 'engine', 2.2, 1024)]
+PARTS = [('sci-fi-astronaut-helmet', 'helmet', 0.42, 512), ('sci-fi-oxygen-tank', 'oxygen', 0.75, 512), ('sci-fi-control-panel', 'panel', 1.3, 1024), ('jet-engine-turbofan', 'engine', 2.2, 1024)]
 for src, name, size, dots in PARTS:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=os.path.join(SRC, src + '.glb'))
