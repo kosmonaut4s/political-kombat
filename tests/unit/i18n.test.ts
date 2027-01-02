@@ -7,7 +7,7 @@ import { ARENAS } from '@/game/arenas';
 import { BASE_MOVES, BASE_ROUTES } from '@/game/combat/baseMoves';
 import { hudName, ROSTER } from '@/game/characters/roster';
 import { NICKS } from '@/world/fight/passerby';
-import { ASKS, THANKS, ALARM_TEXT, LEFT, MISSED, NO_ROOM, OFFERS, QUIPS, TAKES, WARNS } from '@/world/people/remarks';
+import { ASKS, DISLIKED, LIKED, THANKS, ALARM_TEXT, LEFT, MISSED, NO_ROOM, OFFERS, QUIPS, TAKES, WARNS } from '@/world/people/remarks';
 import { ULTIMATES } from '@/game/characters/ultimates';
 import { WORLD_MOVES } from '@/game/effects/world/moves';
 import { STORY, STORY_TITLE } from '@/game/modes/story';
@@ -33,6 +33,7 @@ import { ENDS } from '@/world/rocket/links';
 import { DEAL } from '@/world/cinema/deal';
 import { CHAPTERS as TALKS, MOODS, WHO } from '@/world/guide/deal';
 import { OFFICES } from '@/world/guide/office';
+import { POLL_TEXTS } from '@/world/guide/poll';
 import { HOLE } from '@/world/cinema/hole';
 import { VOTE } from '@/world/cinema/vote';
 import { heat, JOBS, RIDDLES, WISHES } from '@/world/guide/jobs';
@@ -112,7 +113,7 @@ describe('coverage of the game data in every language', () => {
     check('lab', Object.values(WORLD_MOVES).flatMap((m) => [m.title, m.note]));
     check('rivals', [CALM_TEXT, ...[PARTNER, ...RIVALS].map((r) => r.why)]);
   });
-  it('passers-by who have to do with the player', () => { check('passers', ['Auftraggeber', ...ASKS, ...THANKS, ...QUIPS, ...TAKES, ...OFFERS, ...LEFT, ...WARNS, ...MISSED, ...NO_ROOM, ALARM_TEXT, ...NICKS.m, ...NICKS.f, 'Zufällig vorbeigekommen', 'Herausforderer', 'Angreifer', 'Maskierter', 'Die Maske fällt!', 'Dringlichkeitsantrag!']); });
+  it('passers-by who have to do with the player', () => { check('passers', ['Auftraggeber', ...ASKS, ...THANKS, ...POLL_TEXTS, ...LIKED, ...DISLIKED, ...QUIPS, ...TAKES, ...OFFERS, ...LEFT, ...WARNS, ...MISSED, ...NO_ROOM, ALARM_TEXT, ...NICKS.m, ...NICKS.f, 'Zufällig vorbeigekommen', 'Herausforderer', 'Angreifer', 'Maskierter', 'Die Maske fällt!', 'Dringlichkeitsantrag!']); });
   it('the robots that help, those that work, and the secret files', () => { check('guide', [...HELP, ...WORKER_TEXTS, ...DRONE_TEXTS, ...FILES.flatMap((f) => [f.title, f.text])]); });
   it('films and famous places of Berlin', () => {
     check('film', [ARRIVAL, FINALE, ...Object.values(SIGHTS).map((s) => s.scene), ...RIVALS.map((r) => meeting(r.id)), ...RINGS.flatMap((a) => [arenaFilm(a.id), triumph(a.id, 'champion'), triumph(a.id, 'owner')])].flatMap((s) => s.text));

@@ -3,6 +3,7 @@ Step 1 of 3, runs in Blender: takes the people and their moves out of the FBX fi
 
   blender --background --factory-startup --python tools/people/take.py -- <raw> <work> people [m1 f1 ...]
   blender --background --factory-startup --python tools/people/take.py -- <raw> <work> moves f|m
+  blender --background --factory-startup --python tools/people/take.py -- <raw> <work> more f|m      only MORE, behind what is in <work>/moves_<sex>.bin, a copy of the file without them
 
 `people` leaves the corners, triangles and bones of everybody in <work>/<id>.*, for thin.mjs and pack.py. `moves` writes public/assets/people/moves_<sex>.bin and
 <work>/moves_<sex>.json with the lengths, which belong into src/world/people/cast.ts.
@@ -89,25 +90,27 @@ def people(ids):
 CLIPS = [('walk', 'walk_neutral_01', 0), ('stroll', 'walk_stroll_01', 0), ('hurry', 'walk_fast_01', 0), ('run', 'run_neutral_01', 0), ('idle', 'idle_neutral_01', 12), ('wait', 'idle_waiting_01', 8), ('look', 'idle_look_around_01', 10),
          ('talk', 'gestic_talk_neutral_01', 14), ('listen', 'gestic_listen_neutral_01', 10), ('laugh', 'gestic_laugh_low', 8), ('phone', 'cell_phone_listen_01', 10), ('text', 'cell_phone_textmessage', 6), ('photo', 'take_picture', 10),
          ('cheer', 'cheer_01', 8), ('clap', 'claphands_01', 8), ('dance', 'dancing_neutral', 8), ('drink', 'drink_idle', 8), ('umbrella', 'umbrella_idle_01', 8)]
+# What came later, see `more`: how somebody greets, shakes their head and scolds.
+MORE = [('wave', 'wave_01', 0), ('deny', 'gestic_listen_deny_01', 5), ('scold', 'gestic_talk_angry_01', 7)]
 GOING = ('walk', 'stroll', 'hurry', 'run')
-LIVELY = ('wait', 'talk', 'laugh', 'cheer', 'clap', 'dance', 'drink')  # of these the piece in which most happens is taken, not only the one that closes best
-# In the file the umbrella is in the left hand. The other way round: left and right change places, x turns over, and with it the third axis of every bone.
+LIVELY = ('wait', 'talk', 'laugh', 'cheer', 'clap', 'dance', 'drink', 'deny', 'scold')  # of these the piece in which most happens is taken, not only the one that closes best
+# In the file the umbrella is in the left hand, and whoever waves does it with the right one, which here may hold an umbrella. The other way round: left and right change places, x turns over, and with it the third axis of every bone.
 OTHER = [NAMES.index({'L': 'R', 'R': 'L'}.get(n[0], n[0]) + n[1:] if n[1] == ' ' else n) for n in NAMES]; ACROSS, AXIS = np.diag([-1, 1, 1]), np.diag([1, 1, -1])
 
 def mix(a, b, s):
     """from the rotations a to b by s"""
     q = a + (b * np.sign((a * b).sum(-1, keepdims=True) + 1e-9) - a) * s; return q / np.linalg.norm(q, axis=-1, keepdims=True)
 
-def moves(sex):
+def moves(sex, clips, before=b''):
     out, info, usual = [], {}, None
-    for clip, file, longest in CLIPS:
+    for clip, file, longest in clips:
         path = f'{RAW}/bewegungen/{sex}_{file}.max.fbx'; lent = not os.path.exists(path)
         arm = load(path.replace(f'/{sex}_', '/m_') if lent else path); scene = bpy.context.scene; start, end = arm.animation_data.action.frame_range
         length = (end - start) / scene.render.fps; steps = round(length * RATE)
         pose = [arm.pose.bones['Bip01 ' + n] for n in NAMES]; turn, spot = np.empty((steps + 1, len(NAMES), 4)), np.empty((steps + 1, len(NAMES), 3))
         for i in range(steps + 1):
             f = start + (end - start) * i / steps; scene.frame_set(int(f), subframe=f - int(f)); got = [place(arm.matrix_world @ b.matrix) for b in pose]
-            if clip == 'umbrella': got = [(ACROSS @ got[o][0] @ AXIS, ACROSS @ got[o][1]) for o in OTHER]
+            if clip in ('umbrella', 'wave'): got = [(ACROSS @ got[o][0] @ AXIS, ACROSS @ got[o][1]) for o in OTHER]
             spot[i] = [p for _, p in got]
             for b, p in enumerate(PARENT):
                 q = Matrix(got[p][0].T @ got[b][0] if p >= 0 else got[b][0]).to_quaternion(); turn[i, b] = (q.x, q.y, q.z, q.w)
@@ -135,11 +138,13 @@ def moves(sex):
         middle = np.array([h[:, 0].mean(), 0, h[:, 2].mean()]); h -= middle
         if lent: h[:, 1] *= HIPS['f'] / HIPS['m']
         info[clip] = {'seconds': n / RATE, 'metres': round(metres, 3), 'frames': n + 1, 'from': round(a / RATE, 2), 'of': round(length, 2), 'gap': [round(g, 3) for g in gap], 'busy': round(float((busy[a + n] - busy[a]) / n), 3) if clip not in GOING else 0}
+        if before and clip == 'walk': continue  # only for the side of the sphere
         for q, p in zip(t, h): out.append(np.round(q * 32767).astype('<i2').tobytes() + np.round(p * 1000).astype('<i2').tobytes())
         print(sex, clip, info[clip])
-    os.makedirs(OUT, exist_ok=True); open(f'{OUT}/moves_{sex}.bin', 'wb').write(b''.join(out)); json.dump(info, open(f'{WORK}/moves_{sex}.json', 'w'), indent=1)
+    os.makedirs(OUT, exist_ok=True); open(f'{OUT}/moves_{sex}.bin', 'wb').write(before + b''.join(out)); json.dump(info, open(f'{WORK}/moves_{sex}.json', 'w'), indent=1)
     print(sex, len(out), 'moments', round(sum(map(len, out)) / 1e6, 2), 'MB')
 
 HIPS = {'f': 0.923, 'm': 0.895}  # height of the hips when they stand
 if WHAT == 'people': people(REST or list(CAST))
-else: moves(REST[0])
+elif WHAT == 'more': moves(REST[0], CLIPS[:1] + MORE, open(f'{WORK}/moves_{REST[0]}.bin', 'rb').read())
+else: moves(REST[0], CLIPS + MORE)

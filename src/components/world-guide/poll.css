@@ -1,0 +1,14 @@
+.poll-bar { position: relative; display: block; height: 10px; margin: 0.35rem 0 0.3rem; background: linear-gradient(90deg, rgb(255 60 80 / 0.28), rgb(255 255 255 / 0.12) 40% 60%, rgb(80 240 160 / 0.28)); }
+.poll-bar > i { position: absolute; top: 0; bottom: 0; }
+.poll-fill { left: 0; background: linear-gradient(90deg, #ff3ea5, #ffd76a); box-shadow: 0 0 10px rgb(255 190 110 / 0.5); transition: width 0.9s ease-out; }
+.poll-step { background: #ff5a6a; animation: poll-step 0.45s ease-in-out 3 alternate; }
+.poll-step[data-up] { background: #5ef0a0; }
+/* what could also be true: everything from nothing to all */
+.poll-bar > .poll-range { top: 50%; bottom: auto; right: 0; left: 0; height: 2px; margin-top: -1px; background: rgb(255 255 255 / 0.85); mix-blend-mode: difference; }
+.poll-range::before, .poll-range::after { position: absolute; top: -6px; left: 0; width: 2px; height: 14px; background: #fff; content: ''; }
+.poll-range::after { right: 0; left: auto; }
+.poll-bar > .poll-now { top: -3px; bottom: -3px; width: 3px; margin-left: -1px; background: #fff; }
+@keyframes poll-step { from { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .poll-step { animation: none; } .poll-fill { transition: none; } }
+/* A small screen has room for one sign at a time: for a few seconds it is this one. */
+@media (max-height: 480px), (max-width: 600px) { .reports-list:has(.poll) > :is([data-testid='tale'], [data-testid='fest'], [data-testid='lobby'], [data-testid='life'], [data-testid='office-due']) { display: none; } }

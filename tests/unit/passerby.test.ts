@@ -13,7 +13,7 @@ import type { How, Passer, Rival } from '@/world/fight/rivalList';
 import { JOB_KINDS } from '@/world/guide/jobs';
 import { CAST } from '@/world/people/cast';
 import type { Person } from '@/world/people/crowd';
-import { ASKS, BUMPED, LEFT, MISSED, NO_ROOM, OFFERS, QUIPS, REMARKS, TAKES, THANKS, WARNS } from '@/world/people/remarks';
+import { ASKS, BUMPED, DISLIKED, LEFT, LIKED, MISSED, NO_ROOM, OFFERS, QUIPS, REMARKS, TAKES, THANKS, WARNS } from '@/world/people/remarks';
 
 const share = (f: (own: number) => boolean) => { let n = 0; for (let i = 0; i < 50_000; i++) if (f((i + 0.5) / 50_000)) n++; return n / 50_000; };
 const own = (f: (own: number) => boolean) => { for (let i = 1; i < 5000; i++) if (f(i / 5000)) return i / 5000; throw new Error('nobody'); };
@@ -53,7 +53,7 @@ describe('who somebody in the street is', () => {
     expect(MANNERS[STREET_FOE]).toEqual(MANNERS.storyhero); expect(ENTRIES[STREET_FOE]).toEqual(ENTRIES.storyhero); expect(CHARACTER_IDS).not.toContain(STREET_FOE);
   });
   it('lines fit into their bubble and none comes twice', () => {
-    const all = [QUIPS, TAKES, OFFERS, ASKS, THANKS, LEFT, WARNS, MISSED, NO_ROOM].flat();
+    const all = [LIKED, DISLIKED, QUIPS, TAKES, OFFERS, ASKS, THANKS, LEFT, WARNS, MISSED, NO_ROOM].flat();
     expect(all.filter((l) => l.length > 48)).toEqual([]); expect(new Set([...all, ...REMARKS, ...BUMPED]).size).toBe(all.length + REMARKS.length + BUMPED.length);
     expect([...NICKS.m, ...NICKS.f].filter((n) => /\s/.test(n) || n.length > 22)).toEqual([]);
   });

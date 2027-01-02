@@ -148,6 +148,8 @@ export class Cars implements Layer {
     if (c < 0) return null;
     traffic.pose(c, this.relief.at, 0, pose); return pose.there < 0.9 ? null : { kind: CARS[traffic.kind[c]], car: c, x: pose.x, y: pose.y, z: pose.z, yaw: pose.yaw, pitch: pose.pitch, bank: pose.bank, solid: 1, brake: 1, turn: 0, burn: 0, flies: true };
   }
+  /** Whether nothing that drives is at a place within so many seconds. */
+  clear(x: number, z: number, seconds: number): boolean { const near = (p: { x: number; z: number }) => Math.hypot(p.x - x, p.z - z) < 14 * seconds; return !this.traffic?.comes(x, z, seconds) && !(this.own && near(this.own)) && ![...this.lent].some(near); }
   /** How fast one of the traffic is. */
   pace(car: number): number { return this.traffic?.speed[car] ?? 0; }
   take(o: Offer): boolean { if (!this.taken.take(o, this.era)) return false; this.own = { ...o }; return true; }

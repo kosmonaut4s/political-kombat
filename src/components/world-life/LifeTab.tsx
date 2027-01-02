@@ -6,6 +6,7 @@ import { useReach } from '@/store/reach';
 import { CAT_NAMES, DISTRICTS, explored, readWalk, STAGES, tally } from '@/world/city/life';
 import { PARTS } from '@/world/guide/ladder';
 import { LAYER_NAMES, MARKS } from '@/world/plan/marks';
+import { PollBox } from '../world-guide/PollBar';
 import { LifeBars, LifeStage } from './LifeBars';
 
 const COUNTS = [['Etwas reparieren', '+4'], ['Geheimnis finden', '+5'], ['Auftrag am Ort abschließen', '+4'], ['Job am Ort erledigen', '+2'], ['Arenasieg', '+2'], ['Ort bewerten', '+1'], ['Idee, die umgesetzt wird', '+10']] as const;
@@ -16,6 +17,7 @@ function Own() {
   const t = useT(), mine = useMine(), walked = useGuide((s) => s.walked), { done, percent } = useReach();
   return <section className="grid gap-4" data-testid="life-own">
     <h2 className="title text-3xl text-gold">{t('Dein Berlin')} · <span className="tabular-nums">{percent} %</span></h2>
+    <PollBox />
     {mine.map((d) => {
       const district = DISTRICTS.find((e) => e.id === d.id)!, { name, why, spots } = district, n = Object.keys(d.lit).length, now = tally(district, d.lit), share = Math.floor(explored(readWalk(d.id, walked[d.id])) * 100);
       return <div key={d.id} data-district={d.id} className="grid items-start gap-5 lg:grid-cols-2">

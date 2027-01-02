@@ -26,6 +26,8 @@ export interface BrawlHost {
   /** somebody who has fought back lies on the ground; `tough`: one who had only looked harmless */
   won(tough: boolean): void;
   lost(): void;
+  /** the player has hit somebody who had done nothing to them */
+  struck?(): void;
   /** the player has been hit */
   hurt(): void;
   /** nobody fights here */
@@ -167,6 +169,8 @@ export class Brawl implements Extra {
     this.move = null; this.chained = 0.35; this.go();
   }
 
+  /** who was hit last: somebody who does not fight back is a new one at every blow, and still counts once */
+  private victim = -1;
   private land(m: MoveDef, h: HitDef): boolean {
     const { world: { mover }, crowd, host } = this, all = this.front(h.box.x1 + BODY, 0.35), hit = WIDE.has(m.anim) ? all : all.slice(0, 1);
     if (!hit.length) return false;
@@ -174,7 +178,7 @@ export class Brawl implements Extra {
     for (const p of hit) {
       let f = this.foes.get(p);
       if (!f || f.own !== p.own) {
-        f = this.enter(p, this.rng.range(0.3, 0.7));
+        f = this.enter(p, this.rng.range(0.3, 0.7)); if (this.victim !== p.own) host.struck?.(); this.victim = p.own;
         if (fights(p) && this.foes.size < MOST) { this.foes.set(p, f); crowd.rage(p); this.help(p); }
         crowd.panic(mover.x, mover.z, SEEN);
       }

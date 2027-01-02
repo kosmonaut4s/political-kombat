@@ -196,6 +196,15 @@ export class Traffic {
   spot(c: number, out: [number, number]): boolean { if (this.track[c] < 0 || this.gone[c]) return false; this.place(c, 0, out); return true; }
 
   private readonly a: [number, number] = [0, 0]; private readonly b: [number, number] = [0, 0];
+  /** Whether one of them could be at a place within so many seconds: whoever stands may start, and nobody brakes for people. */
+  comes(x: number, z: number, seconds: number): boolean {
+    const { a, b } = this;
+    for (let c = 0; c < this.count; c++) {
+      if (!this.spot(c, a)) continue; const dx = x - a[0], dz = z - a[1], far = Math.hypot(dx, dz), run = this.long[c] / 2 + Math.max(8, this.speed[c] * 1.3) * seconds; if (far > run + 6) continue;
+      if (far < 9) return true; this.place(c, 3, b); const ux = b[0] - a[0], uz = b[1] - a[1], l = Math.hypot(ux, uz) || 1, ahead = (dx * ux + dz * uz) / l; if (ahead > 0 && Math.abs(dx * uz - dz * ux) / l < 9 + ahead * 0.5) return true;
+    }
+    return false;
+  }
   /** How a car lies in the air. `ground` is the height of the road; `dt` the time since the last picture. */
   pose(c: number, ground: (x: number, z: number) => number, dt: number, o: Pose) {
     const { a, b } = this, l = this.long[c] * 0.33, s = this.seed[c], m = MODELS[this.kind[c]], fresh = this.now - this.shown[c] > 0.5 || this.now < this.shown[c], k = fresh ? 1 : 1 - Math.exp(-dt * 4);

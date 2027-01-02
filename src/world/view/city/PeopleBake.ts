@@ -11,7 +11,7 @@ export const SIDE = Math.floor(2048 / (N * 3)), WIDE = N * 3;
 export const HELD = 9, FEET = 6;
 
 /** Clips in which the right arm may hold an umbrella instead of what it does otherwise. */
-const WITH: readonly Clip[] = ['walk', 'stroll', 'hurry', 'idle', 'wait', 'look', 'talk', 'listen', 'laugh', 'cheer'], ARM = BONES.map((b) => /^R (Clavicle|UpperArm|Forearm|Hand|Finger)/.test(b));
+const WITH: readonly Clip[] = ['walk', 'stroll', 'hurry', 'idle', 'wait', 'look', 'talk', 'listen', 'laugh', 'cheer', 'wave', 'deny'], ARM = BONES.map((b) => /^R (Clavicle|UpperArm|Forearm|Hand|Finger)/.test(b));
 /** The table begins with the moments of the file; behind them follow those with an umbrella, for each clip from this number on. */
 const moments = (s: Sex) => { const under: Partial<Record<Clip, number>> = {}; let count = Math.max(...Object.values(MOVES[s]).map((m) => m.first + m.frames)); for (const c of WITH) { under[c] = count; count += MOVES[s][c].frames; } return { under, count }; };
 export const ROWS: Readonly<Record<Sex, { under: Partial<Record<Clip, number>>; count: number }>> = { f: moments('f'), m: moments('m') };
@@ -47,7 +47,7 @@ const SEAT = 0.55;
  * spread the work over many pictures.
  */
 export function* bake(sex: Sex, { offset, inverse, base }: Rig, file: Int16Array, fights: Int16Array): Generator<void, Motion> {
-  const moves = MOVES[sex], own = moves.umbrella.first + moves.umbrella.frames, { under, count } = ROWS[sex];
+  const moves = MOVES[sex], own = CLIPS.reduce((n, c) => n + moves[c].frames, 0), { under, count } = ROWS[sex];
   if (file.length !== own * MOMENT) throw new Error(`Bewegungen: ${file.length} statt ${own * MOMENT} Zahlen`);
   if (fights.length !== Object.values<number>(BLOWS).reduce((a, b) => a + b) * BLOW_NUMBERS) throw new Error(`Kampfbewegungen: ${fights.length} Zahlen`);
   const w = new Float32Array(N * 12), high = Math.ceil(count / SIDE), data = new Uint16Array(SIDE * WIDE * high * 4), held = new Float32Array(count * HELD), feet = new Float32Array(count * FEET), half = (v: number) => DataUtils.toHalfFloat(v);

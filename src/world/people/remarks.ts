@@ -55,6 +55,10 @@ export const BUMPED: readonly string[] = [
   'Einspruch!',
 ];
 
+/** What people call out to a player whom they like, and to one whom they have had enough of, see guide/poll.ts. */
+export const LIKED: readonly string[] = ['Sie würde ich sogar zweimal wählen!', 'Da! Jemand, der was macht!', 'Weiter so! Endlich ohne Ironie.', 'Ein Foto! Meine Mutter glaubt mir das nie!', 'Sie haben meine Stimme. Und mein Pfand.', 'Endlich mal jemand ohne Arbeitskreis!', 'Moin! Im Fernsehen sind Sie kleiner.'];
+export const DISLIKED: readonly string[] = ['Nee. Nicht schon wieder!', 'Ich kenne Sie. Leider.', 'Dafür hab ich nicht gewählt!', 'Schnell weg, sonst will wer meine Stimme.', 'Auf der anderen Seite ist es schöner.', 'Sie? Trauen sich noch raus?', 'Ich nehme meine Stimme zurück!'];
+
 /** What people say below the city, on the platforms and in the trains. */
 export const BELOW: readonly string[] = [
   'Der Zug ist pünktlich. Ich bin misstrauisch.', 'Mein Koffer hat mehr Beinfreiheit als ich.', 'Hier unten hat der Koalitionsvertrag noch Empfang. Ich nicht.', 'Ich steige aus. Aus der Debatte, nicht aus dem Zug.',

@@ -3,7 +3,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { readCity } from '@/world/city/City';
 import { SURF } from '@/world/city/format';
-import { CITY_START, placesIn } from '@/world/city/places';
+import { CITY_START, placesIn, WAR_MEMORIAL as WARN } from '@/world/city/places';
 import { CHUNK, type Chunk, chunkOf, keyOf } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
 import { RIVALS } from '@/world/fight/rivalList';
@@ -186,4 +186,34 @@ describe('people in the streets', () => {
 
 describe('what they say', () => {
   it('is short, and nothing comes twice', () => { const all = [...REMARKS, ...BUMPED]; expect(REMARKS.length).toBeGreaterThanOrEqual(40); for (const t of all) expect(t.length, t).toBeLessThanOrEqual(48); expect(new Set(all).size).toBe(all.length); });
+
+  /** Walks to and fro among them for so many seconds, as somebody of whom they think that, and counts what they do. */
+  const among = (regard: number, seconds: number, road: boolean) => {
+    const { c, go } = crowd(120, 300), shown = { yes: 0, no: 0 }, clips = new Set<string>(), faults = new Set<string>(), on = new Map<Person, number>(); let most = 0, crossed = 0, lines = 0, last: unknown = null, together = 0;
+    c.regard = regard; c.onShow = (_, likes) => { shown[likes ? 'yes' : 'no']++; }; c.road = () => road;
+    for (let i = 0; i < seconds * 30; i++) {
+      const t = i / 30; go(1 / 30, 120 + Math.sin(t / 9) * 16, 300 + Math.sin(t / 23) * 5); if (c.says && c.says !== last) { last = c.says; lines++; }
+      let now = 0;
+      for (const p of there(c)) {
+        if (['wave', 'cheer', 'clap', 'photo', 'deny', 'scold'].includes(p.clip)) clips.add(p.clip); if (['wave', 'deny', 'scold'].includes(p.clip)) now++;
+        const say = i % 5 ? '' : wrong(p), road = surf(p.x, p.z, 0) > 129; if (say && !say.startsWith('road')) faults.add(say);
+        if (road) { const s = (on.get(p) ?? 0) + 1 / 30; if (!on.has(p)) crossed++; on.set(p, s); most = Math.max(most, s); } else on.delete(p);
+      }
+      together = Math.max(together, now);
+    }
+    return { shown, clips, faults: [...faults], most, crossed, lines, together };
+  };
+  it('whoever is liked is waved at and cheered, and nobody leaves the pavement', () => {
+    const r = among(1, 240, true); expect(r.faults).toEqual([]); expect(r.shown.yes).toBeGreaterThan(8); expect(r.shown.no).toBe(0); expect(r.clips.has('wave')).toBe(true); expect(r.clips.has('deny')).toBe(false); expect(r.crossed).toBe(0); expect(r.lines).toBeGreaterThan(4); expect(r.together).toBeLessThanOrEqual(5);
+  });
+  it('whoever is not liked gets to see shaken heads, and some go over to the other side and never stay on the road', () => {
+    const r = among(-1, 300, true); expect(r.faults).toEqual([]); expect(r.shown.yes).toBe(0); expect(r.shown.no).toBeGreaterThan(4); expect(r.clips.has('deny') || r.clips.has('scold')).toBe(true); expect(r.crossed).toBeGreaterThan(1); expect(r.most).toBeLessThan(18);
+  });
+  it('nobody crosses while cars come, and nobody takes notice of somebody they have no opinion of', () => {
+    expect(among(-1, 120, false).crossed).toBe(0); const r = among(0, 60, true); expect(r.shown).toEqual({ yes: 0, no: 0 }); expect(r.crossed).toBe(0); expect([...r.clips].filter((c) => c === 'wave' || c === 'deny' || c === 'scold')).toEqual([]);
+  });
+  it('whoever waves is answered, and near the memorial nobody is', () => {
+    const { c, go } = crowd(-22, 296); let n = 0; c.onShow = (_, likes) => { expect(likes).toBe(true); n++; }; for (let i = 0; i < 600 && !n; i++) { go(1 / 30); if (i % 30 === 0) c.greet(); } expect(n).toBeGreaterThan(0); expect(n).toBeLessThanOrEqual(5);
+    const still = crowd(WARN.x, WARN.z); let m = 0; still.c.regard = 1; still.c.onShow = () => { m++; }; for (let i = 0; i < 900; i++) { still.go(1 / 30); if (i % 30 === 0) still.c.greet(); } expect(m).toBe(0);
+  });
 });

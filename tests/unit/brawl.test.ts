@@ -16,13 +16,13 @@ const who = (o: number, x = 0, z = 1.2, avatar = 0) => ({ x, y: 0, z, heading: 0
 const HITS_BACK = own((o) => fights(who(o)) && !veiled(o)), TOUGH = own((o) => fights(who(o)) && veiled(o)), RUNS = own((o) => !fights(who(o)));
 
 function scene(people: Person[], x = 0, z = 0, busy = false) {
-  const log: string[] = [], sounds: string[] = [], angry = new Set<Person>();
+  const log: string[] = [], sounds: string[] = [], struck: number[] = [], angry = new Set<Person>();
   for (const p of people) { p.x += x; p.z += z; }
   const mob: Mob = { people, rage: (p) => { angry.add(p); }, raging: (p) => angry.has(p), play: (p, clip) => { (p as { clip: string }).clip = clip; log.push(clip); }, push: (p, vx, vz, s) => { p.x += vx * s; p.z += vz * s; }, near: () => undefined, startle: () => undefined, fell: (p, _s, again) => { p.tilt = 1; if (!again) angry.delete(p); log.push(again ? 'down' : 'fell'); }, panic: () => { log.push('panic'); }, calmDown: (p) => { angry.delete(p); } };
-  const host: BrawlHost = { busy: () => busy, shows: () => true, fighter: () => DEF, sound: (id) => { sounds.push(id); }, won: (t) => { log.push(t ? 'won tough' : 'won'); }, lost: () => { log.push('lost'); }, hurt: () => { log.push('hurt'); }, hushed: () => { log.push('hushed'); } };
+  const host: BrawlHost = { busy: () => busy, shows: () => true, fighter: () => DEF, sound: (id) => { sounds.push(id); }, won: (t) => { log.push(t ? 'won tough' : 'won'); }, lost: () => { log.push('lost'); }, hurt: () => { log.push('hurt'); }, hushed: () => { log.push('hushed'); }, struck: () => { struck.push(1); } };
   const mover = { x, y: 0, z, heading: 0, grounded: true }, b = new Brawl({ mover, camera: { perspective: 'third', yaw: 0 }, ground: { sweep: (...a) => a[6] } }, mob, host);
   const run = (seconds: number, hits = false) => { for (let t = 0; t < seconds; t += STEP) { if (hits) b.strike(); b.update(STEP, mover.x, mover.z); } };
-  return { people, b, log, sounds, angry, mover, run };
+  return { people, b, struck, log, sounds, angry, mover, run };
 }
 
 describe('a fight in the street', () => {
@@ -33,7 +33,7 @@ describe('a fight in the street', () => {
   });
   it('brings nothing against somebody who does not fight', () => {
     const s = scene([who(RUNS)]); s.run(3, true);
-    expect(s.angry.size).toBe(0); expect(s.log).toContain('fell'); expect(s.log.join()).not.toContain('won');
+    expect(s.angry.size).toBe(0); expect(s.log).toContain('fell'); expect(s.log.join()).not.toContain('won'); expect(s.struck).toHaveLength(1);
   });
   it('is lost by whoever only stands there: they lie, then get up with a part of their strength', () => {
     const s = scene([who(HITS_BACK)]); s.b.strike(); s.run(0.3); for (let i = 0; i < 60 && !s.log.includes('lost'); i++) s.run(1);
@@ -50,7 +50,7 @@ describe('a fight in the street', () => {
     expect(s.angry.size).toBeGreaterThan(1); expect(s.angry.size).toBeLessThanOrEqual(3);
   });
   it('hits nobody behind the player, on another floor or behind a window that is open', () => {
-    const behind = scene([who(HITS_BACK, 0, -1.2)]); behind.run(1, true); expect(behind.log).toEqual([]);
+    const behind = scene([who(HITS_BACK, 0, -1.2)]); behind.run(1, true); expect(behind.log).toEqual([]); expect(behind.struck).toEqual([]);
     const p = who(HITS_BACK); p.y = 4; const above = scene([p]); above.run(1, true); expect(above.log).toEqual([]);
     const shut = scene([who(HITS_BACK)], 0, 0, true); shut.run(1, true); expect(shut.log).toEqual([]);
   });

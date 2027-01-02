@@ -12,7 +12,7 @@ export const CAST: readonly Avatar[] = [
   { id: 'm12', sex: 'm', height: 1.82, share: 1 }, { id: 'm13', sex: 'm', height: 1.82, share: 1 },
   { id: 'm7', sex: 'm', height: 1.82, share: 0.3 },
 ];
-export const CLIPS = ['walk', 'stroll', 'hurry', 'run', 'idle', 'wait', 'look', 'talk', 'listen', 'laugh', 'phone', 'text', 'photo', 'cheer', 'clap', 'dance', 'drink', 'umbrella'] as const;
+export const CLIPS = ['walk', 'stroll', 'hurry', 'run', 'idle', 'wait', 'look', 'talk', 'listen', 'laugh', 'phone', 'text', 'photo', 'cheer', 'clap', 'dance', 'drink', 'umbrella', 'wave', 'deny', 'scold'] as const;
 /** Whoever sits: the legs are bent by PeopleBake.ts, and all above them does the same as in another clip. */
 export const SITS = { sit: 'idle', sittext: 'text', sittalk: 'talk', sitclap: 'clap' } as const satisfies Record<string, (typeof CLIPS)[number]>;
 export type SitClip = keyof typeof SITS;
@@ -30,8 +30,8 @@ export const TALL: Readonly<Record<'f' | 'm', number>> = { f: 1.74, m: 1.82 };
 /** Seconds of a clip until it starts again, and for those that go somewhere the metres it covers in that time (0 for the others). In `moves_*.bin` it has `frames` moments from number `first` on; the last one is the first again. */
 export interface Move { seconds: number; metres: number; first: number; frames: number }
 export const MOVES: Record<'f' | 'm', Record<Clip, Move>> = {
-  f: moves([[1.2, 1.457], [1.4, 1.297], [1.05, 1.582], [0.75, 2.12], [12, 0], [7.35, 0], [4.1, 0], [12.6, 0], [9.95, 0], [7.7, 0], [9.5, 0], [5.85, 0], [7.7, 0], [7.4, 0], [6.4, 0], [7.85, 0], [6.7, 0], [7.15, 0]]),
-  m: moves([[1.2, 1.214], [1.55, 1.086], [1.05, 1.595], [0.75, 2.112], [11.4, 0], [6.85, 0], [4.4, 0], [11.85, 0], [8, 0], [6.4, 0], [9.5, 0], [4.8, 0], [8.25, 0], [6.8, 0], [5.65, 0], [8, 0], [6.9, 0], [7.95, 0]]),
+  f: moves([[1.2, 1.457], [1.4, 1.297], [1.05, 1.582], [0.75, 2.12], [12, 0], [7.35, 0], [4.1, 0], [12.6, 0], [9.95, 0], [7.7, 0], [9.5, 0], [5.85, 0], [7.7, 0], [7.4, 0], [6.4, 0], [7.85, 0], [6.7, 0], [7.15, 0], [5.2, 0], [2.9, 0], [5.6, 0]]),
+  m: moves([[1.2, 1.214], [1.55, 1.086], [1.05, 1.595], [0.75, 2.112], [11.4, 0], [6.85, 0], [4.4, 0], [11.85, 0], [8, 0], [6.4, 0], [9.5, 0], [4.8, 0], [8.25, 0], [6.8, 0], [5.65, 0], [8, 0], [6.9, 0], [7.95, 0], [2.45, 0], [2.55, 0], [6.25, 0]]),
 };
 /** in the order of CLIPS */
 function moves(list: readonly (readonly [seconds: number, metres: number])[]): Record<Clip, Move> {

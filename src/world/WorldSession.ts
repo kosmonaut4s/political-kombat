@@ -730,7 +730,7 @@ export class WorldSession {
     // whoever is in the way hears it coming and jumps aside: nobody gets hurt
     if ((this.honks -= STEP_SECONDS) <= 0 && (Math.abs(q.speed) > 3.5 || (kind === 'tram' && wants.hand)) && kind !== 'boat-taxi' && kind !== 'boat-police' && !isSky(kind)) {
       this.honks = 0.15; const crowd = this.view.people?.crowd, s = Math.sin(m.heading) * Math.sign(q.speed), c = Math.cos(m.heading) * Math.sign(q.speed), far = d.long + 2 + Math.abs(q.speed) * 0.75;
-      if (crowd) for (const p of crowd.people) { const dx = p.x - m.x, dz = p.z - m.z, l = dx * s + dz * c; if (l > -d.long && l < far && Math.abs(dx * c - dz * s) < d.wide + 0.9) crowd.startle(p, m.x, m.z); }
+      if (crowd) for (const p of crowd.people) { const dx = p.x - m.x, dz = p.z - m.z, l = dx * s + dz * c; if (l > -d.long && l < far && Math.abs(dx * c - dz * s) < d.wide + 0.9) crowd.runOver(p, m.x, m.z); }
     }
   }
   private readonly kerb = new Kerb(); private bumped = 0; private honks = 0; private rang = false; private warned = 0;
