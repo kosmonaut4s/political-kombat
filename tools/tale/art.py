@@ -113,6 +113,18 @@ def knot(c, r, w, h):
 def emblem(c, r, w, h):
     for d, k in ((c, GOLD), (r, 205)): bulb(d, w * .5, h * .50, h * .20, k); d.ellipse((8, 8, w - 9, h - 9), outline=k, width=12)
 
+def law(c, r, w, h):
+    c.rectangle((0, 0, w, h), fill=(244, 240, 228, 255)); words(c, (w / 2, h * .085), 'GESETZENTWURF', 800, 84, INK); words(c, (w / 2, h * .16), 'fertig formuliert', 600, 50, RED); c.line((44, h * .20, w - 44, h * .20), fill=INK, width=5)
+    for i in range(3):
+        y = h * (.245 + i * .165); words(c, (48, y), f'§ {i + 1}', 700, 50, INK, 'lm')
+        for k in range(3): c.line((48, y + 42 + k * 25, w - (48 if k < 2 else 210), y + 42 + k * 25), fill=(96, 98, 104, 255), width=6)
+    c.rectangle((w * .30, h * .29, w * .78, h * .315), fill=INK); c.rectangle((w * .12, h * .47, w * .52, h * .495), fill=INK)   # somebody has blackened who wrote it
+    words(c, (48, h * .775), 'Der Minister:', 600, 46, INK, 'lm'); c.line((270, h * .79, w - 48, h * .79), fill=INK, width=4); words(c, (w * .68, h * .825), 'hier unterschreiben', 600, 36, RED)
+def guest(c, r, w, h):
+    c.rounded_rectangle((0, 0, w - 1, h - 1), 26, fill=WHITE); c.rounded_rectangle((0, 0, w - 1, h * .30), 26, fill=BLUE); c.rectangle((0, h * .18, w, h * .30), fill=BLUE); words(c, (w / 2, h * .155), 'HAUSAUSWEIS', 800, 96, WHITE, gap=8)
+    c.rounded_rectangle((36, h * .38, 236, h * .92), 12, fill=(196, 202, 212, 255)); c.rounded_rectangle((76, h * .55, 196, h * .76), 10, fill=(92, 50, 24, 255)); c.arc((110, h * .48, 162, h * .62), 180, 360, fill=(92, 50, 24, 255), width=9)   # a picture of a briefcase
+    for y, t, s in ((.45, 'AKTENKOFFER', 78), (.64, 'nur zum Essen', 60), (.83, 'seit 1999', 60)): words(c, (270, h * y), t, 700, s, INK, 'lm')
+
 # what stands beside the knobs of the machine: (words, middle and size on a picture of its front that is 1400 wide), see lever.py
 MACHINE = (('BITTE WARTEN', 121, 191, 116, 48), ('V', 291, 126, 32, 36), ('Hz', 119, 290, 44, 32), ('AUS · EIN', 812, 143, 96, 26), ('ZU', 746, 178, 40, 26), ('LEGISLATUR', 1148, 184, 176, 38), ('JAHRE', 1286, 242, 74, 32), ('MEHRHEIT', 1104, 571, 168, 34), ('SCHULDEN', 1121, 708, 168, 28), ('DUNKEL', 172, 731, 72, 28), ('HELL', 172, 824, 72, 28), ('STIMMUNG', 729, 829, 156, 30))
 def small(text):
@@ -125,5 +137,5 @@ def small(text):
 for name, *q in (('plate', 8, 8, 512, 288, plate), ('dial', 536, 8, 384, 384, dial), ('board', 936, 8, 512, 704, board), ('service', 8, 312, 256, 192, service), ('rating', 8, 520, 512, 320, rating), ('bolt', 280, 312, 128, 192, bolt), ('made', 8, 856, 760, 88, cut('HAUPTSICHERUNG  ·  BERLIN 1885', 700, 104, 6)), ('sea', 1464, 8, 288, 352, sea), ('frail', 1464, 376, 352, 160, frail), ('spa', 1464, 552, 256, 256, spa),
                  ('badge', 1464, 824, 256, 104, badge), ('ring', 8, 960, 1400, 56, ring), ('stamp', 536, 408, 384, 112, stamp), ('cast', 8, 1032, 700, 80, cut('STÄDTISCHE GASWERKE 1826', 700, 96, 6, (0, 0, 0, 0))),
                  ('office', 8, 1130, 1000, 176, office), ('ticket', 1024, 1130, 144, 192, ticket), ('form', 1184, 1130, 320, 440, paper), ('volt', 1520, 1130, 256, 256, meter('V', 0, 100, 'Volt', (298, 320))), ('hertz', 1784, 1130, 256, 256, meter('Hz', 47, 1, 'Takt der Stadt', (262, 278))), ('pull', 8, 1320, 480, 120, pull),
-                 ('tagsA', 504, 1332, 660, 48, tags('KANZLERAMT', 'BUNDESTAG', 'FINANZEN', 'SPÄTI', 'CLUB', 'DÖNER')), ('tagsB', 504, 1390, 660, 48, tags('OPPOSITION', 'VERKEHR', 'AMT', 'U-BAHN', 'TEGEL', 'RESERVE')), ('lit', 8, 1456, 760, 84, cut('LICHT FÜR BERLIN  ·  1885', 700, 104, 6)), ('knot', 8, 1556, 480, 200, knot), ('emblem', 504, 1556, 256, 256, emblem), *((f'm{i}', 8 + i % 6 * 300, 1830 + i // 6 * 90, round(w * 1.6), round(h * 1.6), small(t)) for i, (t, _, _, w, h) in enumerate(MACHINE))): put(name, *q)
+                 ('tagsA', 504, 1332, 660, 48, tags('KANZLERAMT', 'BUNDESTAG', 'FINANZEN', 'SPÄTI', 'CLUB', 'DÖNER')), ('tagsB', 504, 1390, 660, 48, tags('OPPOSITION', 'VERKEHR', 'AMT', 'U-BAHN', 'TEGEL', 'RESERVE')), ('lit', 8, 1456, 760, 84, cut('LICHT FÜR BERLIN  ·  1885', 700, 104, 6)), ('knot', 8, 1556, 480, 200, knot), ('emblem', 504, 1556, 256, 256, emblem), ('law', 1728, 552, 312, 441, law), ('guest', 768, 1600, 400, 220, guest), *((f'm{i}', 8 + i % 6 * 300, 1830 + i // 6 * 90, round(w * 1.6), round(h * 1.6), small(t)) for i, (t, _, _, w, h) in enumerate(MACHINE))): put(name, *q)
 hue.save(WORK / 'hue.png'); high.save(WORK / 'high.png'); (WORK / 'art.json').write_text(json.dumps(at)); (WORK / 'machine.json').write_text(json.dumps(MACHINE)); print('PRINTS', len(at))

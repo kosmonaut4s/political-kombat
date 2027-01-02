@@ -18,7 +18,7 @@ beforeAll(() => { const { chunks } = JSON.parse(readFileSync(`${DIR}manifest.jso
 describe('the story of the light', () => {
   it('has an aim and a place for every chapter, and the server pays its end once, as much as the game says', () => {
     expect(LAST).toBe(5); for (let n = 0; n < LAST; n++) { expect(CHAPTERS[n].goal).not.toBe(''); expect(goalOfTale(n, new Trail()), String(n)).not.toBeNull(); }
-    expect(goalOfTale(LAST, null)).toBeNull(); expect(END.length).toBeGreaterThan(0); expect(FIGHTS.tale).toMatchObject({ win: CREDITS.tale, loss: 0 }); expect(ONCE.tale).toEqual(['licht']);
+    expect(goalOfTale(LAST, null)).toBeNull(); expect(END.length).toBeGreaterThan(0); expect(FIGHTS.tale).toMatchObject({ win: CREDITS.tale, loss: 0 }); expect(ONCE.tale).toEqual(['licht', 'lobby']);
   });
   it('keeps how far somebody is; old saves begin at the beginning, and strange ones do no harm', () => {
     expect(sanitizeGuide(null).tale).toBe(0); expect(sanitizeGuide({ found: ['tor'], jobs: 3 })).toMatchObject({ tale: 0, found: ['tor'], jobs: 3 });

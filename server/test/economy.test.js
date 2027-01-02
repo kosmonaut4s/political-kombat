@@ -39,6 +39,8 @@ it('earning: the server says how much, how often and how soon again', async (t) 
   clock.t += MINUTE; for (const bad of [{ kind: 'tale', won: true }, { kind: 'tale', won: true, file: 'tor' }, { kind: 'tale', won: false, file: 'licht' }]) assert.equal((await a.do('/wallet/claim', bad)).status, 400, JSON.stringify(bad));
   assert.equal((await a.do('/wallet/claim', { kind: 'tale', won: true, file: 'licht' })).moved, 60);
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'tale', won: true, file: 'licht' })).error, 'again');
+  clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'tale', won: true, file: 'lobby' })).moved, 60);
+  clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'tale', won: true, file: 'lobby' })).error, 'again');
   for (let i = 0; i < FIGHTS.masked.day; i++) { clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).status, 200); }
   clock.t += MINUTE; assert.equal((await a.do('/wallet/claim', { kind: 'masked', won: true })).error, 'day');
   // all kinds together

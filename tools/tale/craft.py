@@ -27,7 +27,7 @@ def bones(**all_):
 
 
 def part(bm, mat, bone, glow='none', smooth=38, twin=False, by=None, art=None, ab=None, st=None, turn=True, flat=False, keep=False):
-    """Finishes a part. `by(p)` gives (other bone, how much of it); `art` lays a print of the sheet onto it, see `print_on`; `ab(p)` is a place on what glows; `flat`: `st` is already the way to lay it onto the sheet; `keep`: every edge is wanted."""
+    """Finishes a part. `by(p)` gives (other bone, how much of it), or both bones before that; `art` lays a print of the sheet onto it, see `print_on`; `ab(p)` is a place on what glows; `flat`: `st` is already the way to lay it onto the sheet; `keep`: every edge is wanted."""
     if turn:
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         # of a shell with a hole Blender does not know which side is the outer one; the bake throws away what looks inwards. Black is what one looks into
@@ -38,7 +38,7 @@ def part(bm, mat, bone, glow='none', smooth=38, twin=False, by=None, art=None, a
     if glow in ('none', 'tint') and not by and not keep: bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(1.2), use_dissolve_boundaries=False, verts=bm.verts, edges=bm.edges, delimit={'NORMAL'})
     bm.normal_update(); L = bm.verts.layers; b0, b1, w = L.int.new('b0'), L.int.new('b1'), L.float.new('w'); g, t = bm.faces.layers.int.new('glow'), bm.faces.layers.int.new('twin'); UV = bm.loops.layers.uv; uv, own, long_ = UV.new('art'), UV.new('ab'), UV.get('st') or UV.new('st'); names = list(BONES); var, laid = bm.faces.layers.float.new('var'), bm.faces.layers.int.new('laid'); mine = random.random()
     for v in bm.verts:
-        p = G(v.co); other, much = by(p) if by else (bone, 0); v[b0], v[b1], v[w] = names.index(bone), names.index(other), min(1, max(0, much))
+        p = G(v.co); first, other, much = (bone, bone, 0) if not by else q if len(q := by(p)) == 3 else (bone, *q); v[b0], v[b1], v[w] = names.index(first), names.index(other), min(1, max(0, much))
     for f in bm.faces:
         f[g], f[t], f[var], f.smooth = GLOW[glow], int(twin), mine, True; mid = f.calc_center_median()
         for l in f.loops:
@@ -128,13 +128,14 @@ def rivet(at, r, mat, bone, axis=(0, 0, 1), hexa=False, **k):
 
 
 def found(path, name, at, size, bone, tris, turn=0.0, only=None, cut=None, **k):
-    """A model from elsewhere, standing at `at`, `size` metres at its widest, turned by `turn` to its left. `only`: the objects of it that are wanted; `cut(p)`: what of it is thrown away, in metres around `at`."""
+    """A model from elsewhere, standing at `at`, `size` metres at its widest, turned by `turn` to its left; without a `size` it stays as it is. `only`: the objects of it that are wanted; `cut(p)`: what of it is thrown away, in metres around `at`."""
     was = set(bpy.data.objects.keys()); bpy.ops.import_scene.gltf(filepath=str(path)); all_ = [o for o in bpy.data.objects if o.name not in was and o.type == 'MESH' and (not only or any(w in o.name for w in only))]
     for o in all_: o.data = o.data.copy(); o.data.transform(o.matrix_world); o.parent = None; o.matrix_world = Matrix()
     bpy.ops.object.select_all(action='DESELECT')
     for o in all_: o.select_set(True)
-    bpy.context.view_layer.objects.active = o = all_[0]; bpy.ops.object.join(); c = [v.co for v in o.data.vertices]; lo, hi = [Vector([f(v[i] for v in c) for i in range(3)]) for f in (min, max)]; much = size / max(hi - lo)
-    o.data.transform(Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(much, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z)))); me = o.data
+    bpy.context.view_layer.objects.active = o = all_[0]; bpy.ops.object.join(); c = [v.co for v in o.data.vertices]; lo, hi = [Vector([f(v[i] for v in c) for i in range(3)]) for f in (min, max)]; much = size and size / max(hi - lo)
+    if size: o.data.transform(Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(much, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))))
+    me = o.data
     if cut: b = bmesh.new(); b.from_mesh(me); bmesh.ops.delete(b, geom=[f for f in b.faces if cut(G(f.calc_center_median()))], context='FACES'); b.to_mesh(me); b.free()
     d = o.modifiers.new('few', 'DECIMATE'); d.ratio = min(1, tris / sum(len(p.vertices) - 2 for p in me.polygons)); d.use_collapse_triangulate = True; bpy.ops.object.modifier_apply(modifier='few'); me = o.data
     for u in list(me.uv_layers)[1:]: me.uv_layers.remove(u)
@@ -337,7 +338,7 @@ STUFF = dict(
     iron=worn((.018, .088, .064), (.010, .052, .042), ((.16, .15, .14), .42, 1.0), .38, wear=1.05, rust=.85, streak=.9), dark=worn((.030, .032, .036), (.018, .020, .024), ((.17, .165, .16), .38, 1.0), .46, metal=.35, wear=.7, rust=.45), enamel=worn((.76, .74, .67), (.66, .63, .55), ((.06, .045, .035), .7, .3), .2, wear=.55, rust=.8, thick=.0006, grain=.00005), lacquer=worn((.42, .022, .018), (.30, .014, .012), ((.16, .15, .14), .4, 1.0), .28, wear=.6, rust=.3),
     brass=bright((.83, .56, .20), (.26, .135, .040), (.10, .27, .20), .22, .42), copper=bright((.86, .41, .22), (.25, .085, .040), (.085, .30, .235), .24, .45), verdigris=bright((.40, .17, .085), (.115, .050, .030), (.105, .315, .25), .34, 1.0), steel=bright((.56, .57, .59), (.16, .15, .145), None, .24, .5, 1.0), bristle=soft((.10, .055, .028), .8),
     oak=timber(2, (.235, .098, .034), (.100, .038, .013)), plank=timber(0, (.235, .098, .034), (.100, .038, .013)), terrazzo=stone((.10, .096, .09), ((.30, .28, .25), (.026, .024, .024))), slate=slate, paint=worn((.72, .72, .70), (.58, .58, .57), ((.16, .15, .14), .42, 1.0), .34, wear=.5, rust=.35, streak=.5), zinc=bright((.40, .42, .44), (.17, .17, .18), None, .36, .6, .5), shield=worn((.76, .74, .67), (.66, .63, .55), ((.06, .045, .035), .7, .3), .2, wear=.35, rust=.8, thick=.0006, grain=.00005), lino=soft((.018, .060, .046), .34, .00005, .7), paper=soft((.66, .61, .49), .85, .00004, .2), glaze=china(smoked=0.0), bakelite=soft((.055, .020, .012), .22, 0, .25),
-    wool=knit((.50, .022, .020), (.13, .006, .006)), straw=straw, ribbon=soft((.33, .012, .016), .55, .0002), boot=leather((.060, .030, .016), (.026, .014, .009)), hide=leather((.27, .115, .040), (.13, .050, .018), .38), rubber=soft((.016, .016, .018), .62, .0002), china=china(), raw=soft((.60, .55, .47), .8, .0003, .3), cable=braid((.055, .050, .048), (.30, .055, .030)), cord=braid((.20, .085, .025), (.45, .24, .07)), pane=pane, tweed=braid((.075, .070, .062), (.040, .040, .046), .0052), shirt=soft((.62, .60, .54), .85, .0002, .25), visor=worn((.012, .150, .075), (.008, .095, .050), ((.55, .40, .18), .3, 1.0), .12, wear=.4, rust=.2, grain=.00004), board=soft((.010, .055, .040), .4, .00005, .2), wood=wood, black=soft((.004, .004, .005), .3, 0, .1))
+    wool=knit((.50, .022, .020), (.13, .006, .006)), straw=straw, ribbon=soft((.33, .012, .016), .55, .0002), silk=braid((.46, .016, .022), (.30, .010, .016), .0022), wax=soft((.36, .010, .012), .22, .0003, .1), boot=leather((.060, .030, .016), (.026, .014, .009)), hide=leather((.27, .115, .040), (.13, .050, .018), .38), rubber=soft((.016, .016, .018), .62, .0002), china=china(), raw=soft((.60, .55, .47), .8, .0003, .3), cable=braid((.055, .050, .048), (.30, .055, .030)), cord=braid((.20, .085, .025), (.45, .24, .07)), pane=pane, tweed=braid((.075, .070, .062), (.040, .040, .046), .0052), shirt=soft((.62, .60, .54), .85, .0002, .25), visor=worn((.012, .150, .075), (.008, .095, .050), ((.55, .40, .18), .3, 1.0), .12, wear=.4, rust=.2, grain=.00004), board=soft((.010, .055, .040), .4, .00005, .2), wood=wood, black=soft((.004, .004, .005), .3, 0, .1))
 
 
 def make_stuff():

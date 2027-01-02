@@ -1,4 +1,4 @@
-import { AdditiveBlending, AlwaysDepth, BufferAttribute, BufferGeometry, type Camera, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, LessEqualDepth, MathUtils, Mesh, type Object3D, PlaneGeometry, RingGeometry, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh, MathUtils, Mesh, type Object3D, PlaneGeometry, RingGeometry, ShaderMaterial, Vector2, Vector3 } from 'three';
 import { audio } from '@/game/audio/AudioManager';
 import type { SfxId } from '@/game/audio/sfx';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
@@ -10,18 +10,16 @@ import type { Extra } from '../WorldSession';
 import { SPARED } from './city/CodeTrail';
 import { life, VEIL } from './city/LifeField';
 import { type Shared, uStill } from './city/shared';
-import { clearOf, glide, type Part } from './clearOf';
 import { Kit, ramp, type Screen } from './EggKit';
+import { type Lens, speech } from './Speech';
 import { type Puppet, puppet, read, type Skins, skins } from './TaleLook';
 import { ClerkRig, FuseRig, LanternRig, POSE, type Pose } from './TalePose';
 import { cabinet, clue, desk, lever, type Moves } from './TaleShapes';
 
 /** Metres up to which a figure is there at all, from which on the plain one is enough (of a thing on a weak machine much earlier), and up to which the things of a chapter stand. */
-const SEEN = 170, PLAIN = 26, WEAK = 9, STANDS = 150, HEARD = 40, /** and to the camera, from where on words do not get any larger */ READS = 4;
+const SEEN = 170, PLAIN = 26, WEAK = 9, STANDS = 150, HEARD = 40;
 /** The thing that stands at the place of every chapter, out of its own file. */
 const THINGS = [null, 'cabinet', 'cabinet', 'counter', 'lever', 'lever'] as const;
-/** Metres of the sheet on which their words are written. */
-const WORDS = { x: 2.7, y: 0.92 };
 /** How high their eyes are. */
 const EYE: Readonly<Record<Who, number>> = { lantern: 1.36, fuse: 0.95 };
 /** How wide the trail of light leaves them out: the hand of the fuse gets as far as 0.714 when she waves. */
@@ -34,7 +32,7 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), { clamp, damp 
 
 interface Actor { who: Who; group: Group; kit: Kit; d: Disposer; fig: Puppet | null; /** what moves it */ rig: LanternRig | FuseRig | null; asked: boolean; /** half steps it has made */ step: number; /** seconds that its mouth still moves for what is read on a card */ reads: number; x: number; y: number; z: number; pose: Pose; words: Screen; /** seconds that they are still there, and how many it were */ says: number; since: number; /** how large its words are for somebody who is not right before them */ size: number; halo: ReturnType<Kit['halo']>; shade: Group }
 
-export interface TaleHost {
+export interface TaleHost extends Lens {
   /** the player: `foot` while they walk on their own feet */
   me(): { x: number; y: number; z: number; heading: number; foot: boolean };
   /** something lies over the world: a card, a film, a fight */
@@ -44,8 +42,6 @@ export interface TaleHost {
   /** people get out of the way */
   clear(x: number, z: number, r: number): void;
   note(text: string): void;
-  /** the eye of the player, and what lies over their picture: signs, and the map */
-  lens: Camera; covers(): readonly Part[];
 }
 /** What can be done where the player stands. */
 export interface TaleUse { id: 'start' | 'talk' | 'cabinet' | 'switch' | (typeof CLUES)[number]['id']; title: string }
@@ -74,15 +70,7 @@ export class Tale implements Extra {
   }
   private actor(who: Who): Actor {
     const kit = new Kit(this.fine), group = new Group(), shade = new Group(); kit.shade(who === 'fuse' ? 1.5 : 1.1, who === 'fuse' ? 1.3 : 1.1); shade.add(...kit.group.children); kit.group.add(shade); group.add(kit.group); group.visible = false; group.userData.layer = true; this.group.add(group);
-    const ink = { wide: 1, high: 1 }, aside = new Vector2(), late = new Vector2(), words = kit.screen(WORDS.x, WORDS.y, 768, (c, w, h, state) => { const { wide, high } = bubble(c, w, h, state); ink.wide = wide / w; ink.high = high / h; }, '', { bright: 0.92 }), { mesh } = words; mesh.renderOrder = 5; mesh.visible = false; let was = 0;
-    // it always faces whoever looks; and of somebody right before the camera the words would cover the whole picture
-    mesh.onBeforeRender = (_, __, camera) => { mesh.quaternion.copy(kit.group.quaternion).invert().multiply(camera.quaternion); mesh.scale.setScalar(a.size * Math.min(1, mid.setFromMatrixPosition(mesh.matrixWorld).distanceTo(camera.position) / READS)); mesh.updateMatrixWorld();
-      // what somebody says at the edge of the picture steps out from behind the signs there, but not before their own face; `aside` is how far it has to, `late` what it still lacks
-      if (camera !== this.host.lens) return; const { elements: e } = mesh.matrixWorld, { elements: p } = camera.projectionMatrix, deep = -mid.setFromMatrixPosition(mesh.matrixWorld).applyMatrix4(camera.matrixWorldInverse).z, x = 0.5 + (mid.x * p[0]) / deep / 2, y = 0.5 - (mid.y * p[5]) / deep / 2, half = (mesh.scale.x * WORDS.x * ink.wide * p[0]) / deep / 4, high = (mesh.scale.y * WORDS.y * p[5]) / deep / 2;
-      const in_ = deep > 0.3 && x > 0 && x < 1 && y > -high && y < 1, to = in_ ? clearOf({ left: x - half, right: x + half, top: y + high * (0.5 - ink.high), bottom: y + high / 2 }, [...this.host.covers(), { left: x - (0.45 * p[0]) / deep / 2, right: x + (0.45 * p[0]) / deep / 2, top: y + high / 2, bottom: y + high / 2 + (0.9 * p[5]) / deep / 2 }], p[5] / p[0], aside) : { x: 0, y: 0 }, now = performance.now(); if (a.says > a.since - 0.1) late.set(0, 0); else glide(late, aside, to, Math.min(0.1, (now - was) / 1000)); was = now; aside.copy(to);
-      const right = ((aside.x + late.x) * 2 * deep) / p[0], up = (-(aside.y + late.y) * 2 * deep) / p[5], { elements: c } = camera.matrixWorld; for (let i = 0; i < 3; i++) e[12 + i] += c[i] * right + c[4 + i] * up;
-      /* there it could stand in the ground or in somebody */ mesh.material.depthFunc = aside.lengthSq() + late.lengthSq() > 1e-5 ? AlwaysDepth : LessEqualDepth;
-    };
+    const words = speech(kit, () => a, this.host);
     const halo = kit.halo(who === 'lantern' ? '#ffb35a' : '#ff7a3c', who === 'lantern' ? 3.6 : 2.6, 0, who === 'lantern' ? 1.4 : 0.7, 0), a: Actor = { who, group, kit, d: new Disposer(), fig: null, rig: null, asked: false, step: 0, reads: 0, x: 0, y: 0, z: 0, pose: { ...POSE }, words, says: 0, since: 0, size: 1, halo, shade };
     // it shines from behind them, or it would lie over them like a mist; and right before the camera it would do so over the whole picture
     halo.at.onBeforeRender = (_, __, lens) => { mid.setFromMatrixPosition(kit.group.matrixWorld).y += halo.at.position.y; halo.at.material.opacity = this.film ? 1 : MathUtils.smoothstep(lens.position.distanceTo(mid), 1.6, 5.5); halo.at.matrixWorld.setPosition(mid.addScaledVector(away.copy(mid).sub(lens.position).normalize(), 0.45)); };
@@ -280,7 +268,7 @@ export class Tale implements Extra {
     for (const s of this.set.values()) if (s.r) ring(s.x, s.z, s.r, s.y, 2.2); const { fuse: f, lantern: l } = this; if (f.group.visible && this.n > 2) ring(f.x, f.z, 0.4, f.y, 1.2); if (l.group.visible && this.home) ring(l.x, l.z, 0.35, l.y, 2);
     return out;
   }
-  dispose(): void { this.gone = true; life.veil(0, 0, 0, 0); for (const a of Object.values(SPARED)) a.w = -1; for (const a of [this.lantern, this.fuse]) { a.kit.dispose(); a.d.dispose(); } for (const s of this.set.values()) s.kit.dispose(); this.set.clear(); this.office?.d.dispose(); this.office = null; this.shock.kit.dispose(); this.prints?.dispose(); this.pool.dispose(); this.group.removeFromParent(); }
+  dispose(): void { this.gone = true; life.veil(0, 0, 0, 0); for (const a of ['lantern', 'fuse', 'clerk'] as const) SPARED[a].w = -1; for (const a of [this.lantern, this.fuse]) { a.kit.dispose(); a.d.dispose(); } for (const s of this.set.values()) s.kit.dispose(); this.set.clear(); this.office?.d.dispose(); this.office = null; this.shock.kit.dispose(); this.prints?.dispose(); this.pool.dispose(); this.group.removeFromParent(); }
 }
 
 /** Seconds into the films at which the doors burst, and the switch goes over. */
@@ -311,13 +299,6 @@ const ACTS: Record<'meet' | 'burst' | 'light', (o: Stage) => void> = {
   },
 };
 
-/** A speech bubble with one to three lines. */
-function bubble(c: CanvasRenderingContext2D, w: number, h: number, state: string | number): { wide: number; high: number } {
-  const words = String(state).split(' '), lines: string[] = []; if (!state) return { wide: w, high: h }; c.font = '700 74px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; for (const e of words) { const last = lines.at(-1); if (last !== undefined && c.measureText(`${last} ${e}`).width < w * 0.86) lines[lines.length - 1] = `${last} ${e}`; else lines.push(e); }
-  const size = lines.length > 2 ? 62 : 74, high = lines.length * size * 1.08 + 40, wide = Math.min(w - 8, Math.max(...lines.map((l) => c.measureText(l).width)) * (size / 74) + 76), x = (w - wide) / 2, y = h - high - 34;
-  c.fillStyle = '#f6f1e4'; c.strokeStyle = '#14161b'; c.lineWidth = 9; c.beginPath(); c.roundRect(x, y, wide, high, 26); c.moveTo(w / 2 - 24, y + high - 5); c.lineTo(w / 2 + 6, h - 4); c.lineTo(w / 2 + 28, y + high - 5); c.stroke(); c.fill();
-  c.fillStyle = '#14161b'; c.font = `700 ${size}px "Barlow Condensed", "Arial Narrow", Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; lines.forEach((l, i) => c.fillText(l, w / 2, y + 22 + size * 1.08 * (i + 0.5), w * 0.94)); return { wide: wide + 10, high: h - y + 5 };
-}
 /** Jagged lines of light from a middle, some along the ground and some up. */
 function bolts(n: number): BufferGeometry {
   const at: number[] = [], roll = (i: number) => { const v = Math.sin(i * 91.7) * 43758.5; return v - Math.floor(v); };

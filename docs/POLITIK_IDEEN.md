@@ -2,6 +2,8 @@
 
 Reihenfolge beim Bauen: Der große Hammelsprung, Eilmeldung!, Haushaltsloch, Koalitionsverhandlung, Die Ernennung.
 
+Gebaut (Nummern aus der Liste unten): 1, 2, 4, 10 (steht am Reichstag und ist das Herz vom Licht im Regierungsviertel), 11, 13 und 16.
+
 ## Design der Stadt
 
 6. **Die Versprechen-Uhr**. Ein schwebender Zahlenring aus Licht über der Spree zählt offene Wahlversprechen. Jeder Auftrag, den Du erledigst, zieht eins ab. Für jedes gehaltene Versprechen kommen zwei neue dazu. Die Uhr läuft trotzdem als „planmäßig“. Ort: Reichstagufer. Aufwand: mittel.
