@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { manned, open, SLOW, undrawn, worldLive } from './helpers';
 
+/** Calm pictures, and films even without a graphics chip, where AUTO shows none. */
+const FILMS = { graphics: { quality: 'LOW', reducedMotion: true, liveMenu: 'ON' } };
 interface W { __world: { ground: { height(x: number, z: number): number | null }; mover: object; camera: { yaw: number }; press: { heard(what: string): void } } }
 /** As dayOf in src/world/guide/bulletin.ts. */
 const today = Math.round(Date.parse(`${new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' }).format(new Date())}T00:00:00Z`) / 864e5);
@@ -12,7 +14,7 @@ test('Berlin: the news of the day before come once a day, and again at the camer
   // what everybody has done is greater news than what this player has: a server that says so is right
   const sent: { t: string; what?: string }[] = []; manned.add(page);
   await page.routeWebSocket(/^ws:\/\/localhost:8080/, (ws) => { const say = (m: object) => ws.send(JSON.stringify(m)); ws.onMessage((raw) => { const m = JSON.parse(String(raw)) as (typeof sent)[number]; sent.push(m); if (m.t === 'city') { say({ t: 'city', you: 1, people: [{ id: 1, name: 'Ich', look: '{}' }], crowd: 1, now: Date.now() }); say({ t: 'daily', day: today - 1, n: { bear: 12, wave: 480 } }); } }); });
-  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), use = page.getByTestId('world-use'), film = page.getByTestId('cutscene'), diary = () => page.evaluate(() => JSON.parse(localStorage.getItem('political-kombat/diary/1') ?? '{}') as Diary); await worldLive(page); const { seen } = await diary();
+  const errors = await open(page, FILMS, { path: '#/berlin', shows: 'world' }), use = page.getByTestId('world-use'), film = page.getByTestId('cutscene'), diary = () => page.evaluate(() => JSON.parse(localStorage.getItem('political-kombat/diary/1') ?? '{}') as Diary); await worldLive(page); const { seen } = await diary();
   // nobody asked for it: it comes by itself
   await expect(film).toHaveAttribute('data-state', 'playing', { timeout: 120_000 * SLOW }); await expect(film).toContainText('Die Lage ist unverändert ernst.', { timeout: 30_000 * SLOW }); expect((await diary()).seen).toBeGreaterThan(seen!);
   await page.getByTestId('scene-next').click(); await expect(film).toContainText('In Berlin tanzt wieder der Bär.', { timeout: 30_000 * SLOW }); await page.getByTestId('scene-skip').click(); await expect(film).toHaveCount(0, { timeout: 30_000 * SLOW });
