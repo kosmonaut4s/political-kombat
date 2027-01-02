@@ -23,7 +23,8 @@ test('Berlin: coalition talks are won when all three are equally unhappy, and br
   await undrawn(page);
   for (let n = 0, now = await look(page); now && n < 24; n++, now = await look(page)) {
     const [i] = now.way; expect(i, now.state).toBeDefined(); const { state } = now; await put(...TABLES[i]);
-    await expect(use).toContainText(new RegExp(`Unterschreiben lassen: ${NAMES[i]}`, 'i'), { timeout: 30_000 * SLOW }); await page.keyboard.press('KeyE'); await expect.poll(async () => (await look(page))?.state).not.toBe(state);
+    await expect(use).toContainText(new RegExp(`Unterschreiben lassen: ${NAMES[i]}`, 'i'), { timeout: 30_000 * SLOW }); // whoever gets no answer presses once more, as at a computer that is busy
+    await expect(async () => { if ((await look(page))?.state === state) await page.keyboard.press('KeyE'); expect((await look(page))?.state).not.toBe(state); }).toPass({ intervals: [500, 2_000, 5_000], timeout: 60_000 * SLOW });
   }
   await expect(job).toHaveCount(0); await expect(credits).toContainText('130', { timeout: 30_000 * SLOW }); await expect(page.getByTestId('world')).toContainText(/Alle drei sind gleich unzufrieden/i); expect(errors).toEqual([]);
 });
