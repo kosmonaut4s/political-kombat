@@ -33,7 +33,7 @@ export const KIT: readonly Part[] = [
 ];
 export const ALL: readonly Part[] = [...PARTS, ...KIT];
 /** Up to which height of its file the rocket stands with that many parts in it; the tanks at its sides come with the third. */
-export const GROWN = [0, 3.4, 18.6, 18.6, 25.6, 33] as const;
+export const GROWN = [0, 3.4, 16.7, 16.7, 25.3, 34] as const;
 
 /** What somebody has of it. `got`: picked up; `built`: how many of PARTS are in; `suited`: they wear the suit now. */
 export interface Rocket { begun: boolean; got: readonly string[]; built: number; jobs: number; street: number; arena: number; suited: boolean; flights: number }
