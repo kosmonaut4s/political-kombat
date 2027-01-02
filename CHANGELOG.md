@@ -33,6 +33,7 @@
 * **Karte: Nichts liegt mehr aufeinander:** Die Kreise der Viertel, die Stellen zum Reparieren und das Stadtereignis bekommen ihren Platz jetzt zusammen mit allen anderen Zeichen. Vorher berührten sich bei mittlerer Größe bis zu 47. Der Kreis eines Viertels rückt unter den Platz, wenn er sonst den eigenen Pfeil verdeckt
 * **Automatische Grafik auch im Kampf:** Hat AUTO während einer Runde eine Stufe gesenkt, werden Arena und Figuren zwischen zwei Runden dafür neu aufgebaut, mit dem Hinweis „Die Grafik wird umgestellt …“. Bisher galt das erst ab dem nächsten Kampf. Online nicht, dort kann niemand warten
 * **Behoben:** Beim Fliegen blitzten schwarze Dreiecke über den Dächern auf. An 6.340 Ecken steiler Dächer teilte die Zeichnung durch null
+* **Behoben:** In stillen Zonen, etwa an der Marienkirche, stand „Bei … mitfahren“ an der Straßenbahn, obwohl dort niemand einsteigen kann. Das Angebot erscheint dort nicht mehr
 
 ## 0.20.0 – 1. Januar 2027
 

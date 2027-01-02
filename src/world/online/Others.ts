@@ -31,7 +31,7 @@ import type { Deeds } from '../guide/bulletin';
 import type { Heard } from '../guide/poll';
 import type { Tally } from '../guide/quarters';
 import { keepOut } from '../guide/Taxi';
-import { configOf } from '../fight/passerby';
+import { calm, configOf } from '../fight/passerby';
 import { GUARD } from '../fight/moves';
 import { Bout, foeOf, rowOf, sceneOf, spotRow, type Standing } from './Bout';
 import { type At, type Act, actMessage, BEHIND, type CityMessage, CityLink, hullMessage, type Hunted, kerbMessage, type Match, type Progress, type Riding, type Say, Track } from './cityNet';
@@ -137,9 +137,9 @@ export class Others implements Extra {
   private open(x: number, y: number, z: number): boolean { let open = true; this.ground.near(x, z, 0.4, (s) => { if (s.top > y + 2.5) open = false; }); return open; }
   /** The nearest car that stands and has a free seat beside or behind its driver, or the airship that somebody flies above the player and that has room in its lounge. */
   lift(): { id: number; name: string; up: boolean } | null {
-    if (!this.mated || this.hidden) return null; const { x, y, z } = this.mover; let best: Other | null = null, least = LIFT;
+    const { x, y, z } = this.mover; if (!this.mated || this.hidden || calm(x, z)) return null; let best: Other | null = null, least = LIFT;
     for (const o of this.all.values()) {
-      const at = o.track.last; if (at?.ride === 'sky-ship') {
+      const at = o.track.last; /* in a quiet place nobody gets in, so nobody is asked to either */ if (at && calm(at.x, at.z)) continue; if (at?.ride === 'sky-ship') {
         const far = Math.hypot(x - at.x, z - at.z); if (this.lounge && far < BELOW && at.y - y > 8 && at.speed < HOVERS && [...this.mates.values()].filter((by) => by === o.id).length < LOUNGE && this.open(x, y, z)) return { id: o.id, name: o.name, up: true };
         continue;
       }
