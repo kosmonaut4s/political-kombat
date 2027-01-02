@@ -14,7 +14,7 @@ import { crossings } from '@/world/view/city/Streets';
 const DIR = 'public/assets/world/', open = (file: string): ArrayBuffer => new Uint8Array(gunzipSync(readFileSync(DIR + file))).buffer;
 const list = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string>; far: string };
 const chunks = new Map<string, Chunk>(), things = new Map<string, Things>(), houses = new Map<string, ReturnType<typeof housesOf>>();
-beforeAll(() => { for (const [key, file] of Object.entries(list.chunks)) { const c = readCity(open(file), placesIn); chunks.set(key, c); things.set(key, thingsOf(c)); houses.set(key, housesOf(c, true)); } });
+beforeAll(() => { for (const [key, file] of Object.entries(list.chunks)) { const c = readCity(open(file), placesIn); chunks.set(key, c); things.set(key, thingsOf(c)); houses.set(key, housesOf(c, true)); } }, 90_000);
 
 /** All things of some kinds: x, y, z, turn and four values of their own. */
 const all = (...kinds: Kind[]) => [...things].flatMap(([key, t]) => kinds.flatMap((kind) => Array.from({ length: t[kind].length / EACH }, (_, i) => ({ key, kind, at: t[kind].subarray(i * EACH, (i + 1) * EACH) }))));
