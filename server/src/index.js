@@ -28,6 +28,7 @@ import { RoomManager } from './rooms.js';
 import { FeedbackStore, SERVER_VERSION, caller, createFeedbackHandler } from './feedback.js';
 import { MAX_IDEAS, createPlacesHandler } from './places.js';
 import { ProfileStore, createProfileHandler } from './profiles.js';
+import { Daily } from './daily.js';
 import { Tally } from './tally.js';
 
 const INPUT_PER_SECOND = 180; // 60 ticks/s plus catch-up bursts on 120 Hz displays
@@ -96,7 +97,7 @@ export function createGameServer(options = {}) {
   const revived = () => ({ t: 'revival', districts: economy.life?.state() ?? [] }); let told;
   const economy = createEconomyHandler({ profiles: profileStore, authed: feedback.authed, env, town, calm: options.calm, onLife: () => { clearImmediate(told); told = setImmediate(() => { const msg = revived(); for (const id of sockets.keys()) if (cities.has(id)) sendTo(id, msg); }); } });
   /** The votes for the districts; everybody in the city hears of new ones together, every few seconds. */
-  const tally = new Tally(profileStore?.db); let counted = false;
+  const tally = new Tally(profileStore?.db), daily = new Daily(profileStore?.db); let counted = false;
   const places = createPlacesHandler({ profiles: profileStore, authed: feedback.authed, env, ideas: (id) => economy.ideas(id, MAX_IDEAS), voted: economy.voted, built: economy.built });
   const httpServer = createServer(async (req, res) => {
     if (await profiles(req, res, allowedOrigins)) return;
@@ -295,7 +296,7 @@ export function createGameServer(options = {}) {
         if (r.left) { broadcastCity(r.left); if (r.kerb) broadcastKerb(r.left); if (r.hulls) broadcastHulls(r.left); }
         broadcastCity(r.city);
         if (profileStore) sendTo(playerId, revived());
-        send(ws, tally.state());
+        send(ws, tally.state()); send(ws, daily.state());
         const places = r.city.places(playerId);
         if (was !== r.city && places.all.length) send(ws, places);
         if (was !== r.city) { send(ws, r.city.parked()); send(ws, r.city.adrift()); if (r.city.mates.size) send(ws, r.city.riding()); for (const id of r.city.eggs.keys()) { const show = r.city.show(id); if (show) send(ws, show); } const hunt = r.city.hunted(); if (hunt) send(ws, hunt); }
@@ -344,7 +345,8 @@ export function createGameServer(options = {}) {
       }
       case 'tally': {
         // where it was is what the server knows of them, not what they say
-        const at = cities.of(playerId)?.all.get(playerId)?.at; if (at && tally.vote(state.profile ?? playerId, at[0], at[2])) counted = true;
+        const city = cities.of(playerId), at = city?.all.get(playerId)?.at; if (at && tally.vote(state.profile ?? playerId, at[0], at[2])) counted = true;
+        if (city && msg.what) daily.note(state.profile ?? playerId, msg.what);
         return;
       }
       case 'hull': {

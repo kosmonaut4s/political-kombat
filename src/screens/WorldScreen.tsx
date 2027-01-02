@@ -38,6 +38,7 @@ import { PollChip, usePoll } from '@/components/world-guide/Poll';
 import { Hours } from '@/components/world-guide/Hours';
 import { Speech } from '@/components/world-guide/Speech';
 import { CountChip, useCount } from '@/components/world-guide/Tally';
+import { useLage } from '@/components/world-guide/useLage';
 import { TaleCard, TaleChip, type Told, useTale } from '@/components/world-guide/Tale';
 import { FilmWait } from '@/components/FilmFrame';
 import { CityFilmView } from '@/components/world-cinema/CityFilmView';
@@ -62,6 +63,7 @@ import { tr } from '@/i18n';
 import { inform } from '@/services/announcer';
 import { portraitUrl } from '@/services/media';
 import { type Cheats, useCheats } from '@/store/cheats';
+import { newsOf, useDiary } from '@/store/diary';
 import { claim, hearMission, owns, pay, refresh, running, shareOut, startJob, useEconomy } from '@/store/economy';
 import { effort, ENERGY, minutesTo, useEnergy } from '@/store/energy';
 import { useGuide } from '@/store/guide';
@@ -89,6 +91,7 @@ import { type End, endOf } from '@/world/rocket/links';
 import { AXIS, comeHome, depart, EXIT, FUEL, LIFT, next, PAD, type Part, PARTS, TOWER, turnBack } from '@/world/rocket/plan';
 import { RocketSite } from '@/world/view/RocketSite';
 import { HOLE } from '@/world/cinema/hole';
+import { lageFilm } from '@/world/cinema/lage';
 import { NIGHT } from '@/world/cinema/night';
 import { VOTE } from '@/world/cinema/vote';
 import { ARENAS } from '@/world/city/arenas';
@@ -112,6 +115,7 @@ import { LifeChip } from '@/components/world-life/LifeChip';
 import { EmoteBar } from '@/components/world/EmoteBar';
 import { ControlTips, KeyList } from '@/components/world/ControlTips';
 import { Dials, RIDE_NAMES, useRiding } from '@/components/world/Dials';
+import { dayOf } from '@/world/guide/bulletin';
 import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@/world/guide/guide';
 import { CABINET, OFFICE, START as TALE_START, SWITCH } from '@/world/guide/tale';
 import { type Duty, dutyOf, goalOf } from '@/world/guide/duties';
@@ -136,6 +140,7 @@ import { openSpots, Repairs } from '@/world/view/Repairs';
 import type { RoofGuest } from '@/world/people/roofGuests';
 import { DealShow } from '@/world/view/DealShow';
 import { HoursShow } from '@/world/view/HoursShow';
+import { LageShow } from '@/world/view/LageShow';
 import { NightShow } from '@/world/view/NightShow';
 import { SpeechShow } from '@/world/view/SpeechShow';
 import { OfficeShow } from '@/world/view/OfficeShow';
@@ -239,7 +244,7 @@ export function WorldScreen() {
   const together = useSettings((s) => s.game.online);
   const [rivals, setRivals] = useState<Rivals | null>(null), [duel, setDuel] = useState<Challenge | null>(null);
   /** a robot listens, a secret file is open, or the story of the light is told; and where a robot leads to */
-  const [talk, setTalk] = useState<{ who: Robot } | { worker: Worker } | { port: number } | { file: SecretFile; win: number | string } | { told: Told } | { speech: Duel; prize: string | null } | { hours: Consult; prize: string | null } | null>(null), story = useRef<ReturnType<typeof useTale> | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined), desks = useRef<Desks | null>(null), talks = useRef<DealShow | null>(null), speaks = useRef<SpeechShow | null>(null), serves = useRef<HoursShow | null>(null), nights = useRef<NightShow | null>(null), waitUp = useRef(() => {}), papers = useRef(() => {}), signs = useRef<(who: number) => void>(() => undefined), palace = useRef<OfficeShow | null>(null), swears = useRef<() => void>(() => undefined), sworn = useRef(false);
+  const [talk, setTalk] = useState<{ who: Robot } | { worker: Worker } | { port: number } | { file: SecretFile; win: number | string } | { told: Told } | { speech: Duel; prize: string | null } | { hours: Consult; prize: string | null } | null>(null), story = useRef<ReturnType<typeof useTale> | null>(null), [way, setWay] = useState<{ name: string; x: number; z: number } | null>(null), [errand, setErrand] = useState<Errand | null>(null), task = useRef<Errand | null>(null), hire = useRef<(kind: JobKind) => void>(() => undefined), desks = useRef<Desks | null>(null), talks = useRef<DealShow | null>(null), speaks = useRef<SpeechShow | null>(null), serves = useRef<HoursShow | null>(null), nights = useRef<NightShow | null>(null), waitUp = useRef(() => {}), lages = useRef<LageShow | null>(null), seeLage = useRef(() => {}), papers = useRef(() => {}), signs = useRef<(who: number) => void>(() => undefined), palace = useRef<OfficeShow | null>(null), swears = useRef<() => void>(() => undefined), sworn = useRef(false);
   /** what the taxi does, what its passenger has named, and that the map is open for that */
   const [cab, setCab] = useState<Phase>('none'), [trip, setTrip] = useState(''), [asking, setAsking] = useState(false), cut = cab === 'form' && filmed(), riding = cab === 'fly' || cab === 'down';
   /** a film that is shown in the city, with whom, and what comes after it */
@@ -419,6 +424,7 @@ export function WorldScreen() {
               if (port === 'up' || port === 'down') return { title: tr(port === 'up' ? 'Mit dem Aufzug nach oben' : 'Mit dem Aufzug nach unten'), use: () => { const to = port === 'up' ? LIFT.roof : LIFT.deck; audio.play('whoosh'); Object.assign(s.mover, { x: AXIS.x + to.x, y: PAD.top + (port === 'up' ? TOWER.high : TOWER.deck), z: AXIS.z + to.z, vx: 0, vy: 0, vz: 0 }); } }; }
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
             const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.n ? MORE.act : mend.spot.act), use: () => fix.current(mend) };
+            if (!test && !r && !s.brawl?.active && !task.current && lages.current?.near(x, z)) return { title: tr('Die Lage ansehen'), use: () => seeLage.current() };
             if (!test && !r && !s.brawl?.active && !task.current && nights.current?.near(x, z)) return { title: tr(useScenes.getState().films.includes('night') ? 'Noch einmal auf die Einigung warten' : 'Auf die Einigung warten'), use: () => waitUp.current() };
             const hours = r || s.brawl?.active ? null : watch.current?.near(x, y, z, setNote); if (hours) return hours;
             const desk = test || r || s.brawl?.active || task.current || (cab && cab.phase !== 'none') || Math.abs(y - (s.ground.height(x, z) ?? y)) > ABOVE ? null : desks.current?.nearest(x, z); /* the lecterns and the desk come with the ground below them */ if (desk && (desk !== 'speech' || speaks.current?.ready) && (desk !== 'hours' || serves.current?.ready)) return { title: `${tr('Auftrag annehmen')}: ${tr(JOBS[desk].name)}`, use: () => hire.current(desk) };
@@ -499,11 +505,12 @@ export function WorldScreen() {
         if (!test && s.view.shared) {
           s.extras.push(site.current = new RocketSite(s.view.world, s.view.shared, s.ground, useRocket.getState, useSettings.getState().graphics.quality !== 'LOW'));
           const { shared } = s.view, nowhere = { x: Infinity, y: 0, z: 0, wheels: false }, fest = s.fest = new Fest(s.view.world, shared, s.ground, () => s.now, () => (covered.current ? nowhere : { x: s.mover.x, y: s.mover.y, z: s.mover.z, wheels: !!s.dials, act: s.gesture?.clip }), (id) => fellows?.whereIs(id) ?? null, (x, z, r) => s.view.people?.crowd.panic(x, z, r));
-          s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n, file) => fellows?.fest(n, file); const crowds: (readonly RoofGuest[])[] = [[], [], [], [], []], seat = (i: number) => (all: readonly RoofGuest[]) => { crowds[i] = all; const { people } = s.view; if (people) people.watchers = crowds.flat(); }; fest.onCrowd = seat(0);
+          s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n, file) => fellows?.fest(n, file); const crowds: (readonly RoofGuest[])[] = [[], [], [], [], [], []], seat = (i: number) => (all: readonly RoofGuest[]) => { crowds[i] = all; const { people } = s.view; if (people) people.watchers = crowds.flat(); }; fest.onCrowd = seat(0);
           const talk = talks.current = new DealShow(s.view.world, shared, s.ground, () => s.mover, () => task.current?.job.deal ?? null); talk.onCrowd = seat(1); s.extras.push(talk);
           const stage = speaks.current = new SpeechShow(s.view.world, shared, s.ground); stage.onCrowd = seat(2); s.extras.push(stage);
           const office = serves.current = new HoursShow(s.view.world, shared, s.ground); office.onCrowd = seat(3); office.onEyes = (on) => s.figure(!on); s.extras.push(office);
           const late = nights.current = new NightShow(s.view.world, shared, s.ground); late.onCrowd = seat(4); s.extras.push(late);
+          const news = lages.current = new LageShow(s.view.world, shared, s.ground, () => newsOf(dayOf(s.now))); news.onCrowd = seat(5); s.extras.push(news);
           s.extras.push(palace.current = new OfficeShow(s.view.world, shared, s.ground, () => s.mover, () => { const deed = deedNow(); return { ...deed, next: STEPS[deed.n + 1]?.at ?? null }; }));
           fest.onSoon = ({ place, kind, test: mine }) => { const { films: all, mark } = useScenes.getState(), told = kind === 'pig' ? 'fest' : `fest-${kind}`; if (all.includes(told) && !mine) return; if (!mine) mark({ films: [...all, told] }); audio.play('uiConfirm'); setNote(tr(FEST_TEXTS[kind].news, { place: tr(place.name) })); };
           fest.onLaw = (gait, merry) => { s.gait = gait; if (s.view.people) s.view.people.crowd.merry = merry; }; fest.onSky = (x, z) => s.view.celebrate?.(x, z);
@@ -932,7 +939,17 @@ export function WorldScreen() {
     if (!show.awake) { setNote('Im Kanzleramt ist noch kein Licht. Verhandelt wird trotzdem, man sieht es nur nicht.'); return; }
     covered.current = true; setNote(null); play({ ...NIGHT, live: (seconds, part, lens) => show.film({ part, seconds, lens }) }, { ...show.at, tilt: 0 }, (seen) => { show.film(null); const { films, mark } = useScenes.getState(); if (seen && !films.includes('night')) mark({ films: [...films, 'night'] }); if (!cinematics.allowed) setNote('Man hat sich geeinigt: Man trifft sich wieder.'); }, undefined, true);
   };
-  useEffect(() => { swears.current = swear; waitUp.current = waitNight; });
+  /** Nothing else has the player right now. */
+  const idle = () => { const w = ready; return !!w && !covered.current && !task.current && !w.dials && !w.seated && !w.aboard && !w.under.on && !w.cheats.fly && !w.brawl?.active && w.mover.grounded; };
+  /** The news of the day, in the studio over Potsdamer Platz or in the same one above the player. False where there is no air for it. */
+  const showLage = async (): Promise<boolean> => {
+    const w = ready, show = lages.current; if (!w || !show || !idle()) return false; const day = dayOf(w.now), { see } = useDiary.getState();
+    if (!cinematics.allowed) { see(day); setNote(newsOf(day).top.says); return true; }
+    const at = await show.call(() => ({ x: w.mover.x, y: w.mover.y, z: w.mover.z, heading: w.camera.yaw }), () => world.current === w && idle()); if (!at) return false;
+    see(day); covered.current = true; setNote(null); play({ ...lageFilm(newsOf(day), at.up, at.off), live: (seconds, part, lens) => show.film({ part, seconds, lens }) }, { x: at.x, y: at.y, z: at.z, yaw: at.yaw, tilt: 0 }, () => show.film(null), undefined, true); return true;
+  };
+  useLage(test ? null : ready, others, () => idle() && !panel && useScenes.getState().arrived, showLage);
+  useEffect(() => { swears.current = swear; waitUp.current = waitNight; seeLage.current = () => void showLage(); });
   /** in front of the board of a famous place, looking at it */
   const jump = (place: string) => {
     if (place === 'raumhafen') { travel({ x: EXIT.x, z: EXIT.z + 9 }, Math.PI); return; }

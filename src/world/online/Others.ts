@@ -28,6 +28,8 @@ import { Fellow } from '../under/Rider';
 import type { Extra, View } from '../WorldSession';
 import { pack, unpack } from '../people/share';
 import { packRows, unpackRows } from './creatures';
+import type { Deeds } from '../guide/bulletin';
+import type { Heard } from '../guide/poll';
 import type { Tally } from '../guide/quarters';
 import { keepOut } from '../guide/Taxi';
 import { configOf } from '../fight/passerby';
@@ -110,8 +112,14 @@ export class Others implements Extra {
   onLaw: ((law: NonNullable<Extract<CityMessage, { t: 'city' }>['law']>) => void) | null = null;
   /** How the districts stand, when one comes in and whenever somebody has voted; null when the server is gone. */
   onTally: ((t: Tally | null) => void) | null = null;
-  /** The player has done something where they are. */
-  vote() { this.link?.send({ t: 'tally' }); }
+  /** What everybody has done on the day before, for the news. */
+  onDaily: ((all: { day: number; n: Deeds }) => void) | null = null;
+  /** The player has done something where they are; `what` it was, when it is counted for the news of the next day. */
+  vote(what?: Heard) {
+    // two parts of the game hear of the same deed, and one message is enough for both
+    if (!this.voted) queueMicrotask(() => { this.link?.send({ t: 'tally', what: this.voted?.what }); this.voted = null; }); this.voted = { what: what ?? this.voted?.what };
+  }
+  private voted: { what?: Heard } | null = null;
   fest(n: number, file?: number) { this.link?.send({ t: 'fest', n, file }); }
   /** Where somebody else is. */
   whereIs(id: number): { x: number; y: number; z: number } | null { return this.all.get(id)?.track.last ?? null; }
@@ -238,6 +246,7 @@ export class Others implements Extra {
     if (m.t === 'match') { this.asked = null; this.onMatch?.(m, this.all.get(m.foe)?.name ?? ''); return; }
     if (m.t === 'me') return;
     if (m.t === 'tally') { this.onTally?.(m.tally); return; }
+    if (m.t === 'daily') { this.onDaily?.({ day: m.day, n: m.n }); return; }
     if (m.t === 'revival') { this.onRevival?.(m.districts); return; }
     if (m.t === 'egg') { this.onEgg?.(m.id, m.ago, m.n); return; }
     if (m.t === 'fest') { this.onFest?.(m, this.self); return; }

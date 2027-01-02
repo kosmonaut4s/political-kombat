@@ -111,6 +111,16 @@ export class Ground {
     return out;
   }
 
+  /** Does a ball at this place touch the crown of a tree? Nobody runs into one, so `clear` does not know them. */
+  leafy(x: number, y: number, z: number, r: number): boolean {
+    const far = r + 9; for (let cx = chunkOf(x - far); cx <= chunkOf(x + far); cx++) for (let cz = chunkOf(z - far); cz <= chunkOf(z + far); cz++) {
+      const t = this.pieces.get(keyOf(cx, cz))?.chunk.city?.a.trees; if (!t) continue; const lx = x - cx * CHUNK, lz = z - cz * CHUNK;
+      // as wide as those that view/city/PropsNear.ts makes of trees of which nobody has measured it
+      for (let i = 0; i < t.length; i += 6) { const high = t[i + 3] / 10, wide = Math.max(t[i + 4] / 10, high * 0.44) / 2; if (Math.hypot(t[i] / 100 - lx, t[i + 2] / 100 - lz) < wide + r && y - r < t[i + 1] / 100 + high) return true; }
+    }
+    return false;
+  }
+
   /** Is there room for a ball at this place? */
   clear(x: number, y: number, z: number, r: number): boolean {
     const h = this.height(x, z);

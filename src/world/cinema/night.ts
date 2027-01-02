@@ -23,9 +23,9 @@ export const WAY: readonly Key[] = [
 ];
 /** How fast a number changes at a place in the row: not at all where it turns, so that the camera never swings past a place and back. */
 const pace = (before: number, after: number) => (before * after <= 0 ? 0 : Math.sign(before) * Math.min(Math.abs(before + after) / 2, 2.4 * Math.min(Math.abs(before), Math.abs(after))));
-/** Where it is after `p` paragraphs: a smooth line through all of these places. */
-export function keyAt(p: number): number[] {
-  const t = Math.min(WAY.length - 1.0001, Math.max(0, p * 2)), i = Math.floor(t), u = t - i, [a, b, c, d] = [-1, 0, 1, 2].map((k) => WAY[Math.min(WAY.length - 1, Math.max(0, i + k))]);
+/** Where it is after `p` paragraphs: a smooth line through all of these places, or through those of another film that are two for each paragraph. */
+export function keyAt(p: number, way: readonly Key[] = WAY): number[] {
+  const t = Math.min(way.length - 1.0001, Math.max(0, p * 2)), i = Math.floor(t), u = t - i, [a, b, c, d] = [-1, 0, 1, 2].map((k) => way[Math.min(way.length - 1, Math.max(0, i + k))]);
   return b.map((v, k) => { const s = pace(v - a[k], c[k] - v), e = pace(c[k] - v, d[k] - c[k]); return ((2 * v - 2 * c[k] + s + e) * u + (-3 * v + 3 * c[k] - 2 * s - e)) * u * u + s * u + v; });
 }
 /** For whoever wants calm pictures it does not ride: one place for each paragraph. */

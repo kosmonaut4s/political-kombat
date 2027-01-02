@@ -2,6 +2,7 @@
 // untrusted: validateMessage returns a clean copy containing only the known
 // fields of a known message type, or an error describing why it was rejected.
 import { EGGS } from './catalog.js';
+import { DEEDS } from './daily.js';
 
 export const PROTOCOL = 2;
 
@@ -239,8 +240,8 @@ export function validateMessage(value) {
     // since 0.19.0: the piggy bank of show `n` was touched, or its file number `file` was caught, or the door with that number taken
     case 'fest':
       return isInt(m.n, 0, 1e9) && (m.file === undefined || isInt(m.file, 0, 999)) ? ok({ t: 'fest', n: m.n, ...(m.file !== undefined && { file: m.file }) }) : bad('n must be the number of the show, file that of the file');
-    // since 0.21.0: the player has done something that counts as a vote for the district they are in
-    case 'tally': return ok({ t: 'tally' });
+    // since 0.21.0: the player has done something that counts as a vote for the district they are in, and `what` it was for the news of the next day
+    case 'tally': return m.what === undefined || DEEDS.includes(m.what) ? ok({ t: 'tally', ...(m.what !== undefined && { what: m.what }) }) : bad('what must be one of the deeds that are counted');
     // since 0.18.0: a boat or a tram
     case 'hull': {
       const { take, leave } = m;

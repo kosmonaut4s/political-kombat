@@ -127,14 +127,18 @@ def rivet(at, r, mat, bone, axis=(0, 0, 1), hexa=False, **k):
     else: spin([(r * 1.05, -.2 * r), (r, .25 * r), (r * .72, .6 * r), (0, .75 * r)], mat, at, bone, axis=axis, n=10, **k)
 
 
-def found(path, name, at, size, bone, tris, turn=0.0, only=None, cut=None, lie=None, first=False, **k):
-    """A model from elsewhere, standing at `at`, `size` metres at its widest, turned by `turn` to its left; without a `size` it stays as it is. `only`: the objects of it that are wanted; `cut(p)`: what of it is thrown away, in metres around `at`; `lie`: how it is turned before that; `first`: only what is made of its first material."""
+def found(path, name, at, size, bone, tris, turn=0.0, only=None, cut=None, lie=None, first=False, mat=None, **k):
+    """A model from elsewhere, standing at `at`, `size` metres at its widest, turned by `turn` to its left; without a `size` it stays as it is. `only`: the objects of it that are wanted; `cut(p)`: what of it is thrown away, in metres around `at`; `lie`: how it is turned before that; `first`: only what is made of its first material, `mat`: only what is made of the one with that number."""
     was = set(bpy.data.objects.keys()); bpy.ops.import_scene.gltf(filepath=str(path)); all_ = [o for o in bpy.data.objects if o.name not in was and o.type == 'MESH' and (not only or any(w in o.name for w in only))]
     for o in all_: o.data = o.data.copy(); o.data.transform(o.matrix_world); o.parent = None; o.matrix_world = Matrix()
     bpy.ops.object.select_all(action='DESELECT')
     for o in all_: o.select_set(True)
     bpy.context.view_layer.objects.active = o = all_[0]; bpy.ops.object.join()
     if first: b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index], context='FACES'); b.to_mesh(o.data); b.free()
+    if mat is not None:
+        b = bmesh.new(); b.from_mesh(o.data); bmesh.ops.delete(b, geom=[f for f in b.faces if f.material_index != mat], context='FACES')
+        for f in b.faces: f.material_index = 0
+        b.to_mesh(o.data); b.free(); o.data.materials[0] = o.data.materials[mat]
     if lie: o.data.transform(lie)
     c = [v.co for v in o.data.vertices]; lo, hi = [Vector([f(v[i] for v in c) for i in range(3)]) for f in (min, max)]; much = size and size / max(hi - lo)
     if size: o.data.transform(Matrix.Rotation(turn, 4, 'Z') @ Matrix.Scale(much, 4) @ Matrix.Translation(-Vector(((lo.x + hi.x) / 2, (lo.y + hi.y) / 2, lo.z))))
