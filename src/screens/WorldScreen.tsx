@@ -15,6 +15,7 @@ import type { City } from '@/components/office/desk';
 import { CheatPanel } from '@/components/cheats/CheatPanel';
 import { HeroDialog, HeroFace } from '@/components/heroes/HeroPick';
 import { Icon } from '@/components/ui/Icons';
+import { Descent } from '@/components/world/Descent';
 import { LEAST, LoadingMap, SETTLED } from '@/components/world/LoadingMap';
 import '@/components/world/map.css';
 import { MiniMap } from '@/components/world/MiniMap';
@@ -873,7 +874,8 @@ export function WorldScreen() {
     if (!ready || next(useRocket.getState()).do !== 'fly') return; setDock(false);
     const leave = () => { const gone = depart(useRocket.getState(), to); if (!gone) return; useRocket.getState().mark(gone); void go(`/flug/${to}`); };
     if (!filmed() || !site.current?.there) { leave(); return; }
-    let gone = false; covered.current = true; setNote(null); play({ ...LAUNCHING, live: (s) => { site.current?.play(s); if (s >= LEFT && !gone) { gone = true; leave(); } } }, PORT_SPOT, () => { if (!gone) { gone = true; leave(); } });
+    // what comes next is fetched while the film is on
+    void import('./FlightScreen').catch(() => {}); let gone = false; covered.current = true; setNote(null); play({ ...LAUNCHING, live: (s) => { site.current?.play(s); if (s >= LEFT && !gone) { gone = true; leave(); } } }, PORT_SPOT, () => { if (!gone) { gone = true; leave(); } });
   };
   /** Somebody is appointed before the palace, or sees that once more. From far away they are taken there, and back again afterwards. */
   const swear = () => {
@@ -924,8 +926,9 @@ export function WorldScreen() {
       {/* nobody sees the world before the film that leads into it */}
       {error ? <div className="absolute inset-0 grid place-items-center bg-ink p-6"><div className="text-center" role="status"><p className="title text-3xl">{t(error)}</p><button type="button" className="btn btn-red mt-5" onClick={leave}>{t('Zurück')}</button></div></div>
         : test ? !ready && <FilmWait arena="brandenburg" label={t('Offene Welt')} title="Testfläche" />
+          : landed0 && !still && !round ? !landed && <Descent built={built} share={loaded} full={full} done={full && !film} onGone={() => setLanded(true)} />
           : (arrives ? !rolling : !landed) && <LoadingMap key={round?.n} built={built} share={loaded} at={round ?? last ?? CITY_START} streets={atlas?.streets} calm={still} done={full && !arrives} onGone={() => setLanded(true)} />}
-      {!full && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
+      {!full && !error && <button type="button" className="icon-btn absolute z-31 top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
       {/* what lies under the large map cannot be reached with the keyboard */}
       {/* while the map of the loading screen is still over it, it is painted below that already: its first picture keeps the graphics chip busy for up to a fifth of a second */}
       {ready && <div className={landed || test || arrives ? 'contents' : 'absolute inset-0 isolate'} inert={(!landed && !test) || open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!dock || !!person || cut} style={{ visibility: duel || film || cut || mapped || facing ? 'hidden' : undefined }}>

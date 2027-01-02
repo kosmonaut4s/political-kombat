@@ -35,3 +35,18 @@
 @media (prefers-reduced-motion: reduce) { .scout-noise, .scout-rec::before, .scout-cell i, .scout-note { animation: none !important; } }
 .scout[data-still] .scout-noise { display: none; }
 .scout[data-still] :is(.scout-rec::before, .scout-cell i, .scout-note), .scout[data-still] .scout-rec::before { animation: none; }
+
+/* down through the clouds to the space port, while the city is fetched */
+.descent { position: absolute; inset: 0; z-index: 30; overflow: hidden; color: var(--color-paper); background: linear-gradient(#0b1030, #1a1242 55%, #0a1838); }
+.descent em { position: absolute; inset: -12%; background: var(--city) center / cover; filter: brightness(1.7) saturate(1.15); mask-image: radial-gradient(closest-side, #000 45%, transparent); will-change: transform; animation: descent-city 26s cubic-bezier(0.25, 0.45, 0.6, 0.9) both; }
+@keyframes descent-city { from { transform: scale(0.55) rotate(-7deg); } to { transform: translateY(50%) scale(2.5) rotate(4deg); } }
+.descent i { position: absolute; left: 50%; top: 50%; width: max(150vw, 150vh); aspect-ratio: 1; margin: calc(max(150vw, 150vh) / -2) 0 0 calc(max(150vw, 150vh) / -2); background: var(--cloud) center / 100% 100%; opacity: 0; will-change: transform, opacity; animation: descent 4s linear infinite; }
+.descent i:nth-of-type(2) { --turn: 74deg; animation-delay: -0.8s; } .descent i:nth-of-type(3) { --turn: 151deg; animation-delay: -1.6s; } .descent i:nth-of-type(4) { --turn: 222deg; animation-delay: -2.4s; } .descent i:nth-of-type(5) { --turn: 299deg; animation-delay: -3.2s; }
+@keyframes descent { 0% { opacity: 0; transform: rotate(var(--turn, 0deg)) scale(0.28); } 30% { opacity: 0.62; } 70% { opacity: 0.8; } 100% { opacity: 0; transform: rotate(calc(var(--turn, 0deg) + 9deg)) scale(3.1); } }
+/* the brightness of the picture before it, and of the one after it */
+.descent b { position: absolute; inset: 0; background: #ccf2ff; opacity: 0; animation: descent-in 1.1s ease-out backwards; transition: opacity 0.4s ease-in; }
+.descent[data-out] b { opacity: 1; }
+@keyframes descent-in { from { opacity: 1; } }
+.descent-text { position: absolute; inset: auto 0 0; padding: 5rem 1rem max(1.6rem, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(4 6 18 / 0.85)); text-align: center; text-shadow: 0 1px 6px #000; }
+.descent-text .title { font-size: clamp(2.2rem, 9vh, 4.4rem); }
+@media (prefers-reduced-motion: reduce) { .descent i { animation: none; opacity: 0.4; } .descent b { animation: none; } }

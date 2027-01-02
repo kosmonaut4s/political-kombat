@@ -1,16 +1,19 @@
-import { AdditiveBlending, BoxGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, LinearMipmapLinearFilter, Mesh, PerspectiveCamera, PlaneGeometry, RingGeometry, Scene, ShaderMaterial, SRGBColorSpace, type Texture, TextureLoader, Vector2, Vector3, Vector4 } from 'three';
+import { AdditiveBlending, BoxGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, LinearMipmapLinearFilter, Mesh, PerspectiveCamera, PlaneGeometry, Quaternion, RingGeometry, Scene, ShaderMaterial, SRGBColorSpace, type Texture, TextureLoader, Vector2, Vector3, Vector4 } from 'three';
 import { Disposer } from '@/game/arenas/kit';
 import { defaultPost } from '@/game/rendering/PostPipeline';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import { assetUrl } from '@/services/assetUrl';
+import { COURSE, type Flight, GATES, takeOff } from '../rocket/flight';
 import { jets } from './RocketFire';
 import { capLook, capShape, piece, SKIN_GLSL, words } from './RocketLook';
 import { RELIEF } from './VoteLook';
 
 /** Seconds of the flight, and when the rocket of cubes turns into the real one on the way to Berlin: far out, with nothing around it but stars. The way back runs through the same seconds from their end. */
-export const FLIGHT = { length: 20, from: 5, to: 11 } as const;
+export const FLIGHT = { length: COURSE.length, from: 5, to: 11 } as const;
 /** 0: all of it is made of cubes, 1: nothing is. */
 export function realness(t: number, home: boolean): number { const u = home ? FLIGHT.length - t : t, k = Math.min(1, Math.max(0, (u - FLIGHT.from) / (FLIGHT.to - FLIGHT.from))); return k * k * (3 - 2 * k); }
+/** Metres between a gate and the ship for each second of the way that is left, and where on the ship it is passed. */
+const APART = 27, BELT = 14;
 /** Metres of both rockets here, so that one can turn into the other. */
 const HIGH = 32;
 
@@ -96,15 +99,17 @@ vec3 lit( vec3 skin, float metal, float rough, vec3 n, vec3 to, float y ) {
 
 /** The rocket on its way between PixelMine and Berlin: far out the cubes become a real one, and the stars and the worlds with them. */
 export class FlightView {
-  private readonly d = new Disposer(); private readonly scene = new Scene(); private readonly cam = new PerspectiveCamera(46, 1, 0.5, 400); private readonly ship = new Group(); private readonly post = { ...defaultPost(), vignette: 0.45, bloom: 0.85, grain: 0.02 };
-  private readonly time = { value: 0 }; private readonly real = { value: 0 }; private readonly fire = { uFire: { value: 0.5 } }; private readonly heat = { value: 0 }; private readonly eye = { uX: { value: new Vector3() }, uY: { value: new Vector3() }, uZ: { value: new Vector3() }, uLens: { value: { x: 1, y: 1 } }, uCube: { value: new Vector4(0, 0, 9, 0) }, uBall: { value: new Vector4(0, 0, 9, 0) }, uTilt: { value: 0 } }; private jets: Mesh[] = []; private ring: Mesh | null = null; private glow: Mesh | null = null;
-  private constructor(private readonly gr: GameRenderer, private readonly home: boolean, private readonly calm: boolean) { this.scene.add(this.ship); }
+  private readonly d = new Disposer(); private readonly scene = new Scene(); private readonly cam = new PerspectiveCamera(46, 1, 0.5, 400); private readonly lane = new Group(); private readonly ship = new Group(); private readonly post = { ...defaultPost(), vignette: 0.45, bloom: 0.85, grain: 0.02 };
+  private readonly time = { value: 0 }; private readonly real = { value: 0 }; private readonly fire = { uFire: { value: 0.5 } }; private readonly heat = { value: 0 }; private readonly eye = { uX: { value: new Vector3() }, uY: { value: new Vector3() }, uZ: { value: new Vector3() }, uLens: { value: { x: 1, y: 1 } }, uCube: { value: new Vector4(0, 0, 9, 0) }, uBall: { value: new Vector4(0, 0, 9, 0) }, uTilt: { value: 0 } }; private jets: Mesh[] = []; private ring: Mesh | null = null; private gates: { mesh: Mesh; uPast: { value: number }; uWell: { value: number } }[] = []; private readonly run = { value: 0 }; private readonly across = new Vector3(); private readonly turn = new Quaternion();
+  /** Where the world ahead is in the picture, from -1 to 1, and how large. */
+  readonly goal = { x: 0, y: 0, size: 0 }; private glow: Mesh | null = null;
+  private constructor(private readonly gr: GameRenderer, private readonly home: boolean, private readonly calm: boolean) { this.scene.add(this.lane); this.lane.add(this.ship); }
   /** `home`: away from Berlin. */
   static async open(gr: GameRenderer, home: boolean, calm: boolean): Promise<FlightView> {
     const v = new FlightView(gr, home, calm);
     try {
       const [real, plan, city] = await Promise.all([piece(v.d, 'rocket'), fetch(assetUrl('assets/rocket/pixel.json')).then((r) => { if (!r.ok) throw new Error(`pixel.json ${r.status}`); return r.json() as Promise<{ high: number; colours: number[][]; cubes: string }>; }), new TextureLoader().loadAsync(assetUrl('assets/ui/berlin/all.webp'))]);
-      v.d.add(city); city.colorSpace = SRGBColorSpace; city.minFilter = LinearMipmapLinearFilter; city.anisotropy = 4; v.build(real.shape, real.maps!, plan, city); v.update(0); await gr.prepare(v.scene, v.cam); return v;
+      v.d.add(city); city.colorSpace = SRGBColorSpace; city.minFilter = LinearMipmapLinearFilter; city.anisotropy = 4; v.build(real.shape, real.maps!, plan, city); v.update(takeOff(), 0, 0); await gr.prepare(v.scene, v.cam); return v;
     } catch (e) { v.dispose(); throw e; }
   }
   private build(shape: Mesh['geometry'], [colour, slope, more]: NonNullable<Awaited<ReturnType<typeof piece>>['maps']>, plan: { high: number; colours: number[][]; cubes: string }, city: Texture) {
@@ -147,21 +152,31 @@ export class FlightView {
       fragmentShader: 'varying float vAge; void main() { gl_FragColor = vec4( mix( mix( vec3( 1.0, 0.86, 0.5 ), vec3( 1.0, 0.42, 0.08 ), min( 1.0, vAge * 2.0 ) ), vec3( 0.25, 0.08, 0.1 ), max( 0.0, vAge * 2.0 - 1.0 ) ) * 0.34, 1.0 ); }' }))); blaze.frustumCulled = false; ship.add(blaze);
     // what one passes: cubes of cloud, then threads of light
     const dust = 240, far = new Float32Array(dust * 4), rod = new BoxGeometry(1, 1, 1), h = d.add(new InstancedBufferGeometry()); for (let i = 0; i < dust; i++) { const a = i * 2.399, r = 13 + 52 * ((i * 0.618) % 1); far.set([Math.cos(a) * r, (i * 0.381) % 1, Math.sin(a) * r, (i * 0.747) % 1], i * 4); } h.index = rod.index; h.setAttribute('position', rod.attributes.position); h.setAttribute('aSeed', new InstancedBufferAttribute(far, 4)); h.instanceCount = dust; rod.dispose();
-    const pass = new Mesh(h, d.add(new ShaderMaterial({ uniforms: base, transparent: true, depthWrite: false, blending: AdditiveBlending,
-      vertexShader: /* glsl */`attribute vec4 aSeed; uniform float uTime, uReal; varying vec3 vC; void main() { float y = 70.0 - 150.0 * fract( aSeed.y + uTime * ( 0.5 + 0.4 * aSeed.w ) ); vec3 s = mix( vec3( 0.34 ), vec3( 0.035, 5.5, 0.035 ), uReal ); vC = mix( vec3( 0.5, 0.6, 0.75 ), aSeed.w < 0.5 ? vec3( 0.15, 0.75, 1.0 ) : vec3( 1.0, 0.3, 0.75 ), uReal ) * ( 1.0 - smoothstep( 40.0, 80.0, abs( y ) ) ); gl_Position = projectionMatrix * modelViewMatrix * vec4( vec3( aSeed.x, y, aSeed.z ) + position * s, 1.0 ); }`,
-      fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4( vC * 0.55, 1.0 ); }' }))); pass.frustumCulled = false; ship.add(pass);
+    const pass = new Mesh(h, d.add(new ShaderMaterial({ uniforms: { ...base, uRun: this.run }, transparent: true, depthWrite: false, blending: AdditiveBlending,
+      vertexShader: /* glsl */`attribute vec4 aSeed; uniform float uRun, uReal; varying vec3 vC; void main() { float y = 70.0 - 150.0 * fract( aSeed.y + uRun * ( 0.5 + 0.4 * aSeed.w ) ); vec3 s = mix( vec3( 0.34 ), vec3( 0.035, 5.5, 0.035 ), uReal ); vC = mix( vec3( 0.5, 0.6, 0.75 ), aSeed.w < 0.5 ? vec3( 0.15, 0.75, 1.0 ) : vec3( 1.0, 0.3, 0.75 ), uReal ) * ( 1.0 - smoothstep( 40.0, 80.0, abs( y ) ) ); gl_Position = projectionMatrix * modelViewMatrix * vec4( vec3( aSeed.x, y, aSeed.z ) + position * s, 1.0 ); }`,
+      fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4( vC * 0.55, 1.0 ); }' }))); pass.frustumCulled = false; this.lane.add(pass);
+    // the gates: a square of cubes in the one world, a ring of light in the other
+    const bit = new BoxGeometry(1, 1, 1), bits = 32, loop = d.add(new InstancedBufferGeometry()); loop.index = bit.index; loop.setAttribute('position', bit.attributes.position); loop.setAttribute('aTurn', new InstancedBufferAttribute(Float32Array.from({ length: bits }, (_, i) => i / bits), 1)); loop.instanceCount = bits; bit.dispose();
+    this.gates = GATES.map(() => { const own = { uPast: { value: 0 }, uWell: { value: 0 } }, mesh = new Mesh(loop, d.add(new ShaderMaterial({ uniforms: { ...base, ...own }, transparent: true, depthWrite: false, blending: AdditiveBlending,
+      vertexShader: /* glsl */`attribute float aTurn; uniform float uTime, uReal, uPast, uWell; varying float vTurn; varying vec3 vB; void main() { float a = aTurn * 6.28318 + uTime * 0.35 * uReal, c = cos( a ), s = sin( a ); vec2 on = mix( floor( vec2( c, s ) / max( abs( c ), abs( s ) ) * 5.6 / 1.12 + 0.5 ) * 1.12, vec2( c, s ) * 6.9, uReal ) * ( 1.0 + uPast * uWell * 0.9 ); vec3 q = position * mix( vec3( 0.92 ), vec3( 1.02, 0.5, 0.34 ), uReal ); q.xz = mix( q.xz, vec2( - s * q.x + c * q.z, c * q.x + s * q.z ), uReal ); vTurn = aTurn; vB = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( q + vec3( on.x, 0.0, on.y ), 1.0 ); }`,
+      fragmentShader: /* glsl */`uniform float uTime, uReal, uPast, uWell; varying float vTurn; varying vec3 vB; void main() { float run = 0.55 + 0.45 * sin( vTurn * 25.13 - uTime * 7.0 ); vec3 hue = mix( vec3( 1.0, 0.72, 0.12 ), mix( vec3( 0.06, 0.75, 1.0 ), vec3( 1.0, 0.18, 0.66 ), 0.5 + 0.5 * sin( vTurn * 6.28318 ) ), uReal ); hue = mix( hue, uWell > 0.5 ? vec3( 0.25, 1.0, 0.5 ) * 2.2 : vec3( 0.9, 0.06, 0.05 ), step( 0.001, uPast ) ); float face = 0.55 + 0.45 * step( 0.35, max( abs( vB.x ), abs( vB.y ) ) ); gl_FragColor = vec4( hue * face * ( 0.7 + 0.9 * run ) * ( 1.0 - uPast ), 1.0 ); }` }))); mesh.frustumCulled = false; this.lane.add(mesh); return { mesh, ...own }; });
   }
-  /** Shows it `t` seconds after its beginning. */
-  update(t: number): void {
-    const { cam, ship, home, calm, eye } = this, k = Math.min(1, Math.max(0, t / FLIGHT.length)), r = realness(t, home), soft = (a: number, b: number) => { const f = Math.min(1, Math.max(0, (t - a) / (b - a))); return f * f * (3 - 2 * f); }, turning = r * (1 - r) * 4, dive = soft(15.5, 20);
-    this.time.value = t; this.real.value = r; const shake = calm ? 0 : 0.04 + 0.22 * turning + 0.5 * dive;
-    ship.rotation.set(0.16 - 0.5 * dive, 0.5 + t * 0.085, -0.5 + 0.1 * Math.sin(t * 0.4) + 0.3 * soft(11, 16)); ship.position.set(Math.sin(t * 31) * shake * 0.3, -14 + 5 * r + Math.sin(t * 0.7) * 0.7, Math.cos(t * 37) * shake * 0.3); for (const j of this.jets) { j.visible = r > 0.3; j.scale.y = ((27 + 2 * Math.sin(t * 21)) * r + 0.01) * (j.userData.share as number); }
+  /** Shows a moment of it, `clock` seconds after the beginning. `look`: how far somebody has turned the camera, to the side and up. */
+  update(f: Flight, dt: number, clock: number, look: { x: number; y: number } = { x: 0, y: 0 }): void {
+    const { cam, lane, ship, home, calm, eye } = this, t = f.at, k = Math.min(1, Math.max(0, t / FLIGHT.length)), r = realness(t, home), soft = (a: number, b: number) => { const f = Math.min(1, Math.max(0, (t - a) / (b - a))); return f * f * (3 - 2 * f); }, turning = r * (1 - r) * 4, dive = soft(15.5, 20);
+    this.time.value = clock; this.real.value = r; this.run.value += dt * 0.62 * f.pace ** 1.5; const shake = calm ? 0 : 0.04 + 0.22 * turning + 0.5 * dive;
+    lane.rotation.set(0.16 - 0.5 * dive, 0.5 + t * 0.085, -0.5 + 0.1 * Math.sin(t * 0.4) + 0.3 * soft(11, 16)); lane.position.set(Math.sin(clock * 31) * shake * 0.3, -14 + 5 * r + Math.sin(t * 0.7) * 0.7, Math.cos(clock * 37) * shake * 0.3); for (const j of this.jets) { j.visible = r > 0.3; j.scale.y = ((27 * f.pace ** 1.4 + 2 * Math.sin(clock * 21)) * r + 0.01) * (j.userData.share as number); }
     const front = (r * 1.24 - 0.22) / 0.78; if (this.ring) { this.ring.visible = r > 0 && r < 1; this.ring.position.y = front * HIGH; } this.heat.value = calm ? 0.4 * dive : soft(16, 19); if (this.glow) this.glow.visible = this.heat.value > 0.01;
-    const tall = this.gr.aspect < 1, turn = -0.55 + 1.5 * k, away = (66 - 24 * Math.sin(Math.min(1, Math.max(0, (t - 4) / 9)) * Math.PI) + 9 * r + 16 * dive) * (tall ? 1.5 : 1); cam.fov = 46; cam.aspect = this.gr.aspect; cam.position.set(Math.sin(turn) * away, 7 + 13 * Math.cos(k * 2.8), Math.cos(turn) * away); cam.lookAt(2, 1, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    const tall = this.gr.aspect < 1, turn = -0.55 + 1.5 * k + look.x, away = (66 - 24 * Math.sin(Math.min(1, Math.max(0, (t - 4) / 9)) * Math.PI) + 9 * r + 16 * dive) * (tall ? 1.5 : 1); cam.fov = 46; cam.aspect = this.gr.aspect; cam.fov += calm ? 0 : 9 * (f.pace - 1); cam.position.set(Math.sin(turn) * away, 7 + 13 * Math.cos(k * 2.8) + look.y * away, Math.cos(turn) * away); cam.lookAt(2, 1, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     cam.matrixWorld.extractBasis(eye.uX.value, eye.uY.value, eye.uZ.value); const half = Math.tan((cam.fov * Math.PI) / 360); eye.uLens.value.x = half * cam.aspect; eye.uLens.value.y = half;
+    // left and right are those of the picture, across the way of the ship
+    lane.updateMatrixWorld(); const { across } = this, q = this.turn.copy(lane.quaternion).invert(); across.copy(eye.uX.value).applyQuaternion(q).setY(0).normalize(); ship.position.copy(across).multiplyScalar(f.side);
+    const deep = eye.uZ.value.clone().applyQuaternion(q).setY(0).normalize(); ship.quaternion.setFromAxisAngle(deep, -0.022 * f.drift);
+    this.gates.forEach(({ mesh, uPast, uWell }, i) => { const [at, side] = GATES[i], far = at - t, was = f.gates[i]; if (was !== null) { uPast.value = Math.min(1, uPast.value + dt * 1.7); uWell.value = was ? 1 : 0; } else uPast.value = 0; mesh.visible = far < 6.5 && uPast.value < 1; mesh.position.copy(across).multiplyScalar(side).setY(BELT + far * APART); });
     // the world behind sinks away to the lower left, the one ahead comes up from the right and fills everything at the end
     const wide = Math.min(1, cam.aspect / 1.6), back = home ? eye.uBall.value : eye.uCube.value, ahead = home ? eye.uCube.value : eye.uBall.value, gone = 1.75 + 0.05 * t + 7.5 * soft(1, 11), left = 11 * (1 - soft(6.5, 15.5)) + 1.62 + (2.9 - 1.62) * (1 - soft(13, 18)) - 0.42 * dive;
     eye.uTilt.value = home ? 0.85 - 0.3 * soft(2, 12) : -0.06; back.set(gone * -0.3 * wide, gone * -0.2 - 0.62 * (1 - soft(0, 7)), -gone, (home ? 0 : 0.6) + t * 0.03); const aside = 1 - soft(12.5, 18.5); ahead.set(left * 0.3 * wide * aside, left * 0.1 * aside, -left, (home ? 1.4 : 0.34 * (1 - soft(11, 19))) + (home ? t * 0.03 : 0));
+    Object.assign(this.goal, { x: ahead.x / (left * eye.uLens.value.x), y: ahead.y / (left * eye.uLens.value.y), size: 1 / (left * half) });
     // white at both ends: there the other picture takes over
     const white = calm ? 0 : Math.max(0, 1 - t / 0.9, 1 - (FLIGHT.length - t) / 0.7) ** 2; this.post.flash.setRGB(white * 0.8, white * 0.95, white); this.post.fade = calm ? Math.max(0, 1 - t / 0.6, 1 - (FLIGHT.length - t) / 0.6) : 0; this.post.aberration = calm ? 0 : 0.004 * turning + 0.005 * dive; this.post.radial = calm ? 0 : 0.012 * turning + 0.05 * dive;
   }

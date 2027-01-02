@@ -54,7 +54,7 @@ const routes: RouteObject[] = [{
     // Berlin opens with the end of the story. Until then its address leads to the chapters, which say why, and the address does not stay behind for Back to fall into again. A login is taken at its word here: it only leads into the city, the cheats ask the server.
     { path: '/berlin/:place?', hydrateFallbackElement: LOADING, loader: gate, lazy: async () => ({ Component: (await import('@/screens/WorldScreen')).WorldScreen }) },
     // the rocket between PixelMine and Berlin; the city behind it keeps its gate
-    { path: '/flug/:way', hydrateFallbackElement: LOADING, lazy: async () => ({ Component: (await import('@/screens/FlightScreen')).FlightScreen }) },
+    { path: '/flug/:way', hydrateFallbackElement: <div className="absolute inset-0 bg-[#ccf2ff]" />, lazy: async () => ({ Component: (await import('@/screens/FlightScreen')).FlightScreen }) },
     { path: '/einstellungen', element: <SettingsScreen /> },
     { path: '/profil', element: <ProfileScreen /> },
     { path: '/impressum', element: <CreditsScreen /> },

@@ -8,6 +8,7 @@ import type { Extra } from '../WorldSession';
 import { box, part, warm } from './city/LifeShape';
 import type { Shared } from './city/shared';
 import { block, Kit, ramp, type Screen, write } from './EggKit';
+import { RocketSound } from '../sound/RocketSound';
 import { RocketPort } from './RocketPort';
 import { Blast, jets } from './RocketFire';
 import { capLook, capShape, FLOODS, ghostLook, type Model, padLook, type Piece, piece, rocketLook, site, thingLook, towerLook, words } from './RocketLook';
@@ -26,7 +27,7 @@ export class RocketSite implements Extra {
   private readonly root = new Group(); private readonly port = new Group(); private readonly ship = new Group(); private readonly foot = { value: new Vector3() };
   private readonly kit: Kit; private readonly state = site(); private gone = false; private asked = false; private ready = false;
   private board: Screen | null = null; private sky: { power(k: number): void } | null = null; private blast: Blast | null = null; private yard: RocketPort | null = null; private jets: Mesh[] = [];
-  private lies: { part: Part; kit: Kit; body: Object3D; ping: number; glow: { power(k: number): void }; y: number } | null = null; private loading: string | null = null; private far = 0;
+  private lies: { part: Part; kit: Kit; body: Object3D; ping: number; glow: { power(k: number): void }; y: number } | null = null; private loading: string | null = null; private far = 0; private readonly engines = new RocketSound();
   /** how many parts the picture shows, and seconds since the last one was put in */ private shown = 0; private weld = Infinity; private act: { land: boolean; t: number } | null = null;
   constructor(world: Object3D, private readonly s: Shared, private readonly ground: Ground, private readonly rocket: () => Rocket, private readonly fine: boolean) {
     this.kit = new Kit(fine); this.root.userData.layer = true; this.port.userData.layer = true; this.root.add(this.port); this.port.position.set(AXIS.x, 0, AXIS.z); this.port.visible = false; world.add(this.root); this.shown = rocket().built;
@@ -124,8 +125,8 @@ export class RocketSite implements Extra {
     }
     u.uUp.value = up; u.uSide.value = side; u.uWeld.value = welding ? 0.6 + 0.4 * Math.sin(time * 47) * Math.sin(time * 31) : 0; u.uFire.value = fire; u.uRise.value = rise + STAND.y;
     ship.position.y = PAD.top + STAND.y + rise + (fire > 0 && rise < 0.5 ? 0.02 * Math.sin(time * 90) * fire : 0); for (const j of this.jets) { j.visible = fire > 0.01; j.scale.y = ((5 + 27 * Math.min(1, rise / 24)) * fire + 0.01) * (j.userData.share as number); }
-    blast?.set(puff, rise, show, time); this.yard?.update(dt, r, time, this.far);
+    this.engines.update(act ? fire : 0, 1, 1 / (1 + rise / 260)); blast?.set(puff, rise, show, time); this.yard?.update(dt, r, time, this.far);
     this.sky?.power(Math.sin(time * 2.6) > 0.2 ? 1.3 : 0.06); this.board?.put(this.says());
   }
-  dispose(): void { this.gone = true; this.loading = null; this.lies?.kit.dispose(); this.lies = null; this.yard?.dispose(); this.kit.dispose(); this.root.removeFromParent(); }
+  dispose(): void { this.gone = true; this.loading = null; this.lies?.kit.dispose(); this.lies = null; this.engines.dispose(); this.yard?.dispose(); this.kit.dispose(); this.root.removeFromParent(); }
 }
