@@ -368,7 +368,7 @@ test('phone: footer stays compact but keeps Feedback, Hinweise and version', asy
 
 test('phone: in the open world the left thumb walks, the right one looks around, and there are buttons for the rest', async ({ page }) => {
   const errors = await open(page, {}, { path: '#/berlin/test', shows: 'world' });
-  await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
+  await worldLive(page);
   const read = () => page.evaluate(() => { const w = (window as unknown as { __world: { mover: { z: number; y: number; vz: number }; camera: { yaw: number; perspective: string } } }).__world; return { z: w.mover.z, y: w.mover.y, yaw: w.camera.yaw, view: w.camera.perspective }; });
   const before = await read(), cdp = await page.context().newCDPSession(page), { width, height } = page.viewportSize()!, touch = (type: string, ...points: [number, number, number][]) => cdp.send('Input.dispatchTouchEvent', { type: type as 'touchStart', touchPoints: points.map(([id, x, y]) => ({ id, x, y })) });
   const l: [number, number] = [width * 0.2, height * 0.6], r: [number, number] = [width * 0.7, height * 0.4];
@@ -409,7 +409,7 @@ test('phone: in the open world the left thumb walks, the right one looks around,
 test('phone: the mini map opens the large one, two fingers make it larger, and there is a button to close it', async ({ page }) => {
   test.slow();
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), map = page.getByTestId('world-map'), mini = page.getByTestId('mini-map');
-  await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
+  await worldLive(page);
   await expect(mini).toHaveAttribute('data-ready', 'true', { timeout: 60_000 });
   // it takes no room from the buttons
   const round = (await mini.boundingBox())!;
@@ -499,7 +499,7 @@ test('phone held sideways: the editor of the story figure shows that there is mo
 test('phone: the lift to a party on a roof goes up and down with the same button as everything else', async ({ page }) => {
   test.slow(); await page.addInitScript(() => localStorage.setItem('political-kombat/guide/1', '{"seen":["dach-planwirtschaft"]}'));
   const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), use = page.getByTestId('world-use'), high = () => page.evaluate(() => (window as unknown as { __world: { mover: { y: number } } }).__world.mover.y);
-  await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
+  await worldLive(page);
   await page.evaluate(() => (window as unknown as { __world: { jumpTo(x: number, z: number, h: number): Promise<boolean> } }).__world.jumpTo(2482.77, -211.2, -2.18));
   await expect(use).toHaveAccessibleName(/Mit dem Aufzug zur Party/, { timeout: 60_000 }); await use.tap();
   await expect(use).toHaveAccessibleName('Mit dem Aufzug nach unten', { timeout: 60_000 }); expect(await high()).toBeCloseTo(27.99, 1); await use.tap();

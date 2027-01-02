@@ -145,7 +145,14 @@ export const put = (page: Page, x: number, z: number, yaw: number) => page.evalu
   const w = (window as unknown as Win).__world!;
   Object.assign(w.mover, { x, y: w.ground.height(x, z), z, vx: 0, vy: 0, vz: 0, heading: yaw, grounded: true }); w.camera.yaw = yaw; w.trace.reset(); // as in jumpTo: no picture from the way there
 }, [x, z, yaw] as const);
-export const worldLive = (page: Page) => expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
+/**
+ * GitHub draws with the processor, where each dot of the picture costs time. Since Berlin is complete before it is shown, that left one picture in a second or two:
+ * the city is drawn a quarter as wide and high there, with everything that is in it.
+ */
+export const worldLive = async (page: Page) => {
+  await expect(page.getByTestId('world')).toHaveAttribute('data-status', 'live', { timeout: 60_000 * SLOW });
+  if (process.env.CI && !process.env.PICS) await page.evaluate(() => { const w = (window as unknown as { __world?: { gr: { scale: number } } }).__world; if (w) w.gr.scale = 0.25; }); // only ?debug has it
+};
 /**
  * GitHub draws with the processor, and two cities at once leave the game about one picture in several seconds. A test that only asks where somebody is
  * turns the drawing off there once the city stands; the game goes on, and so do the places of all bones. Elsewhere everything is drawn.

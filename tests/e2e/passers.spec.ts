@@ -110,7 +110,7 @@ test('Berlin with others: somebody asks for a fight, it is fought, and they leav
   await page.getByTestId('world-use').click();
   await expect(page.getByTestId('street-fight')).toHaveAttribute('data-status', 'live', { timeout: 60_000 });
   clearInterval(asks); expect(duels.map((d) => [d.to, d.say])).toEqual([[2, 'yes']]);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __fight?: { state: { frame: number } } }).__fight?.state.frame ?? 0), { timeout: 30_000 }).toBeGreaterThan(30);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __fight?: { state: { frame: number } } }).__fight?.state.frame ?? 0), { timeout: 30_000 * SLOW }).toBeGreaterThan(30);
   say({ t: 'peer-left' });
   await expect(page.getByRole('alert')).toContainText('Der Kampf zählt nicht.');
   await page.getByRole('alert').getByRole('button').click();
