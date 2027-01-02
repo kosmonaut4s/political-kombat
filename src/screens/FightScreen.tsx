@@ -116,6 +116,7 @@ function Fight({ config }: { config: FightConfig }) {
             setPhase((old) => (old === st.phase ? old : st.phase));
             setUltReady((old) => { const ready = st.f[localSide].energy >= ULT_COST; return old === ready ? old : ready; });
             ctrl!.update(st, ev, sure);
+            if (st.round > 1 && ev.some((e) => e.t === 'phase' && e.phase === 'announce')) { const eased = s.ease(); if (eased) { setTurning('busy'); void eased.then(() => setTurning('')); } }
             feed.current?.onFrame(s, ev);
             if (fps.current && st.frame % 30 === 0) { const f = gr.frameStats(); fps.current.textContent = `${Math.round(f.fps)} FPS · ${f.quality} · ${Math.round(f.scale * 100)} % · ${Math.round(f.triangles / 1000)}k · CPU ${f.work.toFixed(1)} ms · ${f.chip}`; }
           },

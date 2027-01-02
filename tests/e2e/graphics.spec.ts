@@ -1,5 +1,5 @@
 import { expect, type Page, test, type WebSocketRoute } from '@playwright/test';
-import { finishAtOnce, live, manned, open, ready, serverless, state } from './helpers';
+import { finishAtOnce, live, manned, open, ready, serverless, state, wound } from './helpers';
 
 interface Drawn { gl: { info: { memory: { geometries: number; textures: number } } }; canvas: HTMLCanvasElement; quality: { id: string } }
 interface Stage { __fight?: { gr: Drawn; redraw(): void; paused: boolean; view: { time: number; advance(prev: unknown, cur: unknown, alpha: number, df: number, dt: number): void }; prev: unknown; state: unknown } | null; __preview?: { gr: Drawn; render(dt: number): void; stop(): void } | null; __gpu?: WEBGL_lose_context }
@@ -175,7 +175,24 @@ test('graphics: another level chosen in the pause is there as soon as the settin
   expect(errors).toEqual([]);
 });
 
-test('graphics: a level that cannot be loaded leaves the fight as it is and says so; one that AUTO has chosen does not touch it', async ({ page }) => {
+test('graphics: what AUTO has chosen during a round is there when the next one begins, and the fight goes on by itself', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 400_000 : 180_000);
+  await page.setViewportSize({ width: 640, height: 360 });
+  const errors = await open(page, { graphics: { quality: 'AUTO', reducedMotion: false } });
+  await page.keyboard.press('Enter'); await page.getByTestId('menu').locator('.menu-row').first().click(); await page.getByText('Einzeldebatte').click();
+  for (const id of ['confirm', 'confirm', 'confirm-arena']) await page.getByTestId(id).click();
+  await live(page); await ready(page, 1.6); await wound(page, 1, 0.5);
+  const before = (await built(page)).level, next = before === 'LOW' ? 'MEDIUM' : 'LOW';
+  await page.evaluate((id) => (window as unknown as { __fight: { gr: { apply(id: string): void } } }).__fight.gr.apply(id), next);
+  await page.waitForTimeout(500); expect((await built(page)).level, 'not in the middle of a round').toBe(before);
+  // the time is up
+  await page.evaluate(() => { (window as unknown as { __fight: { state: { timer: number } } }).__fight.state.timer = 2; });
+  await expect.poll(async () => (await built(page)).level, { timeout: 120_000 }).toBe(next); expect(await state(page)).toMatchObject({ round: 2, phase: 'announce' });
+  await expect.poll(async () => (await state(page)).phase, { timeout: 60_000 }).toBe('fight'); await expect(page.getByTestId('turning')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('graphics: a level that cannot be loaded leaves the fight as it is and says so; one that AUTO has chosen waits for the end of the round', async ({ page }) => {
   test.setTimeout(process.env.CI ? 400_000 : 180_000);
   await page.setViewportSize({ width: 640, height: 360 });
   await open(page); await training(page);

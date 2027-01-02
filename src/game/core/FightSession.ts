@@ -168,7 +168,7 @@ export class FightSession {
     this.raf = requestAnimationFrame(this.loop);
   }
 
-  /** Somebody has chosen another quality level by hand since the picture was built. One that AUTO has chosen waits for the next fight: nobody has asked for it, and it takes a moment. */
+  /** Somebody has chosen another quality level by hand since the picture was built. One that AUTO has chosen waits for the end of the round, see ease: nobody has asked for it, and it takes a moment. */
   private get outdated(): boolean { return (this.missed || this.chosen !== this.gr.chosen) && this.view.quality !== this.gr.quality; }
   /** The level could not be loaded. Whoever closes the settings again gets another try. */
   private missed = false;
@@ -187,6 +187,12 @@ export class FightSession {
       if (!this.disposed) this.refresh();
       return well;
     })().finally(() => { this.changing = null; });
+  }
+
+  /** Between two rounds: has AUTO gone down a level since the picture was built, it is built for that one now. Online nobody can wait for it, and where it could not be loaded once, the fight goes on as it is. */
+  ease(): Promise<boolean> | null {
+    if (this.config.online || this.missed || this.changing || this.gr.setting !== 'AUTO' || this.view.quality === this.gr.quality) return null;
+    this.chosen = -1; return this.change();
   }
 
   setPaused(p: boolean) {
