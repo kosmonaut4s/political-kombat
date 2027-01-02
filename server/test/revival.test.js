@@ -32,13 +32,13 @@ it('revival: the reward is for whoever has repaired everything themselves, in th
   here(a, all[0]); await fix(a, all[0]); assert.equal((await take(a)).moved, 100); clock.t += 60_000; assert.equal((await take(a)).error, 'again'); assert.equal(a.credits(), had + 100);
   for (const file of ['licht-__proto__', 'licht-', 'licht-mitte', ['licht-alexanderplatz']]) assert.equal((await a.do('/wallet/claim', { kind: 'set', won: true, file })).ok ?? false, false); right();
 });
-it('revival: a second district is repaired on the same day, brings its own reward, and the points of the day stay what they are', async (t) => {
+it('revival: every further district is repaired on the same day, brings its own reward, and the points of the day stay what they are', async (t) => {
   const { join, clock, right } = await start(t), a = await join('Anna'), had = a.credits(), take = (id) => a.do('/wallet/claim', { kind: 'set', won: true, file: `licht-${id}` }); let got = 0;
-  const all = Object.entries(DISTRICTS).flatMap(([id, d]) => Object.entries(d.spots).map(([spot, [, x, z]]) => ({ id, spot, x, z }))), first = all.filter((e) => e.id === D), second = all.filter((e) => e.id !== D); assert.equal(second.length, 14);
+  const all = Object.entries(DISTRICTS).flatMap(([id, d]) => Object.entries(d.spots).map(([spot, [, x, z]]) => ({ id, spot, x, z }))), first = all.filter((e) => e.id === D), second = all.filter((e) => e.id !== D); assert.equal(second.length, 2 * 14);
   for (const { id, spot, x, z } of first) { a.at(x, z); got += (await a.do('/life/do', { district: id, spot })).points; } assert.equal((await take('potsdamer')).error, 'light');
   for (const { id, spot, x, z } of second) { a.at(x, z); const r = await a.do('/life/do', { district: id, spot }); assert.equal(r.ok, true); got += r.points; } assert.equal(got, 14 * 4);
-  const { districts } = await a.get('/life'); assert.deepEqual(districts.map((d) => d.own.length), [14, 14]); assert.deepEqual(districts.map((d) => Object.keys(d.lit).length), [14, 14]);
-  for (const id of ['potsdamer', D]) { clock.t += 60_000; assert.equal((await take(id)).moved, 100); clock.t += 60_000; assert.equal((await take(id)).error, 'again'); } assert.equal(a.credits(), had + 200); right();
+  const { districts } = await a.get('/life'); assert.deepEqual(districts.map((d) => d.own.length), [14, 14, 14]); assert.deepEqual(districts.map((d) => Object.keys(d.lit).length), [14, 14, 14]);
+  for (const id of ['potsdamer', 'regierung', D]) { clock.t += 60_000; assert.equal((await take(id)).moved, 100); clock.t += 60_000; assert.equal((await take(id)).error, 'again'); } assert.equal(a.credits(), had + 300); right();
   // a place of one district is no place of the other
   assert.equal((await a.do('/life/do', { district: D, spot: 'ampelturm' })).status, 404);
 });

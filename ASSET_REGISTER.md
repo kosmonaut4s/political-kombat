@@ -227,6 +227,12 @@ Lizenztext von world-atlas (ISC):
 | `assets/rocket/tower.glb` (Startturm) | NASA 3D Resources, „Mobile Launcher (assembled)“, 198480 Byte, sha256 411ad36727a4290123431e77ca7a4622dcd534e2e76eb1134dc19fc07dd5be65, geladen am 02.01.2027 ohne Anmeldung | laut NASA frei und ohne Urheberrecht; Name, Logo und Abzeichen der NASA sind geschützt und hier nicht zu sehen | mit `tools/rocket/tower.py` vereinfacht und verkleinert, ohne Bilder; Lack, Rost und Licht rechnet das Spiel |
 | `assets/rocket/pixel.json` (Würfelrakete) | eigenes Modell aus PixelMine (Projektinhaber) | eigener Inhalt | mit `tools/rocket/pixel.mjs` aus dem Bauplan ausgelesen |
 
+## Denkmal des unbekannten Formulars
+
+| Dateien | Herkunft | Lizenz |
+|---|---|---|
+| `assets/form/form.glb` (889 KB), `assets/form/form.webp`, `assets/form/form-n.webp` | eigenes Modell, in Blender gebaut und gebacken (`tools/form/build.py`, `tools/form/webp.py`). Die Schrift zeichnet das Spiel | wie der Code |
+
 ## Baustelle (nur Entwicklung)
 
 Nicht Teil einer veröffentlichten Fassung. Geladen am 31.12.2026, siehe `tools/site/README.md`.

@@ -2,6 +2,7 @@ import { type CanvasTexture, MeshStandardMaterial } from 'three';
 import { canvasTexture, type Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
 import { type Festival, festivalLight } from './LandmarksFestival';
+import { LIFE_GLSL, uLife } from './LifeField';
 import { type Shared, uStill } from './shared';
 
 /** Weather on stone: dark runs and pale spots, seen twice in different sizes. Repeats itself without a seam. */
@@ -23,10 +24,10 @@ const COLORS = /* glsl */`const vec3 LM[11] = vec3[11]( vec3( 0.33, 0.275, 0.21 
 export function landmarkLook(d: Disposer, s: Shared, map: CanvasTexture, show?: Festival): MeshStandardMaterial {
   const mat = d.add(new MeshStandardMaterial({ map, roughness: 0.7 })), lamp = (plain: string) => (show ? `( ${plain} * show.keep + show.own )` : plain);
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = s.uniforms.uTime; if (show) Object.assign(sh.uniforms, { uNow: show.gate, uFest: show.on, uStill });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLook; flat varying int vKind; varying vec3 vLit, vAt, vOut, vWay;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = int( aLook.x + 0.5 ); vLit = aLook.yzw; vAt = position; vOut = normal; vWay = ( vec4( ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition, 0.0 ) * modelMatrix ).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nflat varying int vKind; varying vec3 vLit, vAt, vOut; uniform float uTime;\n${COLORS}`)
+    Object.assign(sh.uniforms, { uTime: s.uniforms.uTime, uLife }); if (show) Object.assign(sh.uniforms, { uNow: show.gate, uFest: show.on, uStill });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLook; flat varying int vKind; varying vec3 vLit, vAt, vOut, vWay; varying vec2 vSpot;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = int( aLook.x + 0.5 ); vLit = aLook.yzw; vAt = position; vOut = normal; vSpot = ( modelMatrix * vec4( position, 1.0 ) ).xz; vWay = ( vec4( ( modelMatrix * vec4( position, 1.0 ) ).xyz - cameraPosition, 0.0 ) * modelMatrix ).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nflat varying int vKind; varying vec3 vLit, vAt, vOut; varying vec2 vSpot; uniform float uTime;\n${COLORS}\n${LIFE_GLSL}`)
       .replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n${show ? festivalLight(false) : ''}`)
       .replace('#include <map_fragment>', `
         float worn = texture2D( map, vMapUv * 0.12 ).r, grain = texture2D( map, vMapUv * 0.55 ).r;
@@ -57,6 +58,7 @@ export function landmarkLook(d: Disposer, s: Shared, map: CanvasTexture, show?: 
         else if ( vKind == 7 ) totalEmissiveRadiance += vec3( 1.0, 0.56, 0.12 ) * ( 0.35 + 0.65 * key + edge ) * vLit.z;
         else if ( vLit.x < 0.5 ) totalEmissiveRadiance += vec3( 0.62, 0.9, 1.0 ) * vLit.z;
         else totalEmissiveRadiance += ( vLit.x < 1.5 ? vec3( 1.0, 0.04, 0.02 ) : vLit.x < 2.5 ? vec3( 1.0, 0.5, 0.03 ) : vec3( 0.05, 1.0, 0.3 ) ) * vLit.z * ( abs( floor( mod( uTime / 5.0, 3.0 ) ) - vLit.x + 1.0 ) < 0.5 ? 1.0 : 0.07 ); // traffic lights: one of the three is on
+        float awake = flooded( vSpot, vAt.y ); if ( awake < 1.0 ) totalEmissiveRadiance = mix( diffuseColor.rgb * ( cool * 1.2 + vec3( 0.03, 0.035, 0.06 ) ), totalEmissiveRadiance, awake ); // nobody has brought the light back yet
       }`);
   };
   mat.customProgramCacheKey = () => `landmarks-${!!show}`;

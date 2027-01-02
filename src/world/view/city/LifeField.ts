@@ -52,6 +52,8 @@ export class LifeField {
     // what is still on its way starts from where it is in the middle
     r.from = now ? levels : Object.fromEntries(CATS.map((c) => [c, this.wave(r, c, r.d.r * 0.5)])) as Record<Cat, number>; r.to = levels; r.t = now ? Infinity : 0; this.paint(r); return fresh;
   }
+  /** Which places of a district are done in the round that is on, in their order; all of them when one has just come to its end. */
+  ticks(id: string): boolean[] { const n = this.runs.find((k) => k.d.id === id)?.spots.map((s) => s.n) ?? [], least = Math.min(...n), even = n.every((k) => k === least); return n.map((k) => k > least || (even && k > 0)); }
   levels(id: string): Levels { return this.runs.find((k) => k.d.id === id)?.to ?? ALIVE; }
   /** Whether a change is still running. */
   moving(id: string): boolean { const r = this.runs.find((k) => k.d.id === id); return !!r && (r.t < Infinity || r.spots.some((s) => s.t < Infinity)); }
@@ -145,15 +147,21 @@ export const LIFE_GLSL = /* glsl */`
 uniform sampler2D uLife;
 vec4 lifeAt( vec2 p ) { return texture2D( uLife, ( p - vec2( ${AREA.x0.toFixed(1)}, ${AREA.z0.toFixed(1)} ) ) / vec2( ${(W * CELL).toFixed(1)}, ${(H * CELL).toFixed(1)} ) ); }
 float luckAt( vec2 p ) { p = floor( p + 0.5 ); return fract( fract( p.x * 0.7548777 ) + fract( p.y * 0.5698403 ) ); }
-float woken( float level, float luck ) { return smoothstep( 0.0, 0.25, level - luck * 0.75 ); }`;
-/** Each district has its own light. `signalAt`: 1 in one whose light is that of a signal, `signalHue`: red at 0, amber at 1, green from 2 on. */
+float woken( float level, float luck ) { return smoothstep( 0.0, 0.25, level - luck * 0.75 ); }
+/** How much of its floodlight a large house has at a place, so many metres above the ground: it climbs up the walls. */
+float flooded( vec2 p, float high ) { return smoothstep( 0.0, 0.5, lifeAt( p ).r * 1.5 - clamp( high, 0.0, 60.0 ) / 75.0 ); }`;
+const FACES = [undefined, 'ampel', 'akte'] as const;
+/** Each district has its own light. `faceAt`: 1 in one whose light is that of a signal, 2 where it is that of a form, 0 in the others. `faceHue`: red at 0, amber at 1, green from 2 on; or red of a stamp, white of paper, blue of ink. */
 export const FACE_GLSL = /* glsl */`
-float signalAt( vec2 p ) { return ${DISTRICTS.filter((d) => d.face === 'ampel').map((d) => `step( distance( p, vec2( ${d.x.toFixed(1)}, ${d.z.toFixed(1)} ) ), ${d.r.toFixed(1)} )`).join(' + ') || '0.0'}; }
-vec3 signalHue( float k ) { return mix( mix( vec3( 1.7, 0.1, 0.05 ), vec3( 1.6, 0.78, 0.06 ), smoothstep( 0.25, 0.75, k ) ), vec3( 0.12, 1.5, 0.42 ), smoothstep( 1.25, 1.75, k ) ); }`;
+float faceAt( vec2 p ) { return ${DISTRICTS.filter((d) => d.face).map((d) => `${FACES.indexOf(d.face)}.0 * step( distance( p, vec2( ${d.x.toFixed(1)}, ${d.z.toFixed(1)} ) ), ${d.r.toFixed(1)} )`).join(' + ') || '0.0'}; }
+vec3 faceHue( float face, float k ) {
+  bool form = face > 1.5; vec3 a = form ? vec3( 1.7, 0.1, 0.2 ) : vec3( 1.7, 0.1, 0.05 ), b = form ? vec3( 1.2, 1.15, 1.0 ) : vec3( 1.6, 0.78, 0.06 ), c = form ? vec3( 0.16, 0.5, 1.9 ) : vec3( 0.12, 1.5, 0.42 );
+  return mix( mix( a, b, smoothstep( 0.25, 0.75, k ) ), c, smoothstep( 1.25, 1.75, k ) );
+}`;
 /** The light that runs over the ground and up the walls while a place wakes up. Needs the uniform `uWake`. */
 export const WAKE_GLSL = /* glsl */`
 uniform vec4 uWake; ${FACE_GLSL}
-vec3 wakeHue( vec2 p ) { if ( signalAt( uWake.xy ) > 0.5 ) return signalHue( ( uWake.z - distance( p, uWake.xy ) / ${PACE.toFixed(1)} ) * 0.8 ); return mix( vec3( 0.1, 0.85, 1.3 ), vec3( 1.5, 0.75, 0.2 ), 0.5 + 0.5 * sin( atan( p.y - uWake.y, p.x - uWake.x ) * 3.0 + uWake.z * 0.7 ) ); }
+vec3 wakeHue( vec2 p ) { float face = faceAt( uWake.xy ); if ( face > 0.5 ) return faceHue( face, ( uWake.z - distance( p, uWake.xy ) / ${PACE.toFixed(1)} ) * 0.8 ); return mix( vec3( 0.1, 0.85, 1.3 ), vec3( 1.5, 0.75, 0.2 ), 0.5 + 0.5 * sin( atan( p.y - uWake.y, p.x - uWake.x ) * 3.0 + uWake.z * 0.7 ) ); }
 vec3 wakeFloor( vec2 p ) {
   if ( uWake.w <= 0.0 ) return vec3( 0.0 );
   float d = distance( p, uWake.xy ), u = uWake.z - d / ${PACE.toFixed(1)}; if ( u < 0.0 || d > uWake.w ) return vec3( 0.0 );

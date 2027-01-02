@@ -2,6 +2,7 @@ import { type CanvasTexture, MeshStandardMaterial } from 'three';
 import type { Disposer } from '@/game/arenas/kit';
 import { DOME } from '../../city/dome';
 import { type Festival, festivalLight } from './LandmarksFestival';
+import { LIFE_GLSL, uLife } from './LifeField';
 import { AROUND_GLSL, type Shared, uStill } from './shared';
 import { SKY_GLSL } from './SkyDome';
 
@@ -34,11 +35,11 @@ vec3 room( vec2 at, vec2 size, vec3 way, float own, float light ) {
 export function parliamentLook(d: Disposer, s: Shared, map: CanvasTexture, festival: Festival): MeshStandardMaterial {
   const mat = d.add(new MeshStandardMaterial({ map, roughness: 0.8 })), city = s.q.detail && !!s.around;
   mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime: s.uniforms.uTime, uNow: festival.house, uFest: festival.on, uStill });
+    Object.assign(sh.uniforms, { uTime: s.uniforms.uTime, uNow: festival.house, uFest: festival.on, uStill, uLife });
     if (city) { const { uNow, ...rest } = s.around as Record<string, { value: unknown }>; Object.assign(sh.uniforms, rest, { uTown: uNow }); }
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aLook; flat varying int vKind; varying vec3 vLit, vAt, vOut, vWay, vSpot;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKind = int( aLook.x + 0.5 ); vLit = aLook.yzw; vAt = position; vOut = normal; vSpot = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vWay = ( vec4( vSpot - cameraPosition, 0.0 ) * modelMatrix ).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nflat varying int vKind; varying vec3 vLit, vAt, vOut, vSpot; uniform float uTime; float high = 0.0;\n${COLORS}\n${SKY_GLSL}\n${city ? AROUND_GLSL.replace(/\buNow\b/g, 'uTown') : ''}\n${ROOM}`)
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nflat varying int vKind; varying vec3 vLit, vAt, vOut, vSpot; uniform float uTime; float high = 0.0;\n${COLORS}\n${SKY_GLSL}\n${LIFE_GLSL}\n${city ? AROUND_GLSL.replace(/\buNow\b/g, 'uTown') : ''}\n${ROOM}`)
       .replace('#include <uv_pars_fragment>', `#include <uv_pars_fragment>\n${festivalLight(true)}`)
       .replace('#include <map_fragment>', `
         float worn = texture2D( map, vMapUv * 0.12 ).r, grain = texture2D( map, vMapUv * 0.55 ).r, runs = texture2D( map, vMapUv * vec2( 0.31, 0.021 ) ).r; float near = 1.0 - smoothstep( 0.02, 0.11, length( fwidth( vMapUv ) ) ); bool upright = abs( vOut.y ) < 0.5, mineral = vKind < 3 || vKind == 7 || vKind > 8;
@@ -95,6 +96,8 @@ export function parliamentLook(d: Disposer, s: Shared, map: CanvasTexture, festi
           #endif
           totalEmissiveRadiance += mix( c, vec3( 0.03, 0.032, 0.035 ) + vec3( 0.12, 0.08, 0.045 ) * vLit.z, steel * 0.92 );
         }
+        // where nobody has brought the light back there is only the night on it, and its windows are black glass
+        float awake = flooded( vec2( min( vSpot.x, -200.0 ), vSpot.z ), vAt.y ) /* its back stands beyond the district */; if ( awake < 1.0 ) totalEmissiveRadiance = mix( vKind == 5 || vKind == 3 || vKind == 4 ? skyAt( k ) * ( 0.05 + 0.6 * edge ) : mineral ? diffuseColor.rgb * ( cool * 0.8 + vec3( 0.03, 0.035, 0.06 ) ) : vec3( 0.0 ), totalEmissiveRadiance, awake );
       }`);
   };
   mat.customProgramCacheKey = () => `landmarks-parliament-${city}`;

@@ -5,12 +5,18 @@ import { serve } from './economy.kit';
 import { put, SLOW, undrawn, worldLive } from './helpers';
 
 const PLACES = DISTRICTS as Record<string, { spots: Record<string, [string, number, number]> }>;
-/** What is to be done at Potsdamer Platz, the signal tower last. */
-const ACTS = {
+/** What is to be done in the districts after the first one, the signal tower and the form last; and a place inside of each. */
+const LATER = {
+  potsdamer: { name: 'Potsdamer Platz', at: [-150, 1040], acts: {
   sparlaterne: 'Sparauflage entfernen', aggregat: 'Auf Netzstrom umstellen', ausverkauf: 'Schaufenster umdekorieren', zeltdach: 'Dachlicht freischalten',
   rasen: 'Rasensprenger genehmigen', schraege: 'Schieflage gießen', imbiss: 'Grill anheizen', wahlsaeule: 'Plakat abziehen',
   rolltreppe: 'Rolltreppe starten', geldbrunnen: 'Mittel freigeben', sparpaket: 'Sparpaket aufschnüren', brummbaer: 'Bären wecken',
   durchsage: 'Ansage einspielen', ampelturm: 'Koalition neu verhandeln',
+  } },
+  regierung: { name: 'Regierungsviertel', at: [-385, 34], acts: {
+  notleuchte: 'Leuchtmittel bewilligen', machtwort: 'Machtwort anschließen', glaskuppel: 'Transparenz einschalten', buero: 'Überstunden anordnen', grasnarbe: 'Gras wachsen lassen', zwangbaum: 'Zwang lockern',
+  kaffee: 'Kaffee aufwärmen', schlange: 'Nummern ausgeben', kanzlerbahn: 'Strecke freigeben', schranke: 'Schranke öffnen', teppich: 'Teppich ausrollen', mikrofon: 'Mikrofon öffnen', glocke: 'Glocke stimmen', feld7: 'Feld 7 ausfüllen',
+  } },
 };
 const D = 'alexanderplatz', BOX = { x: 2318, z: -227 };
 let server: Awaited<ReturnType<typeof serve>>;
@@ -45,7 +51,7 @@ test('Alexanderplatz: what somebody repairs is light for them from then on, with
   await page.getByTestId('life-chip').click(); await expect(own(page).getByTestId('life-count')).toHaveText('2/14'); await expect(page.locator('[data-spot=kasten]')).toHaveAttribute('data-done', 'true'); await expect(page.locator('[data-spot=fassade]')).not.toHaveAttribute('data-done');
   const all = everybody(page); await expect(all).toContainText('Dein Beitrag: 4 Punkte. Heute 4 von 60.'); await expect(all.locator('[data-cat=natur]')).toHaveAttribute('data-percent', '50'); await expect(own(page).locator('[data-cat=natur]')).toHaveAttribute('data-percent', '0');
   await page.keyboard.press('Escape'); await expect(page.getByTestId('office')).toHaveCount(0);
-  await page.keyboard.press('KeyP'); const part = page.locator('.map-part', { hasText: 'Alexanderplatz' }); await expect(part).toContainText('2/14'); await expect(page.locator('.map-mend')).toHaveCount(12 + 14); await expect(page.locator('.map-lit')).toHaveCount(2);
+  await page.keyboard.press('KeyP'); const part = page.locator('.map-part', { hasText: 'Alexanderplatz' }); await expect(part).toContainText('2/14'); await expect(page.locator('.map-mend')).toHaveCount(12 + 2 * 14); await expect(page.locator('.map-lit')).toHaveCount(2);
   // at no zoom does a sign, a face or what is broken lie on another one: their middles are apart by what both of them take
   for (let i = 0; i < 4; i++) {
     await expect.poll(() => page.evaluate(() => {
@@ -106,15 +112,15 @@ test('Alexanderplatz: whoever only walks by brings the light as well, and it sta
   await page.reload(); await worldLive(page); expect(await share()).toBeGreaterThan(0); expect(await near(page, 2420, -236)).toBe(1); await page.getByTestId('life-chip').click(); await expect(own(page).getByTestId('life-walked')).not.toHaveText('0 % erkundet');
 });
 
-test('Potsdamer Platz: whoever has the Alexanderplatz lit keeps it, and the second district wakes up with its own light and its own reward', async ({ page }) => {
-  test.slow(); const P = 'potsdamer', anna = await server.join('Anna'), errors = await server.lead(page, anna), had = await anna.credits();
+for (const [P, { name, at, acts }] of Object.entries(LATER)) test(`${name}: whoever has the Alexanderplatz lit keeps it, and this district wakes up with its own light and its own reward`, async ({ page }) => {
+  test.slow(); const anna = await server.join('Anna'), errors = await server.lead(page, anna), had = await anna.credits();
   // a save from before there was a second district
   await page.addInitScript((lit) => { const k = 'political-kombat/guide/1', s = JSON.parse(localStorage.getItem(k) ?? '{}') as { light?: Record<string, number> }; if (!s.light || !Object.keys(s.light).length) localStorage.setItem(k, JSON.stringify({ ...s, light: lit })); }, Object.fromEntries(Object.keys(PLACES[D].spots).map((id) => [`${D}:${id}`, 1])));
-  await berlin(page); await undrawn(page); expect(await levels(page)).toMatchObject({ strom: 1, haus: 1, klang: 1 }); await put(page, -150, 1040, 0); await chip(page, 0); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-round', '1');
-  for (const [i, [spot, act]] of Object.entries(ACTS).entries()) {
+  await berlin(page); await undrawn(page); expect(await levels(page)).toMatchObject({ strom: 1, haus: 1, klang: 1 }); await put(page, at[0], at[1], 0); await chip(page, 0); await expect(page.getByTestId('life-chip')).toHaveAttribute('data-round', '1');
+  for (const [i, [spot, act]] of Object.entries(acts).entries()) {
     const [, x, z] = PLACES[P].spots[spot]; await mend(page, x, z, act); await chip(page, i + 1); await expect.poll(async () => ((await anna.get('/life')).districts as { id: string; own: string[] }[]).find((d) => d.id === P)!.own.length, { timeout: 20_000 }).toBe(i + 1);
   }
-  await expect(page.getByTestId('unlocks').filter({ hasText: 'Potsdamer Platz leuchtet wieder' })).toBeVisible({ timeout: 60_000 * SLOW }); await expect.poll(() => anna.credits(), { timeout: 60_000 * SLOW }).toBe(had + 100);
+  await expect(page.getByTestId('unlocks').filter({ hasText: `${name} leuchtet wieder` })).toBeVisible({ timeout: 60_000 * SLOW }); await expect.poll(() => anna.credits(), { timeout: 60_000 * SLOW }).toBe(had + 100);
   await page.getByTestId('life-chip').click({ timeout: 60_000 * SLOW }); for (const d of [D, P]) await expect(own(page, d).getByTestId('life-count')).toHaveText('14/14'); await expect(page.getByTestId('life-all').locator(`[data-district=${P}]`)).toContainText('Dein Beitrag');
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { blocks, FOUNTAIN_Y } from './fountain';
-import { CLOCK, ROUND_ONES, SIGNAL_TOWER, SITE, SITES } from './life';
+import { CLOCK, FORM, ROUND_ONES, SIGNAL_TOWER, SITE, SITES } from './life';
 import { CLOCK_Y, DRUM } from './worldClock';
 import { EGGS } from '../guide/eggs';
 import { PILLAR, PILLARS, railAt, STATIONS } from './hochbahn';
@@ -13,7 +13,7 @@ import { roofBlocks } from './parliament';
 import { DECK, ON_DECK, OUTLINE, type Roof, ROOFS } from './roofs';
 import { STALLS } from './stalls';
 export { STILL, toStill } from './format';
-export { SIGNAL_TOWER };
+export { FORM, SIGNAL_TOWER };
 
 /** A model of our own: its middle, and where its front looks to (a quarter turn is +x). Its own x runs along the front, its z out of it. */
 export interface Place { x: number; z: number; turn: number }
@@ -114,6 +114,10 @@ const SOLIDS: Solid[] = BOARDS.map((b) => box(b, BOARD.w, BOARD.d, 0, 0, Y - 2, 
   for (const s of SITES) { const [w, d, h] = SITE[s.kind]; if (s.kind === 'fountain') SOLIDS.push(...blocks().map((b) => shape(s, b.corners, FOUNTAIN_Y + b.base, FOUNTAIN_Y + b.top, b.thin))); else SOLIDS.push(ROUND_ONES.includes(s.kind) ? post(s, w, 0, 0, SQUARE - 2, SQUARE + h) : box(s, w, d, 0, 0, SQUARE - 2, SQUARE + h)); }
   SOLIDS.push(post({ ...CLOCK, turn: 0 }, DRUM.r, 0, 0, CLOCK_Y + DRUM.hub, CLOCK_Y + DRUM.top)); // whoever comes from above lands on the drum
   SOLIDS.push(post(SIGNAL_TOWER, 1.75, 0, 0, -1, 11));
+  { // the form: three steps that one can go up, its foot and the board, and the pen beside it; the lawn there is 0.63 high
+    const y = 0.63; for (const [w, d, h] of [[6.5, 2.9, 0.28], [5.95, 2.35, 0.56], [5.4, 1.8, 0.84], [5.12, 0.95, 1.96], [4.65, 0.34, 14.4]]) SOLIDS.push(box(FORM, w, d, 0, 0, -1, y + h));
+    for (const [r, h] of [[1.12, 0.36], [0.92, 0.84]]) SOLIDS.push(post(FORM, r, 7.35, 0.75, -1, y + h)); SOLIDS.push(post(FORM, 0.5, 7.1, 0.75, -1, y + 8.6));
+  }
   for (const b of rocketBlocks()) SOLIDS.push(shape({ ...AXIS, turn: 0 }, b.corners, b.base, b.top));
   for (const e of EGGS) if (e.body) SOLIDS.push(box(e, e.body[0], e.body[1], 0, 0, Y - 4, Y + 2.6));
   for (const { door: { x, y, z } } of STATIONS) SOLIDS.push(post({ x, z, turn: 0 }, 0.12, 0, 0, y - 1, y + 3.5));

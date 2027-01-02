@@ -1,7 +1,7 @@
 import { AdditiveBlending, BufferAttribute, BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Mesh, PlaneGeometry, Points, ShaderMaterial, TorusGeometry, Vector3, Vector4 } from 'three';
 import { canvasTexture, Disposer } from '@/game/arenas/kit';
 import { Rng } from '@/utils/random';
-import { type Cat, CLOCK, type District, DISTRICTS, SCAFFOLD, SIGNAL_TOWER, type SiteKind, SITES } from '../../city/life';
+import { type Cat, CLOCK, type District, DISTRICTS, FORM, SCAFFOLD, SIGNAL_TOWER, type SiteKind, SITES } from '../../city/life';
 import { CELLS, CHUNK, type Chunk, chunkOf, type Solid } from '../../core/chunk';
 import { write } from '../EggKit';
 import { CodeTrail } from './CodeTrail';
@@ -79,6 +79,9 @@ function things(): Thing[] {
   // Potsdamer Platz: barriers around the signal tower with a light on it, and the emergency power that was only meant for a while
   for (let i = 0; i < 7; i++) { const a = ((i + 0.2) / 7) * Math.PI * 2; out.push({ x: SIGNAL_TOWER.x + Math.sin(a) * 3.05, z: SIGNAL_TOWER.z + Math.cos(a) * 3.05, turn: a, cat: 'bahn', from: -1, to: 0.3 + i * 0.03, parts: [], solid: [1.1, 0.12, 1.15], yard: i % 2 ? 'fence' : 'fenceDark' }); }
   out.push({ x: -131.2, z: 1034.4, turn: -2.4, cat: 'bahn', from: -1, to: 0.75, parts: [], solid: [1.5, 1, 1.8], yard: 'light' }, { x: -217.2, z: 899.6, turn: 1.5, cat: 'strom', from: -1, to: 0.75, parts: [], solid: [1.5, 1, 1.8], yard: 'store' });
+  // the government: barriers in front of the form, and lights that wait for their permit
+  for (let i = 0; i < 7; i++) out.push({ x: FORM.x + 4.3, z: FORM.z + (i - 3) * 2.3, turn: FORM.turn, cat: 'platz', from: -1, to: 0.3 + i * 0.03, parts: [], solid: [1.1, 0.12, 1.15], yard: i % 2 ? 'fence' : 'fenceDark' });
+  for (const [x, z, turn, cat, yard] of [[-416.5, 42, -2.2, 'platz', 'light'], [-265.5, 6.5, 0.7, 'strom', 'light'], [-575.5, -121, 1.1, 'strom', 'store'], [-551, -157, 0.4, 'platz', 'mortar']] as const) out.push({ x, z, turn, cat, from: -1, to: 0.75, parts: [], solid: [1.5, 1, 1.8], yard });
   return out;
 }
 
@@ -152,7 +155,7 @@ export class Revival implements Layer {
         float r = min( 3.0, uFar * 0.2 ) + sqrt( aOwn.x ) * uFar, a = aOwn.y * 6.2832, high = uFar < 10.0 ? 0.35 : 1.0, t = ( uFrom.w - r / 34.0 - aOwn.w * 0.5 ) / ( 1.6 + 1.8 * aOwn.z );
         vec3 p = uFrom.xyz + vec3( cos( a + t * 0.4 ) * r, 0.2 + t * ( 3.0 + 9.0 * aOwn.z ) * high, sin( a + t * 0.4 ) * r ); bool there = t > 0.0 && t < 1.0;
         vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = there ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 ); gl_PointSize = clamp( 170.0 / - mv.z, 2.0, 22.0 ) * ( 0.4 + 0.6 * high ) * step( aOwn.x, high * high + 0.1 );
-        vC = ( aOwn.w < 0.6 ? vec3( 1.6, 0.85, 0.22 ) : aOwn.w < 0.85 ? vec3( 0.15, 1.1, 1.5 ) : vec3( 1.5, 0.2, 0.8 ) ); if ( signalAt( uFrom.xz ) > 0.5 ) vC = signalHue( aOwn.w * 2.0 + t ); vC *= sin( clamp( t, 0.0, 1.0 ) * 3.1416 );
+        vC = ( aOwn.w < 0.6 ? vec3( 1.6, 0.85, 0.22 ) : aOwn.w < 0.85 ? vec3( 0.15, 1.1, 1.5 ) : vec3( 1.5, 0.2, 0.8 ) ); float face = faceAt( uFrom.xz ); if ( face > 0.5 ) vC = faceHue( face, aOwn.w * 2.0 + t ); vC *= sin( clamp( t, 0.0, 1.0 ) * 3.1416 );
       }` })));
     const comets = new Points(dots(COMETS, new Rng(13)), d.add(new ShaderMaterial({ ...light, uniforms: { uWake, uFrom: this.burst, uEnds: this.ends }, fragmentShader, vertexShader: /* glsl */`
       attribute vec4 aOwn; uniform vec4 uWake, uFrom, uEnds[ ${ENDS} ]; varying vec3 vC; ${FACE_GLSL}
@@ -161,7 +164,7 @@ export class Revival implements Layer {
         float n = floor( aOwn.x * ${ENDS}.0 ), turn = floor( aOwn.y * 3.0 ), tail = aOwn.z * aOwn.z; vec4 to = uEnds[ int( n ) ]; vec2 way = to.xz - uFrom.xz; float l = max( 0.1, length( way ) ), s = ( uWake.z - turn * 2.2 ) * ${PACE.toFixed(1)} - tail * 5.0, k = clamp( s / l, 0.0, 1.0 );
         vec3 p = vec3( mix( uFrom.xz, to.xz, k ), 0.0 ).xzy; p.xz += vec2( - way.y, way.x ) / l * sin( k * 3.1416 ) * l * 0.16 * sin( n * 2.4 + turn ); p.y = mix( uFrom.y, to.y, k ) + 0.25 + clamp( s - l, 0.0, to.w ); p += ( fract( aOwn.yzw * 37.0 ) - 0.5 ) * 0.22 * tail;
         bool there = uWake.w > 0.0 && to.w > 0.0 && s > 0.0 && s < l + to.w; vec4 mv = modelViewMatrix * vec4( p, 1.0 ); gl_Position = there ? projectionMatrix * mv : vec4( 0.0, 0.0, 2.0, 1.0 );
-        gl_PointSize = clamp( mix( 190.0, 60.0, tail ) / - mv.z, 1.5, 26.0 ); vC = ( mod( n + turn, 3.0 ) < 1.0 ? vec3( 0.15, 1.0, 1.5 ) : vec3( 1.7, 0.85, 0.22 ) ); if ( signalAt( uFrom.xz ) > 0.5 ) vC = signalHue( turn ); vC *= ( 1.0 - tail ) * ( 1.0 - tail );
+        gl_PointSize = clamp( mix( 190.0, 60.0, tail ) / - mv.z, 1.5, 26.0 ); vC = ( mod( n + turn, 3.0 ) < 1.0 ? vec3( 0.15, 1.0, 1.5 ) : vec3( 1.7, 0.85, 0.22 ) ); float face = faceAt( uFrom.xz ); if ( face > 0.5 ) vC = faceHue( face, turn ); vC *= ( 1.0 - tail ) * ( 1.0 - tail );
       }` })));
     this.parts = [solid, sparks, comets]; for (const p of this.parts) { p.frustumCulled = false; p.visible = false; p.matrixAutoUpdate = false; s.world.add(p); } sparks.renderOrder = comets.renderOrder = 12;
   }
@@ -176,8 +179,8 @@ export class Revival implements Layer {
   show(id: string): void { this.shows.begin(id); }
   /** Beams over the heart of a district. */
   shine(id: string, seconds: number, all: boolean): void { const p = DISTRICTS.find((e) => e.id === id)?.heart; if (p) this.fx.shine(this.foot(p), seconds, all); }
-  /** A district with a signal shows that its quarrel is over: red and amber over its heart, green after so many seconds. */
-  agree({ heart, face }: District, seconds: number): void { if (face === 'ampel') this.sky.begin(this.foot(heart), seconds); }
+  /** A district with a light of its own shows everybody that it is over: a signal that turns green over its heart after so many seconds, or a form that is stamped then. */
+  agree({ heart, face }: District, seconds: number): void { if (face) this.sky.begin(face, this.foot(heart), seconds); }
   /** And then the pattern runs from there over all of it. */
   flood({ heart }: District): void { const { x, y, z } = this.foot(heart); this.trail.touch(x, y, z, 240, 38); }
   /** What stays over the heart of a district that has been brought back so many times. */

@@ -111,14 +111,14 @@ export class Wakening {
       attribute float aN; uniform vec3 uAt; uniform float uTime, uStill; varying float vOf; ${FACING}${FACE_GLSL}
       mat3 lean( float turn, float tilt ) { float c = cos( turn ), s = sin( turn ), a = cos( tilt ), b = sin( tilt ); return mat3( c, 0.0, - s, 0.0, 1.0, 0.0, s, 0.0, c ) * mat3( 1.0, 0.0, 0.0, 0.0, a, b, 0.0, - b, a ); }
       void main() {
-        // they stand around the square and swing against each other; the one in the middle comes out of the top of the signal tower
-        vOf = aN; if ( aN > ${BEAMS}.0 - 0.5 ) { show( uAt + position + vec3( 0.0, signalAt( uAt.xz ) * 9.5, 0.0 ), normal ); return; }
+        // they stand around the square and swing against each other; the one in the middle comes out of the top of what stands there
+        vOf = aN; if ( aN > ${BEAMS}.0 - 0.5 ) { show( uAt + position + vec3( 0.0, min( 14.0, faceAt( uAt.xz ) * 9.5 ), 0.0 ), normal ); return; }
         float a = aN / ${BEAMS}.0 * 6.2832, t = uTime * ( 1.0 - 0.9 * uStill ); mat3 m = lean( a + 1.1 * sin( t * 0.7 + aN * 1.3 ), 0.42 * sin( t * 0.9 + aN * 2.1 ) - 0.12 ); show( uAt + vec3( cos( a ), 0.0, sin( a ) ) * 38.0 + m * position, m * normal );
       }`, fragmentShader: /* glsl */`
       uniform vec3 uAt; uniform float uStrong, uAll, uMany, uTime; varying float vOf; ${EDGE}${FACE_GLSL}
       void main() {
         // whoever stands in it still sees the square
-        float f = facing(), up = 1.0 - vUv.y, n = mod( vOf, 3.0 ); bool mid = vOf > ${BEAMS}.0 - 0.5; vec3 c = mid ? mix( vec3( 1.5, 1.1, 0.5 ), vec3( 0.4, 1.0, 1.6 ), vUv.y ) : n < 1.0 ? vec3( 0.2, 0.9, 1.5 ) : n < 2.0 ? vec3( 1.5, 0.8, 0.25 ) : vec3( 1.4, 0.25, 0.8 ); if ( signalAt( uAt.xz ) > 0.5 ) c = mid ? signalHue( 2.0 ) : signalHue( n );
+        float f = facing(), up = 1.0 - vUv.y, n = mod( vOf, 3.0 ); bool mid = vOf > ${BEAMS}.0 - 0.5; vec3 c = mid ? mix( vec3( 1.5, 1.1, 0.5 ), vec3( 0.4, 1.0, 1.6 ), vUv.y ) : n < 1.0 ? vec3( 0.2, 0.9, 1.5 ) : n < 2.0 ? vec3( 1.5, 0.8, 0.25 ) : vec3( 1.4, 0.25, 0.8 ); float face = faceAt( uAt.xz ); if ( face > 0.5 ) c = faceHue( face, mid ? 2.0 : n );
         gl_FragColor = vec4( c * pow( max( 0.0, f ), 2.0 ) * ( mid ? uAll * up * ( 0.55 + 0.45 * smoothstep( 0.6, 1.0, fract( vUv.y * 9.0 - uTime * 0.5 ) ) ) : 0.4 * up * up * clamp( uMany - vOf, 0.0, 1.0 ) ) * uStrong * smoothstep( 4.0, 16.0, length( vV ) ), 1.0 );
       }` }))));
   }

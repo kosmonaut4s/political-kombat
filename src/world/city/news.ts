@@ -12,6 +12,10 @@ export const NEWS: readonly News[] = [
       'Am Spreebogen steht ein Raumhafen mit einem 42 Meter hohen Startturm. Am Startpult übernimmst Du die Baustelle und baust die Rakete in fünf Schritten. Was noch fehlt, siehst Du als Hologramm.',
       'Zum Fliegen brauchst Du Raumanzug, Helm und Sauerstoff. Sie liegen in der Stadt, andere Teile gibt es für Aufträge, Straßenkämpfe und einen Sieg in der Arena.',
       'Der Flug führt zur Lobby-Insel oder nach Litauen in PixelMine und zurück. In der Mitte zerfällt die Rakete in Würfel, oder die Würfel werden zur echten Rakete.',
+      'Das Regierungsviertel ist das dritte Viertel, das auf sein Licht wartet. Reichstag, Glaskuppel und Kanzleramt stehen im Dunkeln, bis Du hindurchläufst und die vierzehn Stellen reparierst. Dann steigt das Licht an den Mauern hoch.',
+      'Auf der Wiese steht das Denkmal des unbekannten Formulars: ein Klemmbrett aus Messing, so hoch wie ein Haus. Jede Reparatur hakt dort ein Feld ab, mit Licht gezeichnet.',
+      'Sind alle vierzehn Felder voll, erscheint das Formular riesengroß am Himmel, und ein Stempel aus Licht kracht darauf. Danach regnet es Konfetti aus Licht.',
+      'Lichterketten und Warnlampen auf den Dächern gehen jetzt in jedem dunklen Viertel mit aus und mit dem Licht wieder an.',
       'Nasse Hauswände spiegeln jetzt: Leuchtschilder, Lampen und Schaufenster von gegenüber liegen als Glanz auf Putz, Ziegeln und Steinplatten, am stärksten, wenn Du an der Wand entlangschaust. Regen läuft in dunklen Spuren herunter. Das Spiegelbild gibt es auf HOCH und ULTRA, auf MITTEL glänzt die Wand ohne Bild.',
       'Das Band über den Läden ist jetzt schwarzes Glas. Unter den Balkonen siehst Du Beton mit Lampen darin statt einer einfarbigen Fläche.',
       'Der Brunnen der Völkerfreundschaft am Alexanderplatz rauscht und plätschert. Je näher Du kommst, desto lauter wird er. Solange er kaputt ist, bleibt er still: Bring ihm zuerst das Licht zurück.',
@@ -21,6 +25,7 @@ export const NEWS: readonly News[] = [
     ],
     places: [
       { id: 'raumhafen', x: -428, z: -302, heading: 3.14, title: 'Raumhafen Berlin-Mitte', text: 'Übernimm am Startpult die Baustelle. Steht die Rakete als Hologramm auf dem Turm? Als Admin baust Du sie im Admin Center sofort fertig.' },
+      { id: 'formular', x: -385, z: 32, heading: -1.57, title: 'Das Formular am Reichstag', text: 'Repariere eine der vierzehn Stellen und komm zurück. Hakt das Denkmal sie ab? Sind Reichstag und Kanzleramt am Anfang wirklich dunkel?' },
       { id: 'nasse-haeuser', x: 2444, z: 881, heading: 2.63, title: 'Nasse Wände', text: 'Stell Dich nah an eine Hauswand und schau an ihr entlang die Straße hinunter. Siehst Du die Lichter von gegenüber im Glanz? Schau dann hoch zu den Balkonen.' },
       { id: 'klang-brunnen', x: 2387, z: -259, heading: -1.57, title: 'Brunnen hören', text: 'Geh auf den Brunnen zu und wieder weg. Wird das Wasser lauter und leiser? Bleibt es still, ist er noch nicht repariert.' },
       { id: 'klang-gras', x: -34, z: 328, heading: 1.57, title: 'Schritte auf Gras', text: 'Lauf geradeaus vom Weg auf die Wiese. Hörst Du, wie die Schritte weich werden?' },

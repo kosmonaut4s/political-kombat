@@ -30,11 +30,13 @@ export const PREVIEW: readonly Levels[] = [
 interface Place { x: number; z: number; turn: number }
 /** Something broken that somebody can repair there. `body`: what is done, `done`: what it has brought. */
 export interface Spot { id: string; cat: Cat; x: number; z: number; title: string; act: string; done: string }
-export interface District { id: string; name: string; /** what is wrong with it */ why: string; x: number; z: number; r: number; /** the last metres of `r`, over which the dark thins out */ soft: number; heart: Place; /** its light is that of a signal: red first, then amber, then green */ face?: 'ampel'; spots: readonly Spot[]; /** famous places that get their light show back once somebody comes there: how far from the middle its beams stand, and in which light */ shows: readonly Show[] }
-export interface Show { id: string; title: string; x: number; z: number; r: number; hue: 'cyan' | 'gold' | 'pink' | 'green' | /** red, amber and green in turn */ 'ampel' }
+export interface District { id: string; name: string; /** what is wrong with it */ why: string; x: number; z: number; r: number; /** the last metres of `r`, over which the dark thins out */ soft: number; /** a memorial at its edge that is left in peace, besides those in STILL */ calm?: { x: number; z: number; r: number }; heart: Place; /** its light is that of a signal: red first, then amber, then green; or that of a form: red of a stamp, white of paper, blue of ink */ face?: 'ampel' | 'akte'; spots: readonly Spot[]; /** famous places that get their light show back once somebody comes there: how far from the middle its beams stand, and in which light */ shows: readonly Show[] }
+export interface Show { id: string; title: string; x: number; z: number; r: number; hue: 'cyan' | 'gold' | 'pink' | 'green' | /** red, amber and green in turn */ 'ampel' | /** as white as paper */ 'akte' }
 
 /** The first traffic lights of Berlin, a tower with five corners. The data have its body, not its looks. */
 export const SIGNAL_TOWER: Place = { x: -138.65, z: 1026.7, turn: 0.1 };
+/** The monument to the unknown form on the lawn before the parliament. Nobody has ever filled it in. */
+export const FORM: Place = { x: -425, z: 32, turn: Math.PI / 2 };
 /** The World Clock and the fountain, where both really are. */
 export const CLOCK: Place = { x: 2348, z: -190, turn: 0 }, FOUNTAIN: Place = { x: 2371, z: -259, turn: 0 };
 
@@ -98,11 +100,34 @@ export const DISTRICTS: readonly District[] = [{
     { id: 'ampelturm', title: 'Die erste Ampel Berlins', x: SIGNAL_TOWER.x, z: SIGNAL_TOWER.z, r: 9, hue: 'ampel' }, { id: 'zeltdach', title: 'Forum unterm Zeltdach', x: -392, z: 998, r: 14, hue: 'cyan' }, { id: 'lichtbrunnen', title: 'Lichtbrunnen am Leipziger Platz', x: -43, z: 1072, r: 15, hue: 'gold' },
     { id: 'sparpaket', title: 'Das Sparpaket', x: -32, z: 1005, r: 9, hue: 'green' }, { id: 'hologramm', title: 'Der Bär von Berlin', x: -198, z: 1085, r: 12, hue: 'pink' },
   ],
+}, {
+  id: 'regierung', name: 'Regierungsviertel', why: 'Für Licht im Regierungsviertel gibt es ein Formular mit vierzehn Feldern. Ausgefüllt hat es noch niemand, deshalb bleibt es dunkel.', x: -425, z: -12, r: 280, soft: 30, calm: { x: -473.4, z: 252.4, r: 70 }, heart: FORM, face: 'akte',
+  // in this order they stand on the form: field 7 is the form itself
+  spots: [
+    { id: 'notleuchte', cat: 'strom', x: -262, z: 10, title: 'Notleuchte im Dauereinsatz', act: 'Leuchtmittel bewilligen', done: 'Hell. Ein Ausschuss prüft noch, ob es vorher dunkel war.' },
+    { id: 'machtwort', cat: 'strom', x: -572, z: -118, title: 'Machtwort ohne Strom', act: 'Machtwort anschließen', done: 'Es wurde gesprochen. Jetzt ist Licht, Rückfragen später.' },
+    { id: 'glaskuppel', cat: 'haus', x: -272, z: 40, title: 'Dunkle Glaskuppel', act: 'Transparenz einschalten', done: 'Jetzt sieht man alles. Verstehen ist ein eigener Antrag.' },
+    { id: 'buero', cat: 'haus', x: -300, z: -79, title: 'Büro, Licht aus', act: 'Überstunden anordnen', done: 'Es brennt wieder Licht. Ob jemand da ist, wird ermittelt.' },
+    { id: 'grasnarbe', cat: 'natur', x: -470, z: 20, title: 'Kahle Stelle im Rasen', act: 'Gras wachsen lassen', done: 'Über manche Sache muss erst Gras wachsen. Hier ging es schnell.' },
+    { id: 'zwangbaum', cat: 'natur', x: -500, z: -165, title: 'Baum mit Fraktionszwang', act: 'Zwang lockern', done: 'Jeder Ast wächst jetzt, wohin er will. Es hält trotzdem.' },
+    { id: 'feld7', cat: 'platz', x: -418, z: 32, title: 'Das unbekannte Formular', act: 'Feld 7 ausfüllen', done: 'Feld 7 verweist auf Feld 3. Feld 3 verweist auf Feld 7. Passt.' },
+    { id: 'kaffee', cat: 'leute', x: -257, z: 101, title: 'Kalter Kaffee', act: 'Kaffee aufwärmen', done: 'Heiß. Die Ausreden dazu sind noch von gestern.' },
+    { id: 'schlange', cat: 'leute', x: -300, z: 92, title: 'Besucherschlange ohne Besucher', act: 'Nummern ausgeben', done: 'Nummer 1 ist da. Aufgerufen wird gerade die 847.' },
+    { id: 'kanzlerbahn', cat: 'bahn', x: -371.5, z: -43.5, title: 'Kürzeste Linie Berlins', act: 'Strecke freigeben', done: 'Sie fährt. Wer einsteigt, ist fast schon da.' },
+    { id: 'schranke', cat: 'bahn', x: -557, z: -88, title: 'Schranke der Fahrbereitschaft', act: 'Schranke öffnen', done: 'Offen. Der Wagen steht seit Jahren bereit, mit laufendem Motor.' },
+    { id: 'teppich', cat: 'platz', x: -548, z: -152, title: 'Eingerollter roter Teppich', act: 'Teppich ausrollen', done: 'Er liegt. Ab jetzt wird wieder aufgetreten statt zurück.' },
+    { id: 'mikrofon', cat: 'klang', x: -362, z: 28, title: 'Mikrofon ohne Meinung', act: 'Mikrofon öffnen', done: 'Es rauscht. Das war die Zusammenfassung.' },
+    { id: 'glocke', cat: 'klang', x: -275, z: 113, title: 'Heisere Sitzungsglocke', act: 'Glocke stimmen', done: 'Sie läutet. Irgendwo setzt sich jemand hin.' },
+  ],
+  shows: [
+    { id: 'formular', title: 'Denkmal des unbekannten Formulars', x: FORM.x, z: FORM.z, r: 10, hue: 'akte' }, { id: 'glaskuppel', title: 'Die gläserne Kuppel', x: -285, z: 38, r: 14, hue: 'gold' }, { id: 'ehrenhof', title: 'Ehrenhof am Kanzleramt', x: -560, z: -141, r: 12, hue: 'pink' },
+    { id: 'spreebogen', title: 'Forum im Spreebogen', x: -420, z: -140, r: 12, hue: 'green' }, { id: 'plenum', title: 'Plenum im Freien', x: -349, z: 11, r: 9, hue: 'cyan' },
+  ],
 }];
 /** How much of a place belongs to a district: 1 inside, 0 outside, and nothing at places that are to be left in peace. */
 export const within = (d: District, x: number, z: number): number => {
   const k = Math.min(1, Math.max(0, (d.r - Math.hypot(x - d.x, z - d.z)) / d.soft)); if (!k) return 0;
-  return k * k * (3 - 2 * k) * Math.min(1, Math.max(0, (toStill(x, z) - 5) / 20));
+  return k * k * (3 - 2 * k) * Math.min(1, Math.max(0, (Math.min(toStill(x, z), d.calm ? Math.hypot(x - d.calm.x, z - d.calm.z) - d.calm.r : Infinity) - 5) / 20));
 };
 export const inDistrict = (x: number, z: number): boolean => DISTRICTS.some((d) => within(d, x, z) > 0);
 export const districtAt = (x: number, z: number): District | null => DISTRICTS.find((d) => within(d, x, z) > 0.5) ?? null;
