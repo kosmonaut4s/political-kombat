@@ -21,7 +21,7 @@ export function useLage(world: WorldSession | null, others: Others | null, free:
       if (!seen) { see(day); return; } if (calm(x, z) || !now.current.free()) return;
       busy = true; void now.current.show().then((done) => { if (!done) next = time + TRY * 4; }, () => { next = time + TRY * 30; }).finally(() => { busy = false; });
     } };
-    press.ears.add(hear); world.extras.push(extra); if (others) others.onDaily = (all) => useDiary.getState().hear(all);
+    press.ears.add(hear); world.extras.push(extra); if (others) { others.onDaily = (all) => useDiary.getState().hear(all); if (others.daily) others.onDaily(others.daily); }
     return () => { press.ears.delete(hear); world.extras.splice(world.extras.indexOf(extra), 1); if (others) others.onDaily = null; useDiary.getState().hear(null); };
   }, [world, others]);
 }

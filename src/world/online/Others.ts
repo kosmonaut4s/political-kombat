@@ -12,9 +12,8 @@ import { FighterView } from '@/game/rendering/FighterView';
 import type { GameRenderer } from '@/game/rendering/GameRenderer';
 import type { QualityId } from '@/game/rendering/quality';
 import { useStyle } from '@/store/style';
-import { tr } from '@/i18n';
 import { Walker } from '../actor/Walker';
-import { TITLES, withWorn, type Worn, wornOf } from '../actor/wear';
+import { titleOf, untitled, withWorn, type Worn, wornOf } from '../actor/wear';
 import type { Ground } from '../core/Ground';
 import { floor, type Mover } from '../core/mover';
 import { sign, SIGN, warm } from '../fight/Rivals';
@@ -112,6 +111,8 @@ export class Others implements Extra {
   onLaw: ((law: NonNullable<Extract<CityMessage, { t: 'city' }>['law']>) => void) | null = null;
   /** How the districts stand, when one comes in and whenever somebody has voted; null when the server is gone. */
   onTally: ((t: Tally | null) => void) | null = null;
+  /** What the server said last of both. It says it as soon as the line is open, and that is long before the city is there and somebody listens. */
+  tally: Tally | null = null; daily: { day: number; n: Deeds } | null = null;
   /** What everybody has done on the day before, for the news. */
   onDaily: ((all: { day: number; n: Deeds }) => void) | null = null;
   /** The player has done something where they are; `what` it was, when it is counted for the news of the next day. */
@@ -223,14 +224,14 @@ export class Others implements Extra {
   }
   /** Everybody within so many metres, the nearest first. */
   around(r: number): { id: number; name: string }[] { return [...this.all.values()].filter((o) => o.d < r).sort((a, b) => a.d - b.d).map(({ id, name }) => ({ id, name })); }
-  mute(id: number) { const o = this.all.get(id); if (!o) return; Others.muted.add(o.name + o.look); this.leave(o); }
+  mute(id: number) { const o = this.all.get(id); if (!o) return; Others.muted.add(o.name + untitled(o.look)); this.leave(o); }
   /** Asks for a fight, or takes up the question of somebody else. */
   ask(id: number, say: 'ask' | 'yes') { this.transport.reset(); this.asked = null; this.link?.send({ t: 'duel', to: id, say, look: lookOf(this.me, {}) }); }
   /** The fight is over or has been left. */
   quit() { this.transport.reset(); this.onLeft = null; this.link?.send({ t: 'quit' }); }
 
   private hear(m: CityMessage | null) {
-    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.seats([]); this.mated = false; this.self = 0; this.acts = this.eggs = this.hunts = false; this.did = null; this.view?.people?.crowd.with(0, null); this.alone(); this.onTime?.(null); this.onTally?.(null); this.onCount?.(null); this.onLeft?.(); return; }
+    if (!m) { for (const o of [...this.all.values()]) this.leave(o); this.told = ''; this.asked = null; this.seats([]); this.mated = false; this.self = 0; this.acts = this.eggs = this.hunts = false; this.did = null; this.view?.people?.crowd.with(0, null); this.alone(); this.onTime?.(null); this.tally = this.daily = null; this.onTally?.(null); this.onCount?.(null); this.onLeft?.(); return; }
     if (m.t === 'at') { if (m.now !== undefined) this.onTime?.(m.now); const now = performance.now(); for (const { id, ...at } of m.all) this.all.get(id)?.track.add(at, now); return; }
     if (m.t === 'crowd') { if (this.self && this.all.has(m.from)) this.view?.people?.crowd.hear(m.from, unpack(m.all, m.x, m.z)); return; }
     if (m.t === 'life') { if (this.self && this.all.has(m.from)) this.view?.life?.hear(m.from, unpackRows(m.all, m.x, m.z)); return; }
@@ -245,8 +246,8 @@ export class Others implements Extra {
     if (m.t === 'duel') { const o = this.all.get(m.from); if (o && m.say === 'ask') this.asked = { id: o.id, until: performance.now() + ASKS }; if (o) this.onDuel?.(o.name, m.say); return; }
     if (m.t === 'match') { this.asked = null; this.onMatch?.(m, this.all.get(m.foe)?.name ?? ''); return; }
     if (m.t === 'me') return;
-    if (m.t === 'tally') { this.onTally?.(m.tally); return; }
-    if (m.t === 'daily') { this.onDaily?.({ day: m.day, n: m.n }); return; }
+    if (m.t === 'tally') { this.tally = m.tally; this.onTally?.(m.tally); return; }
+    if (m.t === 'daily') { this.daily = { day: m.day, n: m.n }; this.onDaily?.(this.daily); return; }
     if (m.t === 'revival') { this.onRevival?.(m.districts); return; }
     if (m.t === 'egg') { this.onEgg?.(m.id, m.ago, m.n); return; }
     if (m.t === 'fest') { this.onFest?.(m, this.self); return; }
@@ -260,9 +261,9 @@ export class Others implements Extra {
     for (const { id, name, look } of m.people) {
       const o = this.all.get(id);
       if (id === m.you) continue;
-      if (Others.muted.has(name + look)) { if (o) this.leave(o); continue; }
+      if (Others.muted.has(name + untitled(look))) { if (o) this.leave(o); continue; }
       if (!o) this.all.set(id, { id, rail: new Fellow(), name, look, track: new Track(), walker: null, sign: null, awake: false, d: Infinity, lent: null, bearing: null, post: null, stood: null, car: 0, cab: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, bank: 0, solid: 0, morph: 0 }, acts: [], bout: null, by: this.mates.get(id) ?? null, plans: [], steered: 0 });
-      else if (o.look !== look || o.name !== name) { this.drop(o); Object.assign(o, { name, look }); }
+      else if (o.name === name && o.look !== look && o.awake && untitled(o.look) === untitled(look)) { o.look = look; this.named(o); } else if (o.look !== look || o.name !== name) { this.drop(o); Object.assign(o, { name, look }); }
     }
     // what was said before the server had let one in, nobody has heard
     this.told = ''; this.onCount?.(m.people.length, m.shard);
@@ -439,20 +440,23 @@ export class Others implements Extra {
       const c = configOf(look), v = await FighterView.load(c, buildFighterDef(c), 0, 1, gr.quality), wanted = () => !this.gone && this.all.get(o.id) === o && o.look === look;
       if (wanted()) await gr.upload(v.model.textures);
       if (!wanted()) { v.dispose(); return; }
-      const worn = wornOf(look), w = o.walker = new Walker(v).wear(worn).addTo(root), lift = v.group.parent!;
-      o.sign = sign(o.name, c.accent, worn.title && tr(TITLES[worn.title])); o.sign.visible = lift.visible = false; root.add(o.sign);
+      const w = o.walker = new Walker(v).wear(wornOf(look)).addTo(root), lift = v.group.parent!;
+      this.named(o); lift.visible = false;
       // the city puts its light on a figure with the next picture, and only then it is known what the graphics chip has to get ready
       await new Promise((yes) => requestAnimationFrame(() => requestAnimationFrame(yes)));
       if (o.walker === w) await warm(gr, lift);
       if (o.walker === w) o.awake = true;
     } catch (e) { console.warn('Eine Figur ließ sich nicht laden.', e); o.look = ''; } finally { this.busy = false; }
   }
+  /** Their name over their head, with the title they have now. */
+  private named(o: Other) { this.unnamed(o); o.sign = sign(o.name, configOf(o.look).accent, titleOf(wornOf(o.look))); o.sign.visible = false; this.root.add(o.sign); }
+  private unnamed(o: Other) { if (o.sign) { o.sign.removeFromParent(); o.sign.material.map!.dispose(); o.sign.material.dispose(); o.sign = null; } }
   private drop(o: Other) {
     this.part(o);
     o.lent?.end(); o.lent = null;
     if (!o.walker) return;
     o.walker.dispose(); o.walker = null; o.awake = false;
-    if (o.sign) { o.sign.removeFromParent(); o.sign.material.map!.dispose(); o.sign.material.dispose(); o.sign = null; }
+    this.unnamed(o);
     pruneModels([]);
   }
 

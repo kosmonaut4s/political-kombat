@@ -43,7 +43,7 @@ export function useCount(world: WorldSession | null, others: Others | null, held
       if (now().preview !== preview) { preview = now().preview; if (preview !== undefined) tell(); }
       if (due > 0 && (due -= dt) <= 0) tell(); first = false; show.update(dt, x, z);
     } };
-    press.ears.add(hear); world.extras.push(extra); if (others) others.onTally = (tally) => { first = true; set(tally ? { tally, online: true } : { online: false }); };
+    press.ears.add(hear); world.extras.push(extra); if (others) { others.onTally = (tally) => { first = true; set(tally ? { tally, online: true } : { online: false }); }; if (others.tally) others.onTally(others.tally); }
     return () => { press.ears.delete(hear); world.extras.splice(world.extras.indexOf(extra), 1); if (others) others.onTally = null; show.dispose(); set({ tally: null, online: false, preview: undefined }); setNews(null); };
   }, [world, others]);
   useEffect(() => { if (!news || held) return; const n = window.setTimeout(() => setNews(null), ('vote' in news ? READ.vote : READ.result) * 1000); return () => clearTimeout(n); }, [news, held]);

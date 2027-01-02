@@ -15,7 +15,7 @@ def alone(o):
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
 
 
-whole = join(PARTS); me = whole.data; far = max(abs(c) for v in me.vertices for c in v.co); UNIT = 16000 if far < 2.04 else 8000 if far < 4.09 else 4000; assert far < 8.18, 'too large for whole numbers of two bytes'
+whole = join(PARTS); me = whole.data; far = max(abs(c) for v in me.vertices for c in v.co); UNIT = 16000 if far < 2.04 else 8000 if far < 4.09 else 4000 if far < 8.18 else 2000; assert far < 16.3, 'too large for whole numbers of two bytes'
 CLEAR = (GLOW['pane'], GLOW['flame']); body = only(whole, lambda f, g, t, lid: g not in CLEAR and not lid); flaps = only(whole, lambda f, g, t, lid: g not in CLEAR and lid)
 def hides(o): b, q = bmesh.new(), mirrored(only(o, lambda f, g, t, lid: t)); b.from_mesh(o.data); b.from_mesh(q.data); t = BVHTree.FromBMesh(b); b.free(); bpy.data.objects.remove(q); bpy.data.objects.remove(o); return t
 # what nobody can ever see: no ray from the middle or the corners of a face gets out. What opens is only hidden by itself

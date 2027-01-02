@@ -234,7 +234,7 @@ export class Life implements Layer {
   parcel(b: { id: number }) { this.looks = { id: b.id, at: this.clock }; }
   hidden() { return [...this.unseen, ...(this.show?.unseen ?? []), ...(this.flies?.unseen ?? [])]; }
   /** Every kind of copy has a geometry of its own around the shared shape, and nobody else puts that one away. */
-  private clear() { for (const o of this.root.children) (o as { geometry?: { dispose(): void } }).geometry?.dispose(); this.root.clear(); this.d.dispose(); this.carts = this.taxis = this.show = this.flies = null; }
+  private clear() { this.root.traverse((o) => (o as { geometry?: { dispose(): void } }).geometry?.dispose()); this.root.clear(); this.d.dispose(); this.carts = this.taxis = this.show = this.flies = null; }
   dispose() { this.root.removeFromParent(); this.clear(); this.d = new Disposer(); }
 }
 

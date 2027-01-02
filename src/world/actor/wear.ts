@@ -1,4 +1,6 @@
+import { tr } from '@/i18n';
 import { asObject } from '@/services/storage';
+import { AREAS, idOf, postOf, SIDES } from '../guide/door';
 
 /** What somebody wears of the things from the shop: one of each kind, by the ids of server/src/catalog.js. Only for the eye, and only in the open world: no fight knows of it. */
 export type Kind = 'skin' | 'colour' | 'pattern' | 'accessory' | 'emote' | 'title';
@@ -11,6 +13,8 @@ export const PATTERNS: Readonly<Record<string, number>> = { 'muster-karo': 1, 'm
 export const SKINS: Readonly<Record<string, string>> = { 'skin-aktenwolf': '#4a5872', 'skin-amtsschimmel': '#d9d6cc', 'skin-stempelritter': '#6d7480', 'skin-neonbaer': '#3b1f5e' };
 export const ACCESSORIES = ['zubehoer-aktenkoffer', 'zubehoer-warnweste', 'zubehoer-aluhut', 'zubehoer-faxgeraet', 'zubehoer-pfandkrone'] as const;
 export const TITLES: Readonly<Record<string, string>> = { 'titel-sachbearbeiter': 'Sachbearbeitung für alles', 'titel-ausschuss': 'Vorsitz im Ausschussausschuss', 'titel-vertagt': 'Meister der Vertagung', 'titel-legende': 'Legende des Bürgeramts' };
+/** The words of a title, from the shop or from the revolving door, in the language of whoever reads them. */
+export function titleOf({ title }: Worn): string | undefined { const post = title ? postOf(title) : null; return post ? `${tr(SIDES[post.side])}: ${tr(AREAS[post.area])}` : title && tr(TITLES[title]); }
 
 /** A movement somebody makes to be seen: a recorded one (see motion.json), and for how many seconds. `loud`: not where it has to be quiet. */
 export interface Emote { id: string; name: string; icon: string; clip: string; seconds: number; loud: boolean }
@@ -24,7 +28,7 @@ export const EXTRAS: Readonly<Record<string, Emote>> = Object.fromEntries(([
   ['emote-jubel', 'Antrag genehmigt', '🎉', 'cheer', 9, true], ['emote-nickerchen', 'Sitzungsschlaf', '🥱', 'yawn', 5.3, false],
 ] as const).map(([id, name, icon, clip, seconds, loud]) => [id, { id, name, icon, clip, seconds, loud }]));
 
-const KNOWN: Readonly<Record<Kind, readonly string[]>> = { skin: Object.keys(SKINS), colour: Object.keys(COLOURS), pattern: Object.keys(PATTERNS), accessory: ACCESSORIES, emote: Object.keys(EXTRAS), title: Object.keys(TITLES) };
+const KNOWN: Readonly<Record<Kind, readonly string[]>> = { skin: Object.keys(SKINS), colour: Object.keys(COLOURS), pattern: Object.keys(PATTERNS), accessory: ACCESSORIES, emote: Object.keys(EXTRAS), title: [...Object.keys(TITLES), ...AREAS.flatMap((_, area) => [idOf({ side: 0, area }), idOf({ side: 1, area })])] };
 /** Only what the game knows is left. */
 export function sanitizeWorn(value: unknown): Worn {
   const v = asObject(value), out: Worn = {};
@@ -36,4 +40,6 @@ export function withWorn(look: object, worn: Worn, most = 400): string {
   const { emote: _, ...seen } = worn, bare = JSON.stringify(look), all = Object.keys(seen).length ? JSON.stringify({ ...look, worn: seen }) : bare;
   return all.length <= most ? all : bare;
 }
+/** The same without the title: that changes nothing of the figure. */
+export const untitled = (look: string): string => look.replace(/,?"title":"[^"]*"/, '');
 export function wornOf(look: string): Worn { try { return sanitizeWorn(asObject(JSON.parse(look)).worn); } catch { return {}; } }

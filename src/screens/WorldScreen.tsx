@@ -116,6 +116,7 @@ import { EmoteBar } from '@/components/world/EmoteBar';
 import { ControlTips, KeyList } from '@/components/world/ControlTips';
 import { Dials, RIDE_NAMES, useRiding } from '@/components/world/Dials';
 import { dayOf } from '@/world/guide/bulletin';
+import { AREAS, idOf } from '@/world/guide/door';
 import { ALL, POSTERS } from '@/world/guide/posters';
 import { FILES, nextFile, nextPlace, nextRival, PRICE, type SecretFile } from '@/world/guide/guide';
 import { CABINET, OFFICE, START as TALE_START, SWITCH } from '@/world/guide/tale';
@@ -143,6 +144,7 @@ import { DealShow } from '@/world/view/DealShow';
 import { HoursShow } from '@/world/view/HoursShow';
 import { LageShow } from '@/world/view/LageShow';
 import { PosterShow } from '@/world/view/PosterShow';
+import { DoorShow } from '@/world/view/DoorShow';
 import { NightShow } from '@/world/view/NightShow';
 import { SpeechShow } from '@/world/view/SpeechShow';
 import { OfficeShow } from '@/world/view/OfficeShow';
@@ -312,7 +314,7 @@ export function WorldScreen() {
   }, [play, test, duel]);
 
   useEffect(() => {
-    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, guests: Guests | null = null, fellows: Others | null = null, nobody = () => {}, picked: string | undefined, /** where one would fight whoever has been asked */ stage: Spot | null = null, /** the money for something to eat is on its way */ paying = false, eggs: Eggs | null = null;
+    let gone = false, end = () => {}, plan: Atlas | null = null, noMap = test, people: Rivals | null = null, guests: Guests | null = null, fellows: Others | null = null, nobody = () => {}, picked: string | undefined, /** where one would fight whoever has been asked */ stage: Spot | null = null, /** the money for something to eat is on its way */ paying = false, eggs: Eggs | null = null, /** what stands in the city for a story of its own, and has to be given back with it */ shows: readonly { dispose(): void }[] = [];
     const { avatar, chosen } = useStoryAvatar.getState(), first = !test && !chosen;
     space.on = !test && (useRocket.getState().suited || !!landed0);
     const hero = first ? new Promise<CharacterConfig>((yes, no) => { answer.current = (id) => { picked = id; yes(avatarConfig({ ...avatar, hero: id })); }; nobody = () => no(new Error('Niemand da')); }) : avatarConfig(avatar);
@@ -508,14 +510,19 @@ export function WorldScreen() {
         if (!test && s.view.shared) {
           s.extras.push(site.current = new RocketSite(s.view.world, s.view.shared, s.ground, useRocket.getState, useSettings.getState().graphics.quality !== 'LOW'));
           const { shared } = s.view, nowhere = { x: Infinity, y: 0, z: 0, wheels: false }, fest = s.fest = new Fest(s.view.world, shared, s.ground, () => s.now, () => (covered.current ? nowhere : { x: s.mover.x, y: s.mover.y, z: s.mover.z, wheels: !!s.dials, act: s.gesture?.clip }), (id) => fellows?.whereIs(id) ?? null, (x, z, r) => s.view.people?.crowd.panic(x, z, r));
-          s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n, file) => fellows?.fest(n, file); const crowds: (readonly RoofGuest[])[] = [[], [], [], [], [], []], seat = (i: number) => (all: readonly RoofGuest[]) => { crowds[i] = all; const { people } = s.view; if (people) people.watchers = crowds.flat(); }; fest.onCrowd = seat(0);
+          s.extras.push(fest); fest.net = () => !!fellows?.hunts; fest.onTouch = (n, file) => fellows?.fest(n, file); const crowds: (readonly RoofGuest[])[] = [[], [], [], [], [], [], []], seat = (i: number) => (all: readonly RoofGuest[]) => { crowds[i] = all; const { people } = s.view; if (people) people.watchers = crowds.flat(); }; fest.onCrowd = seat(0);
           const talk = talks.current = new DealShow(s.view.world, shared, s.ground, () => s.mover, () => task.current?.job.deal ?? null); talk.onCrowd = seat(1); s.extras.push(talk);
           const stage = speaks.current = new SpeechShow(s.view.world, shared, s.ground); stage.onCrowd = seat(2); s.extras.push(stage);
           const office = serves.current = new HoursShow(s.view.world, shared, s.ground); office.onCrowd = seat(3); office.onEyes = (on) => s.figure(!on); s.extras.push(office);
           const late = nights.current = new NightShow(s.view.world, shared, s.ground); late.onCrowd = seat(4); s.extras.push(late);
           const avenue = boards.current = new PosterShow(s.view.world, shared, s.ground); let wondered = false; s.extras.push(avenue); avenue.onSmall = () => audio.play('noEnergy'); avenue.onTurn = () => { if (wondered) return; wondered = true; setNote('Stand da nicht eben noch etwas anderes?'); }; avenue.onAll = () => { audio.play('combo'); setNote(tr('Alle {n} Versprechen gelesen. Gehalten wurde keins. Das ist Rekord.', { n: ALL })); };
           const news = lages.current = new LageShow(s.view.world, shared, s.ground, () => newsOf(dayOf(s.now))); news.onCrowd = seat(5); s.extras.push(news);
-          s.extras.push(palace.current = new OfficeShow(s.view.world, shared, s.ground, () => s.mover, () => { const deed = deedNow(); return { ...deed, next: STEPS[deed.n + 1]?.at ?? null }; }));
+          const turns = new DoorShow(s.view.world, shared, s.ground, () => (s.dials || s.seated || s.aboard || s.cheats.fly || s.under.on ? null : s.mover), () => s.under.when); turns.onCrowd = seat(6); s.extras.push(turns); s.carries = (m, time) => turns.carry(m, time); turns.onTick = () => audio.play('tick', { gain: 0.6 });
+          turns.onGo = (what, post) => {
+            if (what === 'in') { audio.play('whoosh', { gain: 0.6 }); return; } if (what === 'round') { setNote('Ausgang verpasst. Im Kreis drehen zählt hier als Berufserfahrung.'); return; } if (what === 'same') { audio.play('noEnergy'); setNote('Umgekehrt. Das zählt hier als Haltung und kommt selten vor.'); return; }
+            audio.play('combo'); s.press?.heard('turned'); setTurned(idOf(post)); setNote(tr(post.side ? 'Glückwunsch! Du berätst jetzt zu genau dem, was Du eben noch beaufsichtigt hast: {area}.' : 'Willkommen im Amt! Du beaufsichtigst jetzt genau das, wozu Du eben noch beraten hast: {area}.', { area: tr(AREAS[post.area]) }));
+          };
+          s.extras.push(palace.current = new OfficeShow(s.view.world, shared, s.ground, () => s.mover, () => { const deed = deedNow(); return { ...deed, next: STEPS[deed.n + 1]?.at ?? null }; })); shows = [talk, stage, office, late, avenue, news, turns, palace.current];
           fest.onSoon = ({ place, kind, test: mine }) => { const { films: all, mark } = useScenes.getState(), told = kind === 'pig' ? 'fest' : `fest-${kind}`; if (all.includes(told) && !mine) return; if (!mine) mark({ films: [...all, told] }); audio.play('uiConfirm'); setNote(tr(FEST_TEXTS[kind].news, { place: tr(place.name) })); };
           fest.onLaw = (gait, merry) => { s.gait = gait; if (s.view.people) s.view.people.crowd.merry = merry; }; fest.onSky = (x, z) => s.view.celebrate?.(x, z);
           fest.onThrow = (v) => { Object.assign(s.mover, v, { grounded: false }); s.press?.report('cut'); setNote(tr('Eingespart! Bitte Abstand halten.')); };
@@ -604,7 +611,7 @@ export function WorldScreen() {
     })();
     const put = () => { if (world.current && !test) keepPlace(world.current.stand); };
     window.addEventListener('pagehide', put);
-    return () => { put(); window.removeEventListener('pagehide', put); gone = true; space.on = false; site.current?.dispose(); site.current = null; nobody(); answer.current = null; setAsks(null); setBuilt(0); loaded.current = 0; setFull(false); setLanded(false); setRound(null); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
+    return () => { put(); window.removeEventListener('pagehide', put); gone = true; space.on = false; site.current?.dispose(); site.current = null; nobody(); answer.current = null; setAsks(null); setBuilt(0); loaded.current = 0; setFull(false); setLanded(false); setRound(null); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); for (const show of shows) show.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
   }, [openMenu, test, show, openMap, closeMap, challenge, play, ask, visit, last, landed0]); // eslint-disable-line react-hooks/exhaustive-deps -- state.lost comes with landed0
   useEffect(() => {
     if (!ready || !showFps) return;
@@ -705,8 +712,10 @@ export function WorldScreen() {
       setNote(now === 'there' ? (file ? 'Hier muss sie sein. Sie leuchtet golden.' : 'Wir sind da. Ich nehme auch Trinkgeld, aber nur theoretisch.') : now === 'none' ? 'Von hier finde ich keinen Weg. Das kostet Dich nichts.' : 'Der Roboter hat Dich verloren. Frag den nächsten.');
     });
   };
-  const worn = useThings((s) => s.worn);
-  useEffect(() => { ready?.wear(worn); others?.wear(worn); }, [ready, others, worn]);
+  const worn = useThings((s) => s.worn), /** the title from the revolving door, for a while in place of their own */ [turned, setTurned] = useState<string | null>(null);
+  useEffect(() => { ready?.wear(worn); }, [ready, worn]);
+  useEffect(() => { others?.wear(turned ? { ...worn, title: turned } : worn); }, [others, worn, turned]);
+  useEffect(() => { if (!turned) return; const end = window.setTimeout(() => setTurned(null), 600_000); return () => window.clearTimeout(end); }, [turned]);
   const gesture = useCallback((e: Emote) => {
     if (!ready || ready.seated || ready.aboard || ready.brawl?.active) return;
     if (e.loud && calm(ready.mover.x, ready.mover.z)) { setNote('Hier ist ein stiller Ort. Winken geht, tanzen nicht.'); return; }

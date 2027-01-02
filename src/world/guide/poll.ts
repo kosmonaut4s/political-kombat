@@ -17,7 +17,7 @@ export const regardOf = (n: number): number => (tierOf(n) === 2 ? 0 : Math.max(-
 /** What counts: points, seconds until the same counts again, and how the institute puts it. */
 type Cause = { by: number; rest: number; why: string };
 const OFTEN = 90, HELPED = 'Hat mitgemacht, statt eine Erklärung abzugeben.', VOTED = 'Hat abgestimmt. Das können nicht alle behaupten.';
-export type Heard = Deed | 'struck' | 'bumped' | 'scared' | 'asked';
+export type Heard = Deed | 'struck' | 'bumped' | 'scared' | 'asked' | 'turned';
 const CAUSES: Partial<Record<Heard, Cause>> = {
   job: { by: 3, rest: 0, why: 'Hat geholfen, ohne nach der Zuständigkeit zu fragen.' }, speech: { by: 2, rest: 0, why: 'Hat lange geredet und nichts versprochen. Das kommt an.' }, hours: { by: 4, rest: 0, why: 'Hat zugehört und gleich geholfen. Ganz ohne Formular.' }, deal: { by: 3, rest: 0, why: 'Hat drei Seiten geeinigt. Alle sind gleich unzufrieden.' },
   repair: { by: 1, rest: 0, why: 'Es ist wieder hell. Das sehen sogar Nichtwähler.' }, pig: { by: 2, rest: 0, why: HELPED }, files: { by: 2, rest: 0, why: HELPED }, bear: { by: 2, rest: 0, why: HELPED }, hole: { by: 2, rest: 0, why: HELPED },
@@ -25,6 +25,7 @@ const CAUSES: Partial<Record<Heard, Cause>> = {
   wave: { by: 1, rest: OFTEN, why: 'Hat gewinkt. Das gilt heute schon als Programm.' }, laugh: { by: 1, rest: OFTEN, why: 'Hat gelacht, und zwar nicht über die Wähler.' }, dance: { by: 1, rest: OFTEN, why: 'Hat getanzt. Endlich Bewegung in der Politik.' },
   eat: { by: 1, rest: OFTEN, why: 'Isst im Stehen. Volksnäher geht es nicht.' }, muscles: { by: -1, rest: OFTEN, why: 'Hat Muskeln gezeigt. Gefragt waren Argumente.' }, fly: { by: -1, rest: OFTEN, why: 'Ist abgehoben. Diesmal wörtlich.' },
   asked: { by: 1, rest: OFTEN, why: 'Hat nachgefragt. In den Ämtern sucht man noch die Antwort.' },
+  turned: { by: -1, rest: OFTEN, why: 'Hat die Seite gewechselt. Man kennt sich ja.' },
   struck: { by: -5, rest: 0, why: 'Hat jemanden gehauen, der wählen darf.' }, bumped: { by: -1, rest: 8, why: 'Hat gedrängelt. Die Warteschlange ist empört.' }, scared: { by: -2, rest: 20, why: 'Fährt, als gäbe es keine Fußgänger. Die gibt es aber.' },
 };
 /** Why it goes back to the middle when nothing happens. */

@@ -699,11 +699,12 @@ export class WorldSession {
     // a jump just before the ground or just after an edge counts as well
     const { mover: m } = this; this.early = jump ? EARLY : this.early - STEP_SECONDS; this.late = m.grounded ? LATE : this.late - STEP_SECONDS;
     if (this.early > 0 && !wish.jump && m.grounded) wish.jump = true; if (wish.jump && !m.grounded && this.late > 0 && m.vy <= 0) m.grounded = true; if (wish.jump && m.grounded) this.early = this.late = 0;
-    if (this.under.on) this.trace.by((at) => { this.under.rider.step(this.moment, at, wish, this.under.ground, () => move(at, wish, this.ground)); }, this.ground); else this.trace.step(wish, this.ground);
+    if (this.under.on) this.trace.by((at) => { this.under.rider.step(this.moment, at, wish, this.under.ground, () => move(at, wish, this.ground)); }, this.ground); else this.trace.by((at) => { move(at, wish, this.ground); this.carries?.(at, this.moment); }, this.ground);
     this.hurries = run && Math.hypot(right, ahead) > 0.01;
   }
 
   private early = 0; private late = 0;
+  /** what moves the player besides their own feet, after every step: where they are, and the time of the day at which it ends */ carries: ((m: Mover, time: number) => void) | null = null;
   /** the time of the day at which the step ends that is just made */
   private moment = 0;
   private sits(seat: { kind: Seat }, want: { x: number; z: number; run: boolean; jump: boolean }, hands: { right: number; ahead: number; up: number; run: boolean }) {
