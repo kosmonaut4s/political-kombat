@@ -1,4 +1,4 @@
-import { audio, type Desk, type SfxId } from '@/game/audio/AudioManager';
+import { audio, type Desk, type MusicId, type SfxId } from '@/game/audio/AudioManager';
 import { CITY, type CityId, PASS } from '@/game/audio/city';
 import { type Cut, whole } from '@/game/audio/Stock';
 import type { Chunk } from '../core/chunk';
@@ -86,6 +86,8 @@ export interface CitySoundOptions {
   lively?(x: number, z: number): number;
   /** whether water runs in the fountain of Alexanderplatz; without it it does */
   fountain?(): boolean;
+  /** something goes on that has music of its own, wherever that is */
+  song?(): MusicId | null;
   /** the light that the player has gathered on the line in the kerb, 0 to 1 */
   light?(): number;
   /** how high up the listener is, and the time of the city: for the parties on the roofs */
@@ -153,7 +155,7 @@ export class CitySound {
     const { mood } = this; moodAt(x, z, this.goal); drift(mood, this.goal, this.fresh ? Infinity : s, DRIFT); this.fresh = false; if (!this.o.desk) audio.setIntensity(mood.music * this.busy);
     // there is no music at a memorial
     const at = this.o.at?.(), roof = at ? heard(x, at.y, z) : null, show = this.o.show?.(), far = show ? Math.hypot(show.x - x, show.z - z) : Infinity, near = Math.max(0, 1 - Math.max(0, far - PLAYS.full) / (PLAYS.far - PLAYS.full)) ** 2, there = !!roof?.there || far < PLAYS.there;
-    if (!this.o.desk) audio.music(this.busy > 0.5 && !there ? 'berlin' : null, there ? 0.8 : 3);
+    const song = this.o.song?.() ?? null; if (!this.o.desk) audio.music(song ?? (this.busy > 0.5 && !there ? 'berlin' : null), song || there ? 0.8 : 3);
     if (at) { const down = near > (roof?.level ?? 0) * (roof?.open ?? 0), from = down ? show : roof?.roof; this.disco.update(desk, this.street!, at.time, 0.6 * this.busy * (down ? near : roof?.level ?? 0), down ? Math.max(0.2, 1 - Math.max(0, far - PLAYS.full) / 70) : roof?.open ?? 0, from ? this.side(from.x - x, from.z - z) : 0); }
     const { street, busy } = this, { leaves, road, crowd, neon, screen, water, stall, vent, green, roof: cover } = around, t = desk.ctx.currentTime, free = 1 - 0.65 * cover, g = street!.gain;
     g.cancelScheduledValues(t); g.setTargetAtTime(1, t, RISE); g.setTargetAtTime(0, t + HOLD, FALL);

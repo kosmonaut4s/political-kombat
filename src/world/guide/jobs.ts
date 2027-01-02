@@ -4,7 +4,7 @@ import { MARKS } from '../plan/marks';
 import { COURT, Deal, type Signed, startsOf, TALKS } from './deal';
 import { findWay, type Roll } from './way';
 
-export type JobKind = 'parcel' | 'race' | 'sign' | 'lost' | 'rally' | 'drift' | 'taxi' | 'photo' | 'drone' | 'clues' | 'deal';
+export type JobKind = 'parcel' | 'race' | 'sign' | 'lost' | 'rally' | 'drift' | 'taxi' | 'photo' | 'drone' | 'clues' | 'deal' | 'speech';
 /** What somebody in the street wants done. `say` is how they ask for it. */
 export const JOBS: Readonly<Record<JobKind, { name: string; say: string; /** what is said when it is done */ done?: string }>> = {
   parcel: { name: 'Eilpost', say: 'Dieses Päckchen muss sofort weg. Es liegt erst seit drei Legislaturperioden hier.' },
@@ -18,6 +18,7 @@ export const JOBS: Readonly<Record<JobKind, { name: string; say: string; /** wha
   drone: { name: 'Verdächtige Drohne', say: 'Da fliegt etwas Verdächtiges. Bleib dran, aber nicht zu nah, sonst merkt sie es.', done: 'Die Drohne liefert eine Wurst ins Ministerium. Auf dem Karton steht: Keine Wurst.' },
   clues: { name: 'Spurensuche', say: 'Drei Rätsel, drei berühmte Orte, kein Pfeil. Nur Du, Dein Kopf und die große Karte.', done: 'Die Spur endet hier. Am Ziel liegt ein Zettel: Gut gemacht, bitte alles zurücklegen.' },
   deal: { name: 'Koalitionsverhandlung', say: 'Drei Tische, ein Vertrag. Jede Unterschrift freut den einen und ärgert den nächsten. Gewonnen hat, wer alle drei gleich unzufrieden macht.', done: 'Einigung! Alle drei sind gleich unzufrieden. Das nennt man Kompromiss.' },
+  speech: { name: 'Phrasen-Duell', say: 'Zwei Pulte, ein Publikum. Triff die leeren Phrasen im Takt. Alles, was man nachprüfen kann, lässt Du vorbei.' },
 };
 /** What a passenger wants besides getting there; `ask` stands below the name of the job. */
 export const WISHES = [
@@ -40,7 +41,7 @@ export const RIDDLES: Readonly<Record<string, string>> = {
 };
 export const JOB_KINDS = Object.keys(JOBS) as JobKind[];
 /** What anybody in the street can want: not what takes place on one spot only. */
-export const inStreet = (kind: JobKind): boolean => kind !== 'deal';
+export const inStreet = (kind: JobKind): boolean => kind !== 'deal' && kind !== 'speech';
 
 export interface Stop { readonly x: number; readonly z: number; /** the famous place that it is */ readonly id?: string }
 export interface Plan { kind: JobKind; stops: Stop[]; seconds: number; /** what the passenger wants, as a number in WISHES */ wish?: number; /** how everybody feels at the start of each chapter of the treaty */ starts?: Deal['starts'] }
@@ -77,6 +78,8 @@ export function plan(kind: JobKind, roll: Roll, x: number, z: number, rnd: () =>
     const [from, to] = kind === 'parcel' ? [120, 200] : [50, 110], goal = pick(reach(roll, x, z, to).filter((s) => s.d >= from && far(s, { x, z }) > from / 2)); if (!goal) return null;
     return { kind, stops: [{ x: goal.x, z: goal.z }], seconds: Math.ceil(kind === 'parcel' ? 8 + (goal.d / RUN) * 1.15 : 120) };
   }
+  // that one is played where it is taken, see speech.ts
+  if (kind === 'speech') return null;
   if (kind === 'deal') return Math.hypot(COURT.x - x, COURT.z - z) < 40 ? { kind, stops: [], seconds: TALKS, starts: startsOf(rnd) } : null;
   if (kind === 'drift') { const road = pick(streets(roll, x, z, 180)); return road ? { kind, stops: [], seconds: 120 } : null; }
   if (kind === 'photo' || kind === 'clues') {

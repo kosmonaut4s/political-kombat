@@ -1,6 +1,6 @@
 import { type Cat, type District, FOUNTAIN, type Levels, type Walked } from './city/life';
 import { type Color, DefaultLoadingManager, Matrix4, type Object3D, type PerspectiveCamera, Vector3 } from 'three';
-import { audio } from '@/game/audio/AudioManager';
+import { audio, type MusicId } from '@/game/audio/AudioManager';
 import { buildFighterDef } from '@/game/characters/derive';
 import type { CharacterConfig } from '@/game/characters/types';
 import { Steps } from '@/game/cinematic/Steps';
@@ -227,6 +227,8 @@ export class WorldSession {
   brawl: Brawl | null = null;
   /** what happens in the city for everybody, see view/Fest.ts */
   fest: Fest | null = null;
+  /** what goes on here has music of its own */
+  song: MusicId | null = null;
   /** tells the walls of lamps what the player has done */
   press: Newsdesk | null = null;
   /** only there while the world is live: nobody who still waits for it, or is already somewhere else, loses a key to it */
@@ -268,7 +270,7 @@ export class WorldSession {
   private constructor(private readonly gr: GameRenderer, private readonly o: WorldOptions, readonly view: View) {
     this.mover = createMover(o.start.x, 0, o.start.z, o.start.heading); this.trace = new Trace(this.mover);
     this.camera.yaw = o.start.heading; this.under = new Below(gr);
-    this.sound = new CitySound({ ground: this.ground, show: () => this.fest?.music ?? null, lively: (x, z) => view.districts?.at(x, z, 'klang') ?? 1, fountain: () => (view.districts?.at(FOUNTAIN.x, FOUNTAIN.z, 'platz', true) ?? 1) > 0.4, light: () => this.light, at: () => ({ y: this.mover.y, time: this.day }), people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => (view.life ? [...view.life.robots.seen, ...view.life.workers.all].filter((b) => b.there) : []), machines: () => (view.life ? machines(view.life, (x, z) => this.ground.height(x, z)) : []), vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel, mate } = this; return mate?.host.sits ? { kind: mate.host.kind, speed: Math.abs(mate.now.speed), burn: mate.now.b.burn > 0.5, slide: Math.abs(mate.now.b.side) } : wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side), revs: DRIVES[wheel.kind].gears > 1 ? wheel.q.revs : undefined } : null; } });
+    this.sound = new CitySound({ ground: this.ground, show: () => this.fest?.music ?? null, song: () => this.song, lively: (x, z) => view.districts?.at(x, z, 'klang') ?? 1, fountain: () => (view.districts?.at(FOUNTAIN.x, FOUNTAIN.z, 'platz', true) ?? 1) > 0.4, light: () => this.light, at: () => ({ y: this.mover.y, time: this.day }), people: () => view.people?.crowd.people ?? [], cars: () => view.cars?.traffic ?? null, cabs: () => (view.life ? [view.life.taxi, ...view.life.cabs] : []), robots: () => (view.life ? [...view.life.robots.seen, ...view.life.workers.all].filter((b) => b.there) : []), machines: () => (view.life ? machines(view.life, (x, z) => this.ground.height(x, z)) : []), vehicles: () => [...(view.rides?.near.map((r) => ({ ...r, kind: HULLS[r.kind] })) ?? []), ...(view.rides ? trainsNear(this.day, this.mover.x, this.mover.z).map((t) => ({ ...t, kind: 'tram' as const })) : [])], ride: () => { const { wheel, mate } = this; return mate?.host.sits ? { kind: mate.host.kind, speed: Math.abs(mate.now.speed), burn: mate.now.b.burn > 0.5, slide: Math.abs(mate.now.b.side) } : wheel ? { kind: wheel.kind, speed: Math.abs(wheel.q.speed), burn: wheel.q.burns, slide: Math.abs(wheel.q.side), revs: DRIVES[wheel.kind].gears > 1 ? wheel.q.revs : undefined } : null; } });
     this.sound.lean = gr.quality.id === 'LOW';
     if (view.fireworks) view.fireworks.onBurst = (metres, size) => this.sound.burst(metres, size);
     this.chunks = new Chunks(o.source, [this.ground, this.river, this.view, this.sound], this.view.sight[gr.quality.id]);

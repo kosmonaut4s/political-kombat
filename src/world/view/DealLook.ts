@@ -28,7 +28,11 @@ export function pieceLook(d: Disposer, { uniforms: { uTime, uGlow, uHaze }, arou
       attribute vec4 _lamp; varying vec3 vN, vSpot, vP; varying vec2 vUv; varying vec4 vLamp;
       #include <fog_pars_vertex>
       void main() {
-        vUv = uv; vP = position * 1e-4; vN = normal; vLamp = _lamp; vSpot = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vec4 mvPosition = viewMatrix * vec4( vSpot, 1.0 ); gl_Position = projectionMatrix * mvPosition;
+        vUv = uv; vP = position * 1e-4; vN = normal; vLamp = _lamp; vec4 own = vec4( position, 1.0 );
+        #ifdef USE_INSTANCING
+        own = instanceMatrix * own; vP = own.xyz; vN = normalize( mat3( instanceMatrix ) * normal );
+        #endif
+        vSpot = ( modelMatrix * own ).xyz; vec4 mvPosition = viewMatrix * vec4( vSpot, 1.0 ); gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */`
@@ -143,11 +147,16 @@ export const TALL = { lamp: 1.041, table: TABLE } as const, AXIS = [0, 1.7319, 0
 type Art = readonly [Texture, Texture];
 export interface Pieces { table: Mesh; chair: Mesh; lamp: Mesh; glass: Mesh; plain: { lamp: Mesh; glass: Mesh }; tips: Mesh; clock: Mesh; hour: Mesh; minute: Mesh; book: Mesh; thin: Mesh; art: Record<(typeof ART)[number], Art> }
 const ART = ['table', 'chair', 'lamp', 'clock', 'book'] as const;
+async function fetched(d: Disposer, low: boolean, gone: () => boolean, names: readonly (typeof ART)[number][]): Promise<{ from(name: string): Mesh; pictures: Texture[] } | null> {
+  const load = (name: string) => new TextureLoader().loadAsync(assetUrl(`assets/deal/${name}${low ? '-low' : ''}.webp`));
+  const [all, ...pictures] = await Promise.all([read('assets/deal/deal.glb'), ...names.flatMap((n) => [load(n), load(`${n}-n`)])]); if (gone()) { for (const t of pictures) t.dispose(); return null; }
+  pictures.forEach((t, i) => { if (i % 2 === 0) t.colorSpace = SRGBColorSpace; t.flipY = false; t.anisotropy = low ? 2 : 8; t.needsUpdate = true; d.add(t); });
+  return { from: (name) => { const m = all.get(name); if (!m) throw new Error(`Modell fehlt: ${name}`); return m; }, pictures };
+}
+/** Only the chair of it, for those who sit elsewhere. */
+export async function chairOf(d: Disposer, low: boolean, gone: () => boolean): Promise<{ chair: Mesh; art: Art } | null> { const got = await fetched(d, low, gone, ['chair']); return got && { chair: got.from('chair'), art: [got.pictures[0], got.pictures[1]] }; }
 /** The files of it. The pictures are read anew each time and given back with it; `low` is a quarter of their size. */
 export async function piecesOf(d: Disposer, low: boolean, gone: () => boolean): Promise<Pieces | null> {
-  const load = (name: string) => new TextureLoader().loadAsync(assetUrl(`assets/deal/${name}${low ? '-low' : ''}.webp`));
-  const [all, ...pictures] = await Promise.all([read('assets/deal/deal.glb'), ...ART.flatMap((n) => [load(n), load(`${n}-n`)])]); if (gone()) { for (const t of pictures) t.dispose(); return null; }
-  pictures.forEach((t, i) => { if (i % 2 === 0) t.colorSpace = SRGBColorSpace; t.flipY = false; t.anisotropy = low ? 2 : 8; t.needsUpdate = true; d.add(t); });
-  const from = (name: string) => { const m = all.get(name); if (!m) throw new Error(`Modell fehlt: ${name}`); return m; };
+  const got = await fetched(d, low, gone, ART); if (!got) return null; const { from, pictures } = got;
   return { table: from('table'), chair: from('chair'), lamp: from('lamp'), glass: from('glass'), plain: { lamp: from('lamp-far'), glass: from('glass-far') }, tips: from('tips'), clock: from('clock'), hour: from('hour'), minute: from('minute'), book: from('book'), thin: from('thin'), art: Object.fromEntries(ART.map((n, i) => [n, [pictures[i * 2], pictures[i * 2 + 1]] as const])) as unknown as Pieces['art'] };
 }

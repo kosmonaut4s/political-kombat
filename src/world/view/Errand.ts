@@ -8,7 +8,7 @@ import { Columns } from './Columns';
 import { Kit } from './EggKit';
 import { drone, guest } from './EggShapes';
 
-const COLOURS: Readonly<Record<JobKind, [string, string]>> = { parcel: ['#ffb02e', '#ff4fae'], race: ['#22e6ff', '#8a5bff'], sign: ['#7dff9b', '#22cdf5'], lost: ['#ffd76a', '#ffd76a'], rally: ['#ffd23c', '#ff5a14'], drift: ['#ff4fae', '#ff4fae'], taxi: ['#ffd23c', '#7dff9b'], photo: ['#ffffff', '#22cdf5'], drone: ['#8fd8ff', '#8fd8ff'], clues: ['#ffd76a', '#ffd76a'], deal: ['#ffd76a', '#ff4fae'] };
+const COLOURS: Readonly<Record<JobKind, [string, string]>> = { parcel: ['#ffb02e', '#ff4fae'], race: ['#22e6ff', '#8a5bff'], sign: ['#7dff9b', '#22cdf5'], lost: ['#ffd76a', '#ffd76a'], rally: ['#ffd23c', '#ff5a14'], drift: ['#ff4fae', '#ff4fae'], taxi: ['#ffd23c', '#7dff9b'], photo: ['#ffffff', '#22cdf5'], drone: ['#8fd8ff', '#8fd8ff'], clues: ['#ffd76a', '#ffd76a'], deal: ['#ffd76a', '#ff4fae'], speech: ['#22cdf5', '#ff4fae'] };
 /** Metres above the ground at which the drone flies. */
 const HIGH = 2.7;
 

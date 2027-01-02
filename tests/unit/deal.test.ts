@@ -60,7 +60,7 @@ describe('the job on the court', () => {
   const DIR = 'public/assets/world/', haunts = new Haunts();
   beforeAll(() => { const { chunks } = JSON.parse(readFileSync(`${DIR}manifest.json`, 'utf8')) as { chunks: Record<string, string> }; for (const f of Object.values(chunks)) haunts.add(readCity(new Uint8Array(gunzipSync(readFileSync(DIR + f))).buffer, placesIn)); });
   it('is only to be had there, and nobody in the street offers it', () => {
-    expect(JOB_KINDS.filter((k) => !inStreet(k))).toEqual(['deal']); expect(plan('deal', () => 1, DESKS.deal.x, DESKS.deal.z)).toMatchObject({ kind: 'deal', stops: [], seconds: TALKS }); expect(plan('deal', () => 1, COURT.x + 41, COURT.z)).toBeNull();
+    expect(JOB_KINDS.filter((k) => !inStreet(k))).toEqual(['deal', 'speech']); expect(plan('deal', () => 1, DESKS.deal.x, DESKS.deal.z)).toMatchObject({ kind: 'deal', stops: [], seconds: TALKS }); expect(plan('deal', () => 1, COURT.x + 41, COURT.z)).toBeNull();
   });
   it('is won with the last signature and lost when the time is over', () => {
     const job = () => new Job({ kind: 'deal', stops: [], seconds: 5, starts: [[3, 2, 1]] }), a = job(), b = job();

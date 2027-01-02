@@ -19,7 +19,7 @@ type Cause = { by: number; rest: number; why: string };
 const OFTEN = 90, HELPED = 'Hat mitgemacht, statt eine Erklärung abzugeben.', VOTED = 'Hat abgestimmt. Das können nicht alle behaupten.';
 export type Heard = Deed | 'struck' | 'bumped' | 'scared';
 const CAUSES: Partial<Record<Heard, Cause>> = {
-  job: { by: 3, rest: 0, why: 'Hat geholfen, ohne nach der Zuständigkeit zu fragen.' }, deal: { by: 3, rest: 0, why: 'Hat drei Seiten geeinigt. Alle sind gleich unzufrieden.' },
+  job: { by: 3, rest: 0, why: 'Hat geholfen, ohne nach der Zuständigkeit zu fragen.' }, speech: { by: 2, rest: 0, why: 'Hat lange geredet und nichts versprochen. Das kommt an.' }, deal: { by: 3, rest: 0, why: 'Hat drei Seiten geeinigt. Alle sind gleich unzufrieden.' },
   repair: { by: 1, rest: 0, why: 'Es ist wieder hell. Das sehen sogar Nichtwähler.' }, pig: { by: 2, rest: 0, why: HELPED }, files: { by: 2, rest: 0, why: HELPED }, bear: { by: 2, rest: 0, why: HELPED }, hole: { by: 2, rest: 0, why: HELPED },
   yes: { by: 1, rest: 0, why: VOTED }, no: { by: 1, rest: 0, why: VOTED }, half: { by: 1, rest: 0, why: VOTED }, egg: { by: 1, rest: 0, why: 'Hat etwas gefunden, was niemand verloren haben will.' }, file: { by: 1, rest: 0, why: 'Hat Akten gefunden. Transparenz kommt gut an.' },
   wave: { by: 1, rest: OFTEN, why: 'Hat gewinkt. Das gilt heute schon als Programm.' }, laugh: { by: 1, rest: OFTEN, why: 'Hat gelacht, und zwar nicht über die Wähler.' }, dance: { by: 1, rest: OFTEN, why: 'Hat getanzt. Endlich Bewegung in der Politik.' },

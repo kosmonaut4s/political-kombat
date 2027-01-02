@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { entered, entrance, finish, hurt, live, open, put, ready, state, streetLive, world, worldLive } from './helpers';
+import { entered, entrance, finish, hurt, live, open, put, ready, SLOW, state, streetLive, undrawn, world, worldLive } from './helpers';
 
 /** The touch buttons on whose middle, or halfway to the edge, something else lies. */
 const covered = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('.touch [data-id]')].flatMap((e) => {
@@ -505,4 +505,18 @@ test('phone: the lift to a party on a roof goes up and down with the same button
   await expect(use).toHaveAccessibleName('Mit dem Aufzug nach unten', { timeout: 60_000 }); expect(await high()).toBeCloseTo(27.99, 1); await use.tap();
   await expect(use).toHaveAccessibleName(/Mit dem Aufzug zur Party/, { timeout: 60_000 }); expect(await high()).toBeLessThan(5);
   expect(errors).toEqual([]);
+});
+
+test('touch: a duel of phrases is held with three large buttons', async ({ page }) => {
+  test.setTimeout(150_000 * SLOW);
+  interface Phrase { lane: number; at: number; fact: boolean; mark: string | null }
+  interface W { __world: { ground: { height(x: number, z: number): number | null }; mover: object; camera: { yaw: number }; extras: { touches?: EventTarget; duel: { phase: string; t: number; now: { all: Phrase[] }; update(dt: number): void } | null }[] } }
+  const errors = await open(page, {}, { path: '#/berlin', shows: 'world' }), act = page.getByTestId('world-use'); await worldLive(page);
+  await page.evaluate(() => { const w = (window as unknown as W).__world, [x, z, h] = [-272.5, 45.7, 1.54]; Object.assign(w.mover, { x, z, y: w.ground.height(x, z) ?? 1, vx: 0, vy: 0, vz: 0, heading: h }); w.camera.yaw = h; });
+  await expect(act).toContainText(/Auftrag annehmen: Phrasen-Duell/i, { timeout: 60_000 * SLOW }); await act.tap(); await expect(page.getByTestId('speech')).toBeVisible({ timeout: 30_000 * SLOW }); await undrawn(page);
+  for (const lane of [0, 1, 2]) { const box = (await page.getByTestId(`speech-${lane}`).boundingBox())!; expect(Math.min(box.width, box.height)).toBeGreaterThan(44); expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height); }
+  // the first piece of the first answer is there, and stays there until a finger has come
+  const lane = await page.evaluate(() => { const d = (window as unknown as W).__world.extras.find((e) => e.touches)!.duel!; while (d.phase !== 'speak') d.update(0.1); const [p] = d.now.all; d.t = p.at; d.update = () => undefined; return p.lane; });
+  await page.getByTestId(`speech-${lane}`).tap(); await expect.poll(() => page.evaluate(() => (window as unknown as W).__world.extras.find((e) => e.touches)!.duel!.now.all[0].mark), { timeout: 20_000 * SLOW }).toMatch(/perfect|good/);
+  await page.getByTestId('speech-leave').tap(); await expect(page.getByTestId('speech')).toHaveCount(0); expect(errors).toEqual([]);
 });

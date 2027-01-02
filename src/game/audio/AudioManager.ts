@@ -288,6 +288,9 @@ export class AudioManager {
     });
   }
 
+  /** Seconds until the next bar of this track is heard, or null while it does not play. */
+  toBar(id: MusicId): number | null { return this.player && this.playingMusic === id && this.ctx?.state === 'running' ? this.player.toBar : null; }
+
   private leave(fade: number, at?: number) {
     if (this.player && this.playingMusic && GOES_ON.has(this.playingMusic)) this.left.set(this.playingMusic, this.player.bar);
     this.player?.stop(fade, at);

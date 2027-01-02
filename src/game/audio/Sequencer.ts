@@ -131,6 +131,8 @@ export class TrackPlayer {
   /** Where the next bar begins on the audio clock. */
   get nextBar(): number { const { currentTime: t } = this.ctx, bar = this.barLength; return this.origin + Math.max(0, Math.ceil((t + 0.06 - this.origin) / bar)) * bar; }
   get bpm(): number { return this.score.track.bpm; }
+  /** Seconds until the next bar is heard: the loudspeakers are a little behind the audio clock. */
+  get toBar(): number { const bar = this.barLength, t = this.ctx.currentTime - this.origin - ((this.ctx as Partial<AudioContext>).outputLatency || 0); return bar - (((t % bar) + bar) % bar); }
   private get barLength(): number { return 240 / this.score.track.bpm; }
 
   /** 0..1; the layers fade over a band around their threshold. */
