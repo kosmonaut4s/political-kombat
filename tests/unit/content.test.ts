@@ -101,6 +101,7 @@ describe('assets', () => {
     ...HAIR.filter(Boolean).map((h) => `hair_${h}`),
     ...CUTS.flatMap((_, i) => ['suit_mask', 'suit_detail'].map((name) => `${name}${i ? `_${i}` : ''}`)),
   ].map((n) => `assets/textures/${n}.webp`));
+  const rocketAsset = (f: string) => f.startsWith('assets/rocket/');
   const storyAsset = (f: string) => f.startsWith('assets/story/') || avatarTextures.has(f), cityAsset = (f: string) => /^assets\/(world|shops)\//.test(f), carAsset = (f: string) => f.startsWith('assets/cars/'), robotAsset = (f: string) => f.startsWith('assets/robot/'), signalAsset = (f: string) => f.startsWith('assets/signal/'), clockAsset = (f: string) => f.startsWith('assets/worldclock/'), groundAsset = (f: string) => f.startsWith('assets/ground/'), taxiAsset = (f: string) => f.startsWith('assets/taxi/'), workersAsset = (f: string) => f.startsWith('assets/workers/'), dronesAsset = (f: string) => f.startsWith('assets/drones/'), houseAsset = (f: string) => f.startsWith('assets/houses/'), worksAsset = (f: string) => f.startsWith('assets/works/'), plazaAsset = (f: string) => f.startsWith('assets/plaza/'), festAsset = (f: string) => f.startsWith('assets/fest/'), voteAsset = (f: string) => f.startsWith('assets/vote/'), holeAsset = (f: string) => f.startsWith('assets/hole/'), dealAsset = (f: string) => f.startsWith('assets/deal/'), officeAsset = (f: string) => f.startsWith('assets/office/'), taleAsset = (f: string) => f.startsWith('assets/tale/'), domesAsset = (f: string) => f.startsWith('assets/domes/'), fountainAsset = (f: string) => f.startsWith('assets/fountain/'), photoAsset = (f: string) => f.startsWith('assets/ui/berlin/'), underAsset = (f: string) => f.startsWith('assets/under/'), skyAsset = (f: string) => f.startsWith('assets/sky/'), peopleAsset = (f: string) => f.startsWith('assets/people/'), heroAsset = (f: string) => f.startsWith('assets/heroes/') || f.startsWith('assets/ui/hero_');
   it('every file is listed in the asset register', () => {
     const doc = readFileSync(new URL('../../ASSET_REGISTER.md', import.meta.url), 'utf8');
@@ -122,7 +123,7 @@ describe('assets', () => {
     // phone had to work out for itself before, right when the menu was to move
     // 0.9.2: one more for the instruments of the new tunes; a file is only fetched for the tune that needs it
     // 0.20: three more for the recordings under the sounds (see below); a place or a car is only fetched once it is to be heard
-    expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !carAsset(f) && !robotAsset(f) && !taxiAsset(f) && !workersAsset(f) && !dronesAsset(f) && !worksAsset(f) && !plazaAsset(f) && !clockAsset(f) && !signalAsset(f) && !groundAsset(f) && !festAsset(f) && !voteAsset(f) && !holeAsset(f) && !dealAsset(f) && !officeAsset(f) && !taleAsset(f) && !skyAsset(f) && !underAsset(f) && !domesAsset(f) && !fountainAsset(f) && !houseAsset(f) && !photoAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(44);
+    expect(size(files.filter((f) => !storyAsset(f) && !cityAsset(f) && !carAsset(f) && !robotAsset(f) && !taxiAsset(f) && !workersAsset(f) && !dronesAsset(f) && !worksAsset(f) && !plazaAsset(f) && !clockAsset(f) && !signalAsset(f) && !groundAsset(f) && !festAsset(f) && !voteAsset(f) && !holeAsset(f) && !dealAsset(f) && !officeAsset(f) && !taleAsset(f) && !skyAsset(f) && !underAsset(f) && !domesAsset(f) && !fountainAsset(f) && !rocketAsset(f) && !houseAsset(f) && !photoAsset(f) && !peopleAsset(f) && !heroAsset(f)))).toBeLessThan(44);
     // the city is only loaded by whoever goes there, piece by piece around the player
     expect(size(files.filter(cityAsset))).toBeLessThan(27);
     // the vehicles: the cars in one file and one picture, tram and boats (0.18.0, some 1.2) in another; four more of our own (0.18.0) take 0.9;
@@ -172,6 +173,8 @@ describe('assets', () => {
     expect(files.filter(groundAsset).sort()).toEqual([...fine, ...plain].sort()); expect(size(fine)).toBeLessThan(2.8); expect(size(plain)).toBeLessThan(1.3);
     // the World Clock (0.20.0), fetched by whoever comes to the square; on LOW 3.1 of it
     expect(files.filter(clockAsset).sort()).toEqual(['clock.glb', 'figures.bin', 'light-low.webp', 'light.webp', 'names-low.webp', 'names.webp'].map((n) => `assets/worldclock/${n}`)); expect(size(files.filter(clockAsset))).toBeLessThan(4.2);
+    // the space port (0.21.0): the site for whoever comes near it, each part only where it lies, the suit for whoever wears it
+    expect(files.filter(rocketAsset).sort()).toEqual([...['engine', 'helmet', 'oxygen', 'panel'].map((n) => `assets/rocket/${n}.glb`), 'assets/rocket/pixel.json', ...['rocket', 'suit', 'tower'].map((n) => `assets/rocket/${n}.glb`)]); expect(size(files.filter(rocketAsset))).toBeLessThan(6.2);
     // and so are those who walk there. A phone gets no higher than MEDIUM by itself, which only takes the first twelve; all of them are for HIGH and ULTRA
     const later = CAST.slice(12).map((p) => `assets/people/${p.id}.glb`);
     expect(size(files.filter((f) => peopleAsset(f) && !later.includes(f)))).toBeLessThan(7);
@@ -193,7 +196,7 @@ describe('assets', () => {
     const used = (f: string) => { const n = f.split('/').at(-1)!.replace(/\.webp$/, ''), bare = n.replace(/^(skin|eye|brow|hair|x)_/, '').replace(/_[cmnr]$/, ''); return n.startsWith('sculpt_') ? ROSTER.some((c) => n.startsWith(`sculpt_${c.id}_`)) : look.includes(bare) || src.includes(n) || src.includes(bare); };
     expect(files.filter((f) => f.startsWith('assets/textures/') && !avatarTextures.has(f) && !used(f))).toEqual([]);
     for (const f of avatarTextures) expect(files, f).toContain(f);
-    expect(files.filter((f) => f.endsWith('.glb') && !peopleAsset(f) && !carAsset(f) && !robotAsset(f) && !worksAsset(f) && !plazaAsset(f) && !festAsset(f) && !voteAsset(f) && !holeAsset(f) && !dealAsset(f) && !officeAsset(f) && !skyAsset(f) && !underAsset(f) && !taleAsset(f) && !domesAsset(f) && !fountainAsset(f) && !signalAsset(f) && !clockAsset(f)).sort()).toEqual([...ROSTER.map((c) => c.model), ...HEROES.map((h) => heroConfig(h).model), ...avatarModels, 'assets/characters/hands.glb'].sort());
+    expect(files.filter((f) => f.endsWith('.glb') && !peopleAsset(f) && !carAsset(f) && !robotAsset(f) && !worksAsset(f) && !plazaAsset(f) && !festAsset(f) && !voteAsset(f) && !holeAsset(f) && !dealAsset(f) && !officeAsset(f) && !skyAsset(f) && !underAsset(f) && !taleAsset(f) && !domesAsset(f) && !fountainAsset(f) && !rocketAsset(f) && !signalAsset(f) && !clockAsset(f)).sort()).toEqual([...ROSTER.map((c) => c.model), ...HEROES.map((h) => heroConfig(h).model), ...avatarModels, 'assets/characters/hands.glb'].sort());
   });
   it('has everybody of the city, and their moves as long as the game takes them for', () => {
     expect(files.filter(peopleAsset).sort()).toEqual(['LICENSE.txt', 'blows.bin', 'moves_f.bin', 'moves_m.bin', ...CAST.map((p) => `${p.id}.glb`)].map((f) => `assets/people/${f}`).sort());

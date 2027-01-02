@@ -36,26 +36,26 @@ vec3 cubes( vec3 d ) {
 }
 vec3 berlin( vec3 d ) {
   float up = d.y; vec3 c = mix( vec3( 0.075, 0.03, 0.13 ), vec3( 0.006, 0.008, 0.03 ), smoothstep( -0.02, 0.4, up ) ); c += vec3( 1.0, 0.3, 0.5 ) * 0.11 * exp( - abs( up + 0.01 ) * 22.0 ) + vec3( 0.1, 0.55, 1.0 ) * 0.12 * exp( - abs( up - 0.03 ) * 45.0 );
-  vec2 s = d.xz / ( 0.22 + max( 0.0, up ) ); float curtain = fbm( s * vec2( 1.5, 0.5 ) + vec2( uTime * 0.03, 4.0 ) ), ribs = 0.6 + 0.4 * noise( s * 9.0 + uTime * 0.2 ); c += mix( vec3( 0.03, 0.75, 0.6 ), vec3( 0.6, 0.12, 0.9 ), smoothstep( 0.45, 0.7, curtain ) ) * pow( max( 0.0, curtain - 0.42 ), 1.5 ) * 2.2 * ribs * smoothstep( 0.04, 0.2, up ) * smoothstep( 0.9, 0.3, up );
-  vec2 k = d.xz / ( 1.0 + abs( up ) ) * 210.0, i = floor( k ); c += step( 0.984, hash( i ) ) * smoothstep( 0.4, 0.0, length( fract( k ) - 0.5 ) ) * ( 0.6 + 0.4 * sin( uTime * 2.0 + hash( i + 9.0 ) * 40.0 ) ) * smoothstep( 0.02, 0.3, up ) * 0.9;
+  vec2 s = d.xz / ( 0.22 + max( 0.0, up ) ); float curtain = fbm( s * vec2( 1.5, 0.5 ) + vec2( uTime * 0.03, 4.0 ) ), ribs = 0.6 + 0.4 * noise( s * 9.0 + uTime * 0.2 ); c += mix( vec3( 0.03, 0.75, 0.6 ), vec3( 0.6, 0.12, 0.9 ), smoothstep( 0.45, 0.7, curtain ) ) * pow( max( 0.0, curtain - 0.42 ), 1.5 ) * 2.2 * ribs * smoothstep( 0.04, 0.2, up ) * ( 1.0 - smoothstep( 0.3, 0.9, up ) );
+  vec2 k = d.xz / ( 1.0 + abs( up ) ) * 210.0, i = floor( k ); c += step( 0.984, hash( i ) ) * ( 1.0 - smoothstep( 0.0, 0.4, length( fract( k ) - 0.5 ) ) ) * ( 0.6 + 0.4 * sin( uTime * 2.0 + hash( i + 9.0 ) * 40.0 ) ) * smoothstep( 0.02, 0.3, up ) * 0.9;
   if ( up < -0.006 ) {
     float t = - DOWN / up; vec2 p = d.xz * t + vec2( 0.0, uTime * 34.0 ); float wide = max( fwidth( p.x ), fwidth( p.y ) ), blur = smoothstep( 6.0, 42.0, wide );
     // every district has streets of its own direction, bent a little; between them lie parks, lakes and the river
     vec2 cell = floor( p / 620.0 + 0.35 * vec2( noise( p * 0.004 ), noise( p.yx * 0.004 + 7.0 ) ) ); float a = hash( cell ) * 1.5, ca = cos( a ), sa = sin( a ); vec2 q = mat2( ca, sa, - sa, ca ) * ( p + 46.0 * vec2( noise( p * 0.007 + 3.0 ), noise( p * 0.007 + 11.0 ) ) );
-    float thick = smoothstep( 0.36, 0.62, fbm( p * 0.0016 + 2.0 ) + 0.1 ), lit = 0.35 + 0.65 * hash( floor( q / 74.0 ) ), bend = p.x * 0.5 + 220.0 * sin( p.y * 0.0021 ) + 70.0 * sin( p.y * 0.0071 ) - 60.0, river = smoothstep( 34.0, 20.0, abs( bend ) );
+    float thick = smoothstep( 0.36, 0.62, fbm( p * 0.0016 + 2.0 ) + 0.1 ), lit = 0.35 + 0.65 * hash( floor( q / 74.0 ) ), bend = p.x * 0.5 + 220.0 * sin( p.y * 0.0021 ) + 70.0 * sin( p.y * 0.0071 ) - 60.0, river = ( 1.0 - smoothstep( 20.0, 34.0, abs( bend ) ) );
     vec2 big = abs( fract( q / 310.0 ) - 0.5 ) * 310.0, small = abs( fract( q / vec2( 74.0, 52.0 ) ) - 0.5 ) * vec2( 74.0, 52.0 ); float main = exp( - ( 155.0 - max( big.x, big.y ) ) / ( 3.5 + wide * 0.45 ) ), lane = exp( - min( 37.0 - small.x, 26.0 - small.y ) / ( 1.6 + wide * 0.4 ) );
     float beads = 0.45 + 0.55 * step( 0.5, hash( floor( q / 6.0 ) ) ), window = step( 0.8, hash( floor( q / 5.0 ) ) ) * ( 1.0 - smoothstep( 2.5, 9.0, wide ) ), hue = hash( floor( q / 74.0 ) + 31.0 );
     vec3 neon = hue < 0.12 ? vec3( 0.1, 0.75, 1.0 ) : hue < 0.24 ? vec3( 1.0, 0.2, 0.65 ) : vec3( 1.0, 0.66, 0.34 ), g = vec3( 0.006, 0.009, 0.022 ) + thick * ( vec3( 1.0, 0.6, 0.28 ) * main * ( 0.9 - 0.45 * blur ) + neon * lane * beads * lit * ( 0.34 - 0.2 * blur ) + mix( vec3( 1.0, 0.8, 0.5 ), neon, 0.5 ) * window * 0.5 * lit + neon * 0.05 * lit );
     // a few squares and towers that shine brighter than the rest
     vec2 spot = floor( p / 240.0 ), off = ( fract( p / 240.0 ) - 0.25 - 0.5 * vec2( hash( spot ), hash( spot + 5.0 ) ) ) * 240.0; g += step( 0.72, hash( spot + 2.0 ) ) * thick * mix( vec3( 0.2, 0.8, 1.0 ), vec3( 1.0, 0.3, 0.7 ), step( 0.5, hash( spot + 8.0 ) ) ) * 0.8 * exp( - dot( off, off ) / 420.0 );
-    g = mix( g, vec3( 0.012, 0.04, 0.085 ) + vec3( 0.15, 0.5, 0.8 ) * 0.1 * noise( p * 0.06 + uTime ), river ); g += vec3( 1.0, 0.7, 0.4 ) * 0.5 * smoothstep( 7.0, 1.0, abs( abs( bend ) - 38.0 ) ) * beads * ( 1.0 - blur );
+    g = mix( g, vec3( 0.012, 0.04, 0.085 ) + vec3( 0.15, 0.5, 0.8 ) * 0.1 * noise( p * 0.06 + uTime ), river ); g += vec3( 1.0, 0.7, 0.4 ) * 0.5 * ( 1.0 - smoothstep( 1.0, 7.0, abs( abs( bend ) - 38.0 ) ) ) * beads * ( 1.0 - blur );
     float cloud = smoothstep( 0.5, 0.8, fbm( ( d.xz * t * 0.7 + vec2( 0.0, uTime * 48.0 ) ) * 0.0035 ) ); g = mix( g, vec3( 0.05, 0.045, 0.1 ) + g * 0.4, cloud * 0.8 );
     c = mix( g, c, smoothstep( 1800.0, 12000.0, t ) );
   }
   return c;
 }
 void main() {
-  vec3 d = normalize( uX * vQ.x * uLens.x + uY * vQ.y * uLens.y - uZ ); vec2 b = floor( vQ * vec2( uLens.x / uLens.y, 1.0 ) * 15.0 ); float far = length( b / 15.0 ) * 0.5 + 0.22 * hash( b ), front = uReal * 1.75 - 0.12, k = step( far, front ), rim = smoothstep( 0.13, 0.0, abs( far - front ) ) * step( 0.001, uReal ) * step( uReal, 0.999 );
+  vec3 d = normalize( uX * vQ.x * uLens.x + uY * vQ.y * uLens.y - uZ ); vec2 b = floor( vQ * vec2( uLens.x / uLens.y, 1.0 ) * 15.0 ); float far = length( b / 15.0 ) * 0.5 + 0.22 * hash( b ), front = uReal * 1.75 - 0.12, k = step( far, front ), rim = ( 1.0 - smoothstep( 0.0, 0.13, abs( far - front ) ) ) * step( 0.001, uReal ) * step( uReal, 0.999 );
   vec3 c; if ( k > 0.5 ) c = berlin( d ); else { c = cubes( d ); } c += mix( vec3( 0.1, 0.8, 1.0 ), vec3( 1.0, 0.25, 0.8 ), hash( b + 5.0 ) ) * rim * 0.55;
   gl_FragColor = vec4( c, 1.0 );
 }`;
@@ -65,7 +65,7 @@ const TURN = /* glsl */`float turned( float high, float odd ) { return clamp( ( 
 const LIT = /* glsl */`
 vec3 lit( vec3 skin, float metal, float rough, vec3 n, vec3 to, float y ) {
   vec3 moon = normalize( vec3( -0.5, 0.55, 0.65 ) ), side = normalize( vec3( 0.9, 0.1, -0.35 ) ), r = reflect( - to, n ), f0 = mix( vec3( 0.04 ), skin, metal ), paint = skin * ( 1.0 - 0.8 * metal ), key = mix( vec3( 1.5, 1.42, 1.25 ), vec3( 0.95, 1.0, 1.25 ), uReal ), rim = mix( vec3( 0.25, 0.4, 0.7 ), vec3( 1.5, 0.22, 0.85 ), uReal ), low = mix( vec3( 0.3, 0.42, 0.5 ), vec3( 0.42, 0.2, 0.26 ), uReal ), high = mix( vec3( 0.34, 0.44, 0.66 ), vec3( 0.07, 0.09, 0.2 ), uReal );
-  vec3 c = paint * ( key * max( 0.0, dot( n, moon ) ) + rim * max( 0.0, dot( n, side ) ) + mix( low, high, 0.5 + 0.5 * n.y ) ); float sharp = mix( 220.0, 10.0, rough ), edge = pow( 1.0 - max( 0.0, dot( n, to ) ), 4.0 );
+  vec3 c = paint * ( key * max( 0.0, dot( n, moon ) ) + rim * max( 0.0, dot( n, side ) ) + mix( low, high, 0.5 + 0.5 * n.y ) ); float sharp = mix( 220.0, 10.0, rough ), edge = pow( max( 0.0, 1.0 - max( 0.0, dot( n, to ) ) ), 4.0 );
   c += ( f0 + ( 1.0 - f0 ) * edge * ( 1.0 - rough ) ) * ( mix( low, high, 0.5 + 0.5 * r.y ) * 1.2 + key * pow( max( 0.001, dot( r, moon ) ), sharp ) * ( 1.0 + sharp * 0.03 ) + rim * pow( max( 0.001, dot( r, side ) ), sharp ) * ( 1.0 + sharp * 0.02 ) );
   return c + paint * vec3( 1.0, 0.5, 0.18 ) * 1.5 * exp( - max( 0.0, y ) * 0.2 ) * ( 0.9 + 0.1 * sin( uTime * 40.0 ) );
 }`;
@@ -108,7 +108,7 @@ export class FlightView {
           vec3 b = floor( vP * 3.8 ); float t = turned( clamp( vP.y / 32.0, 0.0, 1.0 ), hash( b.xz + b.y * 7.3 ) ); if ( t < 0.42 ) discard;
           vec3 skin = texture2D( tColour, vUv ).rgb * 0.8, orm = texture2D( tMore, vUv ).rgb, n = normalize( vN ), to = normalize( vTo ); if ( dot( n, to ) < -0.2 ) n = - n; n = normalize( mix( n, relief( n, texture2D( tSlope, vUv ).rg * 2.0 - 1.0 ), 0.8 ) );
           float a = atan( vP.z, vP.x ) * 2.5465, near = 1.0 - smoothstep( 0.01, 0.06, fwidth( vP.y ) ); vec2 q = vec2( fract( a ), fract( vP.y / 1.6 ) ), e = min( q, 1.0 - q ) * vec2( 0.7, 1.6 ); skin *= ( 1.0 - 0.45 * ( 1.0 - smoothstep( 0.006, 0.02, min( e.x, e.y ) ) ) * near ) * mix( 0.5, 1.0, smoothstep( 0.5, 6.0, vP.y ) );
-          vec3 c = lit( skin, orm.b, clamp( orm.g, 0.15, 1.0 ), n, to, vP.y ); c += vec3( 0.1, 0.8, 1.0 ) * ( smoothstep( 0.06, 0.0, abs( vP.y - 24.4 ) ) + smoothstep( 0.06, 0.0, abs( vP.y - 19.2 ) ) ) * 1.6 + vec3( 0.2, 0.85, 1.0 ) * 2.5 * smoothstep( 0.75, 0.42, t ); gl_FragColor = vec4( c, 1.0 );
+          vec3 c = lit( skin, orm.b, clamp( orm.g, 0.15, 1.0 ), n, to, vP.y ); c += vec3( 0.1, 0.8, 1.0 ) * ( ( 1.0 - smoothstep( 0.0, 0.06, abs( vP.y - 24.4 ) ) ) + ( 1.0 - smoothstep( 0.0, 0.06, abs( vP.y - 19.2 ) ) ) ) * 1.6 + vec3( 0.2, 0.85, 1.0 ) * 2.5 * ( 1.0 - smoothstep( 0.42, 0.75, t ) ); gl_FragColor = vec4( c, 1.0 );
         }`,
     }))); true_.rotation.y = Math.PI / 4; ship.add(cubes, true_);
     // the fire: cubes on one side, a jet with knots of light on the other
@@ -121,7 +121,7 @@ export class FlightView {
     // what one passes: cubes of cloud, then threads of light
     const dust = 240, far = new Float32Array(dust * 4), rod = new BoxGeometry(1, 1, 1), h = d.add(new InstancedBufferGeometry()); for (let i = 0; i < dust; i++) { const a = i * 2.399, r = 13 + 52 * ((i * 0.618) % 1); far.set([Math.cos(a) * r, (i * 0.381) % 1, Math.sin(a) * r, (i * 0.747) % 1], i * 4); } h.index = rod.index; h.setAttribute('position', rod.attributes.position); h.setAttribute('aSeed', new InstancedBufferAttribute(far, 4)); h.instanceCount = dust; rod.dispose();
     const pass = new Mesh(h, d.add(new ShaderMaterial({ uniforms: base, transparent: true, depthWrite: false, blending: AdditiveBlending,
-      vertexShader: /* glsl */`attribute vec4 aSeed; uniform float uTime, uReal; varying vec3 vC; void main() { float y = 70.0 - 150.0 * fract( aSeed.y + uTime * ( 0.5 + 0.4 * aSeed.w ) ); vec3 s = mix( vec3( 0.34 ), vec3( 0.035, 5.5, 0.035 ), uReal ); vC = mix( vec3( 0.5, 0.6, 0.75 ), aSeed.w < 0.5 ? vec3( 0.15, 0.75, 1.0 ) : vec3( 1.0, 0.3, 0.75 ), uReal ) * smoothstep( 80.0, 40.0, abs( y ) ); gl_Position = projectionMatrix * modelViewMatrix * vec4( vec3( aSeed.x, y, aSeed.z ) + position * s, 1.0 ); }`,
+      vertexShader: /* glsl */`attribute vec4 aSeed; uniform float uTime, uReal; varying vec3 vC; void main() { float y = 70.0 - 150.0 * fract( aSeed.y + uTime * ( 0.5 + 0.4 * aSeed.w ) ); vec3 s = mix( vec3( 0.34 ), vec3( 0.035, 5.5, 0.035 ), uReal ); vC = mix( vec3( 0.5, 0.6, 0.75 ), aSeed.w < 0.5 ? vec3( 0.15, 0.75, 1.0 ) : vec3( 1.0, 0.3, 0.75 ), uReal ) * ( 1.0 - smoothstep( 40.0, 80.0, abs( y ) ) ); gl_Position = projectionMatrix * modelViewMatrix * vec4( vec3( aSeed.x, y, aSeed.z ) + position * s, 1.0 ); }`,
       fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4( vC * 0.55, 1.0 ); }' }))); pass.frustumCulled = false; ship.add(pass);
   }
   /** Shows it `t` seconds after its beginning. */
