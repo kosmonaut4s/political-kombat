@@ -77,7 +77,7 @@ class Sheet:
         elif k == 1: # slots for air
             a = min(.3, w * .32); n = int(min(7, h * .6 / .06))
             for i in range(n): z = cz + (i - (n - 1) / 2) * .06; b, q, _ = s.rect(cx - a, z - .016, cx + a, z + .016, -.011, .014, .006); s.c[b] *= (1 - .85 * q)[..., None]; s.m[b] *= 1 - q
-        elif k == 2: s.write(R.choice(['A 38', '§ 7', 'BER 0815', '§ 218b', 'B 20/3', 'TOP 11', '49 %']), cx, cz, min(.16, h * .25), (.5, .5, .48))
+        elif k == 2: s.write(R.choice(['A 38', '§ 7', 'BER 0815', '§ 12 b', 'B 20/3', 'TOP 11', '49 %']), cx, cz, min(.16, h * .25), (.5, .5, .48))
         elif k == 3: # a lamp behind glass
             b, q, _ = s.rect(x0 + .07, cz - .012, x1 - .07, cz + .012, -.003, .01); hue = [(.05, .75, 1.), (1., .55, .08), (1., .05, .03)][R.integers(0, 3)]; s.c[b] = s.c[b] * (1 - q[..., None]) + np.asarray(hue) * q[..., None]; s.e[b] = np.maximum(s.e[b], q * .8)
         elif k == 4: # a round filler cap

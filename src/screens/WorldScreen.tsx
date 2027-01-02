@@ -79,7 +79,7 @@ import { appointment, OFFICE_CUES } from '@/world/cinema/office';
 import { ARRIVING, LAUNCHING, LEAVES as LEFT, PORT_SPOT } from '@/world/cinema/rocket';
 import { useRocket } from '@/store/rocket';
 import { type End, endOf } from '@/world/rocket/links';
-import { EXIT, next, type Part, PARTS } from '@/world/rocket/plan';
+import { AXIS, comeHome, depart, EXIT, FUEL, LIFT, next, PAD, type Part, PARTS, TOWER, turnBack } from '@/world/rocket/plan';
 import { RocketSite } from '@/world/view/RocketSite';
 import { HOLE } from '@/world/cinema/hole';
 import { VOTE } from '@/world/cinema/vote';
@@ -235,7 +235,7 @@ export function WorldScreen() {
   /** only what the map has stopped goes on when it is closed */
   const shown = useRef(false), show = useCallback((on: boolean) => { if (shown.current === on) return; shown.current = on; world.current?.hold(on); setOpen(on); }, []), openMap = useCallback(() => show(true), [show]);
   /** the space port: what is drawn of it, and whether its desk is open */
-  const site = useRef<RocketSite | null>(null), [dock, setDock] = useState(false);
+  const site = useRef<RocketSite | null>(null), [dock, setDock] = useState<false | 'desk' | 'check'>(false), /** a part of the rocket is being paid for */ bills = useRef(false);
   /** the office, which tab was open there last, that a place for a mission is being chosen on the map, and the player whose card is open */
   const [office, setOffice] = useState(false), [tab, setTab] = useState<Tab>('shop'), [picking, setPicking] = useState(false), picks = useRef(false), [person, setPerson] = useState<{ id: number; name: string } | null>(null);
   const closeMap = useCallback(() => { setAsking(false); world.current?.overlook(false); show(false); if (picks.current) { picks.current = false; setPicking(false); setOffice(true); } }, [show]);
@@ -244,7 +244,7 @@ export function WorldScreen() {
   /** what somebody is saying something about, and where they stand */
   const [rate, setRate] = useState<{ at: Located; me: { x: number; z: number; heading: number } } | null>(null), street = useRef(where);
   /** the admin comes from the mailbox, to where a player has left an idea */
-  const state = useLocation().state as { visit?: Visit; landed?: string } | null, /** from where the rocket has just brought somebody */ [landed0] = useState(() => (test ? null : endOf(state?.landed))), [visit] = useState(() => (sanitizePlace(state?.visit) ? state!.visit! : null)), /** where one is going to stand */ [last] = useState(() => (landed0 ? EXIT : null) ?? visit ?? (!test && useScenes.getState().arrived ? lastPlace() : null));
+  const state = useLocation().state as { visit?: Visit; landed?: string; lost?: boolean } | null, /** from where the rocket has just brought somebody */ [landed0] = useState(() => (test ? null : endOf(state?.landed))), [visit] = useState(() => (sanitizePlace(state?.visit) ? state!.visit! : null)), /** where one is going to stand */ [last] = useState(() => (landed0 ? EXIT : null) ?? visit ?? (!test && useScenes.getState().arrived ? lastPlace() : null));
   const leave = useCallback(() => { void go('/menue', { replace: true }); }, [go]);
   /** the settings, from which one also leaves the city: nobody is thrown out of it by one key */
   const [menu, setMenu] = useState<boolean | 'site'>(false), openMenu = useCallback(() => { setRead(null); setMenu(true); }, []), closeMenu = useCallback(() => setMenu(false), []), openSite = useCallback(() => { setRead(null); setMenu('site'); }, []);
@@ -400,7 +400,9 @@ export function WorldScreen() {
             const shot = task.current?.job.sees(x, z, s.camera.yaw); if (shot) return { title: tr('Foto machen'), use: () => { const e = task.current; if (!e?.job.left.includes(shot)) return; audio.play('cameraFlash'); if (!useSettings.getState().graphics.reducedMotion) area.current?.animate([{ filter: 'brightness(4)' }, { filter: 'none' }], 450); e.job.snap(shot); e.look(); } };
             const sits = r ? -1 : talks.current?.nearest(x, z) ?? -1; if (sits >= 0) return { title: `${tr('Unterschreiben lassen')}: ${tr(WHO[sits].name)}`, use: () => signs.current(sits) };
             const office = r || task.current ? 0 : palace.current?.nearest(x, z) ?? 0; if (office) return { title: deedNow().due ? `${tr('Ernennen lassen')}: ${tr(STEPS[office].name)}` : tr('Ernennung noch einmal ansehen'), use: () => swears.current() };
-            if (!r && !s.brawl?.active && !task.current) { const found = site.current?.nearest(x, z); if (found) return { title: `${tr('Mitnehmen')}: ${tr(found.name)}`, use: () => { const { got, mark } = useRocket.getState(); mark({ got: [...got, found.id] }); audio.play('combo'); setNote(tr(found.text)); } }; if (site.current?.atDesk(x, y, z)) return { title: tr('Startpult bedienen'), use: () => { covered.current = true; setNote(null); setRead(null); setDock(true); } }; }
+            if (!r && !s.brawl?.active && !task.current) { const found = site.current?.nearest(x, z); if (found) { const price = 'find' in found.how ? found.how.price : undefined; return { title: `${tr(price ? 'Kaufen' : 'Mitnehmen')}: ${tr(found.name)}${price ? ` · ${tr('{n} Credits', { n: price })}` : ''}`, use: () => { const take = () => { const { got, mark } = useRocket.getState(); mark({ got: [...got, found.id] }); audio.play('combo'); setNote(tr(found.text)); }; if (!price) { take(); return; } if (bills.current) return; bills.current = true; void pay(`rocket-${found.id}`, price).then((why) => { if (why) setNote(why); else take(); }).finally(() => { bills.current = false; }); } }; } const port = site.current?.at(x, y, z), open = (first: 'desk' | 'check') => { covered.current = true; setNote(null); setRead(null); setDock(first); };
+              if (port === 'desk') return { title: tr('Startpult bedienen'), use: () => open('desk') }; if (port === 'test') return { title: tr('Systeme prüfen'), use: () => open('check') }; if (port === 'pump') return { title: `${tr('Tanken')} · ${tr('{n} Credits', { n: FUEL.price })}`, use: () => { const { begun, built, fuel } = useRocket.getState(); if (!begun || built < PARTS.length) setNote('Tanken geht erst, wenn die Rakete fertig ist. Sonst steht hier nur eine Pfütze.'); else if (fuel >= 100) setNote('Der Tank ist schon voll.'); else if (!bills.current) { bills.current = true; void fuelUp.current().then((ok) => { if (ok) setNote('Vollgetankt. Der Preis steht noch aus dem letzten Wahlkampf.'); }).finally(() => { bills.current = false; }); } } };
+              if (port === 'up' || port === 'down') return { title: tr(port === 'up' ? 'Mit dem Aufzug nach oben' : 'Mit dem Aufzug nach unten'), use: () => { const to = port === 'up' ? LIFT.roof : LIFT.deck; audio.play('whoosh'); Object.assign(s.mover, { x: AXIS.x + to.x, y: PAD.top + (port === 'up' ? TOWER.high : TOWER.deck), z: AXIS.z + to.z, vx: 0, vy: 0, vz: 0 }); } }; }
             const egg = eggs?.nearest(x, z); if (egg) return { title: tr(egg.act), use: () => eggs?.start() };
             const mend = r || s.brawl?.active ? null : mends.current?.nearest(x, z); if (mend) return { title: tr(mend.n ? MORE.act : mend.spot.act), use: () => fix.current(mend) };
             const hours = r || s.brawl?.active ? null : watch.current?.near(x, y, z, setNote); if (hours) return hours;
@@ -563,7 +565,8 @@ export function WorldScreen() {
         if (!test) { s.listen(false); await s.gather((n) => { loaded.current = SETTLED + (1 - SETTLED) * n; }, () => gone); if (gone) return; if (!covered.current) s.listen(true); }
         setFull(true);
         const { arrived, beaten: all, finale, mark } = useScenes.getState();
-        if (landed0) play({ ...ARRIVING, live: (t) => site.current?.play(t, true) }, PORT_SPOT, () => { site.current?.play(null); useRocket.getState().mark({ flights: useRocket.getState().flights + 1 }); if (!useRocket.getState().suited) void undress.current(false); setNote(useRocket.getState().built < PARTS.length ? 'Gelandet. Das Amt hat Deine Rakete sofort zerlegt: Die Plakette fehlt. Für den Rückflug baust Du hier eine neue. Geh ans Startpult.' : 'Willkommen zurück in Berlin. Die Rakete steht wieder auf ihrem Platz.'); });
+        if (landed0) play({ ...ARRIVING, live: (t) => site.current?.play(t, true) }, PORT_SPOT, () => { site.current?.play(null); { const { mark } = useRocket.getState(); mark(state?.lost ? turnBack() : comeHome(useRocket.getState(), landed0)); /* a page that is loaded anew has not landed again */ window.history.replaceState({ ...(window.history.state as object | null), usr: null }, ''); } if (!useRocket.getState().suited) void undress.current(false); setNote(useRocket.getState().built < PARTS.length ? 'Gelandet. Das Amt hat Deine Rakete sofort zerlegt: Die Plakette fehlt. Für den Rückflug baust Du hier eine neue. Geh ans Startpult.' : 'Willkommen zurück in Berlin. Die Rakete steht wieder auf ihrem Platz.'); });
+        else if (useRocket.getState().aloft) { useRocket.getState().mark(turnBack()); setNote('Der Flug wurde unterbrochen. Deine Rakete steht wieder am Raumhafen, der Tank ist voll.'); }
         else if (!arrived) play(ARRIVAL, ARRIVAL_SPOT, (seen) => { if (seen) mark({ arrived: true }); setNote(GOAL); });
         // whoever closed the page or opened the map right after the last win still gets it
         else if (!finale && filmed() && all.length === RIVALS.length) play(FINALE, FINALE_SPOT, (seen) => { if (seen) mark({ finale: true }); });
@@ -572,7 +575,7 @@ export function WorldScreen() {
     const put = () => { if (world.current && !test) keepPlace(world.current.stand); };
     window.addEventListener('pagehide', put);
     return () => { put(); window.removeEventListener('pagehide', put); gone = true; space.on = false; site.current?.dispose(); site.current = null; nobody(); answer.current = null; setAsks(null); setBuilt(0); loaded.current = 0; setFull(false); setLanded(false); setRound(null); exposeWorld(null); enableMenuNav(true); showStage(false); people?.dispose(); guests?.dispose(); fellows?.dispose(); eggs?.dispose(); world.current?.fest?.dispose(); setOthers(null); setOnline(null); meets.current = null; world.current?.dispose(); world.current = null; plan?.dispose(); setReady(null); setRivals(null); setDuel(null); setTalk(null); setWay(null); setCab('none'); setAsking(false); setMenu(false); setOffice(false); setPerson(null); setPicking(false); picks.current = false; setFilm(null); setAtlas(null); setMaps(false); setOpen(false); shown.current = false; end(); };
-  }, [openMenu, test, show, openMap, closeMap, challenge, play, ask, visit, last, landed0]);
+  }, [openMenu, test, show, openMap, closeMap, challenge, play, ask, visit, last, landed0]); // eslint-disable-line react-hooks/exhaustive-deps -- state.lost comes with landed0
   useEffect(() => {
     if (!ready || !showFps) return;
     const n = window.setInterval(() => { const f = world.current?.stats(); if (f && fps.current) fps.current.textContent = `${Math.round(f.fps)} FPS · ${f.quality} · ${Math.round(f.scale * 100)} % · ${Math.round(f.triangles / 1000)}k · CPU ${f.work.toFixed(1)} ms · ${f.chip}`; }, 500);
@@ -603,7 +606,7 @@ export function WorldScreen() {
     if (hero !== avatar.hero && !(await ready!.dress(avatarConfig({ ...avatar, hero })))) return;
     choose(hero); others?.dress(useStoryAvatar.getState().avatar); setAsks(null);
   };
-  useLayoutEffect(() => { covered.current = open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || dock || !!person || cut || riding; }, [open, duel, film, asks, talk, rate, menu, office, dock, person, cut, riding]);
+  useLayoutEffect(() => { covered.current = open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!dock || !!person || cut || riding; }, [open, duel, film, asks, talk, rate, menu, office, dock, person, cut, riding]);
   useEffect(() => { street.current = where; }, [where]);
   useEffect(() => { if (atlas) ready?.view.spread?.(atlas.rough.canvas, atlas.area); }, [ready, atlas]);
   // a film or a fight has a camera of its own, and afterwards one is with the player again
@@ -755,7 +758,7 @@ export function WorldScreen() {
   useEffect(() => { fix.current = ({ district, spot, n: had }) => {
     if (!ready) return;
     const said = had ? MORE.done[(had + district.spots.indexOf(spot)) % MORE.done.length] : spot.done;
-    hand.current.add(spot.id); ready.press?.report('repair'); audio.play('land'); ready.emote('cheer', 2.4); setNote(said); lightUp(district.id, spot.id);
+    hand.current.add(spot.id); ready.press?.report('repair'); audio.play('land'); ready.emote('cheer', 2.4); setNote(said); useRocket.getState().count('lights'); lightUp(district.id, spot.id);
     void share(district.id, spot.id).then((n) => { if (n) setNote(`${tr(said)} ${tr('+{n} für ganz Berlin.', { n })}`); });
   }; }, [ready]);
   /** The Weltzeituhr goes by the time that is the same for everybody, and answers whoever asks it. */
@@ -863,10 +866,12 @@ export function WorldScreen() {
   /** At the desk of the space port: a part goes in, somebody is led to where one lies, puts the suit on, or leaves Berlin. */
   const install = (p: Part) => { const r = useRocket.getState(), step = next(r); if (step.do !== 'build' || step.part !== p) return; r.mark({ built: r.built + 1 }); setDock(false); site.current?.install(); audio.play('land'); window.setTimeout(() => audio.play('hitEnergy'), 500); window.setTimeout(() => audio.play('combo'), 3200); setNote(tr('{part} eingebaut. {n} von {all} Teilen.', { part: tr(p.name), n: r.built + 1, all: PARTS.length })); };
   const seek = (p: Part) => { if (!ready || !('find' in p.how)) return; const [x, z] = p.how.find, a = p.id.length * 1.7; setDock(false); setNote(p.hint); navi?.start({ name: `${tr('Suchgebiet')}: ${tr(p.name)}`, x: x + Math.sin(a) * 30, z: z + Math.cos(a) * 30 }, ready.mover.x, ready.mover.z); };
+  const refuel = async () => { const { built, fuel, mark } = useRocket.getState(); if (built < PARTS.length || fuel >= 100) return false; const why = await pay('rocket-fuel', FUEL.price); if (why) { setNote(why); setDock(false); return false; } mark({ fuel: 100 }); audio.play('whoosh'); return true; };
+  const fuelUp = useRef(refuel); useEffect(() => { fuelUp.current = refuel; });
   const suitUp = async (on: boolean) => { if (!ready) return; space.on = on; const there = await ready.dress(avatarConfig(useStoryAvatar.getState().avatar)).catch(() => false); if (!there) { space.on = !on; return; } useRocket.getState().mark({ suited: on }); audio.play('whoosh'); }; useEffect(() => { undress.current = suitUp; });
   const takeOff = (to: End) => {
     if (!ready || next(useRocket.getState()).do !== 'fly') return; setDock(false);
-    const leave = () => { useRocket.getState().mark({ flights: useRocket.getState().flights + 1 }); void go(`/flug/${to}`); };
+    const leave = () => { const gone = depart(useRocket.getState(), to); if (!gone) return; useRocket.getState().mark(gone); void go(`/flug/${to}`); };
     if (!filmed() || !site.current?.there) { leave(); return; }
     let gone = false; covered.current = true; setNote(null); play({ ...LAUNCHING, live: (s) => { site.current?.play(s); if (s >= LEFT && !gone) { gone = true; leave(); } } }, PORT_SPOT, () => { if (!gone) { gone = true; leave(); } });
   };
@@ -923,7 +928,7 @@ export function WorldScreen() {
       {!full && !error && <button type="button" className="icon-btn absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)]" data-sound="back" aria-label={t('Zurück')} onClick={leave}><Icon name="back" /></button>}
       {/* what lies under the large map cannot be reached with the keyboard */}
       {/* while the map of the loading screen is still over it, it is painted below that already: its first picture keeps the graphics chip busy for up to a fifth of a second */}
-      {ready && <div className={landed || test || arrives ? 'contents' : 'absolute inset-0 isolate'} inert={(!landed && !test) || open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || dock || !!person || cut} style={{ visibility: duel || film || cut || mapped || facing ? 'hidden' : undefined }}>
+      {ready && <div className={landed || test || arrives ? 'contents' : 'absolute inset-0 isolate'} inert={(!landed && !test) || open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!dock || !!person || cut} style={{ visibility: duel || film || cut || mapped || facing ? 'hidden' : undefined }}>
         {scout && <ScoutHud scout={scout} count={NOTES.filter((n) => found.includes(n.id)).length} touch={touch} still={still} />}
         <div style={{ visibility: scout ? 'hidden' : undefined }} className="reports pointer-events-none absolute top-[calc(var(--safe-t)+0.75rem)] left-[calc(var(--safe-l)+0.75rem)] flex flex-col items-start gap-3 low:flex-row low:flex-wrap low:gap-2 low:max-w-[calc(100vw-var(--mini-top)-1.75rem-var(--safe-l)-var(--safe-r))] low:[&>header]:w-full">{/* never under the mini map, whose room is counted in map.css; on a low screen what hangs below stands side by side, or it would lie under the stick, and the wide sign of an event comes last, or a short one would stand before the head of the hero */}<header data-covers="self" className="flex flex-wrap items-center gap-3 whitespace-nowrap landscape:max-w-[calc(100vw-var(--mini-top)-1.75rem-var(--safe-l)-var(--safe-r))] landscape:gap-y-1.5 portrait:max-w-56 portrait:gap-2">
           <button type="button" className="icon-btn pointer-events-auto" data-sound="back" aria-label={t('Zurück')} onClick={openMenu}><Icon name="back" /></button>
@@ -933,7 +938,7 @@ export function WorldScreen() {
           {!test && <EnergyChip />}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-label={t('Ort bewerten')} title={t('Ort bewerten')} data-testid="world-rate" onClick={openRate}><span aria-hidden="true">👍💡</span>{device === 'keyboard' && <kbd className="key ml-2">B</kbd>}</button>}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-label={t('Bürgeramt')} title={t('Bürgeramt')} data-testid="world-office" onClick={() => openOffice()}><span aria-hidden="true">🏛️</span>{device === 'keyboard' && <kbd className="key ml-2">N</kbd>}</button>}
-          {!test && !flies && <EmoteBar device={device} off={open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || dock || !!person || cut} onEmote={gesture} />}
+          {!test && !flies && <EmoteBar device={device} off={open || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!dock || !!person || cut} onEmote={gesture} />}
           {!test && <button type="button" className="label pointer-events-auto bg-ink/70 px-3 py-1 text-[0.95rem] portrait:px-2" aria-pressed={together} title={t('Berlin mit anderen Spielern')} data-testid="world-online" onClick={() => useSettings.getState().patch('game', { online: !together })}><Short full={!together ? t('Offline: allein') : online === null ? t('Online: suche Server') : shard ? t('Berlin {shard}, {n} da', { shard, n: online }) : t('Spieler hier: {n}', { n: online })} short={!together ? 'Offline' : online === null ? 'Online …' : shard ? `${shard} · ${online}` : `Online ${online}`} /></button>}
         </header><div className="reports-list" data-covers>{!flies && !drives && <ControlTips world={ready} device={device} maps={maps} open={above} />}{news && <NewsChip news={news} />}{!test && <FestChip world={ready} device={device} onEmote={flies ? undefined : gesture} onGo={navi ? (to) => navi.start(to, ready.mover.x, ready.mover.z) : undefined} />}{tale.tale && !errand && !way && <TaleChip tale={tale.tale} world={ready} onGo={navi ? (to) => navi.start(to, ready.mover.x, ready.mover.z) : undefined} />}{!test && !flies && !drives && !errand && !way && !news && <OfficeChip keys={device === 'keyboard'} onGo={swear} />}{!test && !errand && !way && <LifeChip at={standing} onOpen={openLife} />}{way && <WayChip name={way.name} far={() => Math.round(Math.hypot(way.x - ready.mover.x, way.z - ready.mover.z))} />}{errand && <JobChip job={errand.job} at={() => ready.mover} />}{navi?.goal && <NaviChip navi={navi} world={ready} />}{DevSite && !test && <Suspense><DevSite.Chip world={ready} onGo={(to) => travel(to, to.heading)} onOpen={openSite} /></Suspense>}{/* side by side on a low screen, or they would lie under the stick */}<div className="flex flex-col items-start gap-3 low:flex-row low:gap-2 empty:hidden">{!!duties.length && <MissionChip all={duties} at={() => ready.mover} />}{others && online !== null && <PersonChip others={others} keys={device === 'keyboard'} onOpen={openPerson} />}</div>{riding && <WayChip title="Cyber-Taxi" name={trip} far={() => { const { x, z } = ready.view.life!.taxi.goal; return Math.round(Math.hypot(x - ready.mover.x, z - ready.mover.z)); }} />}</div></div>
         {/* the hints below take two rows on a narrow screen */}
@@ -961,7 +966,7 @@ export function WorldScreen() {
       {talk && ready && ('who' in talk ? <GuideCard done={beaten === RIVALS.length} onWay={lead} onTaxi={taxi} onLook={() => { ready.view.life!.parcel(talk.who); audio.play('tick'); }} job={errand ? { use: () => { giveUp(); endTalk(); } } : { kind: offer, use: () => { endTalk(); work(offer); } }} onClose={endTalk} /> : 'worker' in talk ? <WorkerCard who={talk.worker} crew={ready.view.life!.workers} onAct={worked} onClose={endTalk} /> : 'port' in talk ? <PortCard port={talk.port} drones={ready.view.life!.drones} onAct={flown} onClose={endTalk} /> : 'told' in talk ? <TaleCard key={talk.told.title ?? talk.told.lines[0].text} told={talk.told} onLine={(l) => tale.tale?.reads(l)} onClose={endTalk} /> : <FileCard {...talk.file} win={talk.win} onClose={endTalk} />)}
       {rate && ready && <PlaceCard {...rate} onClose={endRate} />}
       {person && ready && city && <PersonCard who={person} city={city} onClose={endPerson} />}
-      {dock && ready && !error && <Modal title="Raumhafen Berlin-Mitte" wide onClose={() => setDock(false)}><RocketBoard onBegin={() => { useRocket.getState().mark({ begun: true }); audio.play('uiStart'); }} onBuild={install} onSeek={seek} onSuit={() => { void suitUp(!useRocket.getState().suited); }} onFly={takeOff} /></Modal>}
+      {dock && ready && !error && <Modal title="Raumhafen Berlin-Mitte" wide onClose={() => setDock(false)}><RocketBoard first={dock === 'check' ? 'check' : undefined} onBegin={() => { useRocket.getState().mark({ begun: true }); audio.play('uiStart'); }} onBuild={install} onSeek={seek} onSuit={() => { void suitUp(!useRocket.getState().suited); }} onFuel={refuel} onChecked={() => { useRocket.getState().mark({ checked: true }); }} onFly={takeOff} /></Modal>}
       {office && ready && city && !error && <Modal title="Bürgeramt" wide onClose={closeOffice}><Office tab={tab} onTab={setTab} city={city} /></Modal>}
       {DevSite && ready && !test && <Suspense><DevSite.Places world={ready} hidden={!!film || !!duel} /></Suspense>}
       {DevSite && menu === 'site' && ready && !error && <Modal title="Baustelle" wide onClose={closeMenu}><Suspense><DevSite.Board here onGo={(to) => { closeMenu(); travel(to, to.heading); }} onPath={(path) => void go(path)} /></Suspense></Modal>}
@@ -975,7 +980,7 @@ export function WorldScreen() {
         <SettingsPanel />
       </Modal>}
       {asks && !error && <HeroDialog onChoose={choose} onBack={asks === 'first' ? leave : shut} />}
-      {ready && !test && <Unlocks quiet={mapped || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || dock || !!person || cut} />}
+      {ready && !test && <Unlocks quiet={mapped || !!duel || !!film || !!asks || !!talk || !!rate || !!menu || office || !!dock || !!person || cut} />}
       {/* upright it goes below the small map, across it stays between the count and the map */}
       {/* not over the card of a robot: what goes on in the city stands at the edge as well, once the talk is over */ note && !film && !facing && <p data-covers="self" className="label pointer-events-none absolute top-[calc(var(--safe-t)+4.4rem)] left-1/2 z-40 w-max max-w-[88vw] -translate-x-1/2 bg-ink/90 px-4 py-2 text-center portrait:top-[calc(var(--safe-t)+max(4.4rem,var(--mini-head)+0.6rem))] landscape:left-[58%] landscape:max-w-[44vw] [@media(max-height:500px)]:landscape:top-[calc(var(--safe-t)+7rem)]" role="alert">{t(note)}</p>}
     </div>

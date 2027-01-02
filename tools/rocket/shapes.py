@@ -1,6 +1,8 @@
 """Lathes, boxes, pipes and plates that lie on the areas of the picture of tools/rocket/hull.py. What is built gathers in V (corners), F (faces) and T (places in the picture, one for each corner of each face)."""
-import math, random
+import bmesh, bpy, math, random
+import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 PI = math.pi
 AREAS = {'booster': (4, 4, 442, 2040, 110.0), 'core': (454, 4, 934, 1876, 150.0), 'badge': (454, 1888, 934, 156, 150.0), 'plates': (1396, 4, 648, 640, 150.0), 'foil': (1396, 652, 648, 440, 150.0), 'steel': (1396, 1100, 648, 250, 150.0), 'red': (1396, 1358, 648, 190, 150.0),
@@ -94,3 +96,34 @@ def bell(x, y, top, exit_, throat, long, n=40, ribs=3):
         ring(exit_ - .01, -long, .07, .04, n); lathe([(throat, 0), (throat * 1.25, .05), (throat * 1.5, .2), (throat * 1.4, .34), (throat * .5, .42)], 20, 'steel')
         for a in range(3):
             q = a * 2 * PI / 3 + .4; c, s = math.cos(q), math.sin(q); tube(bend([(exit_ * .97 * c, exit_ * .97 * s, -long + .18), (exit_ * 1.12 * c, exit_ * 1.12 * s, -long * .5), (throat * 1.9 * c, throat * 1.9 * s, .15), (throat * .8 * c, throat * .8 * s, .36)], .15), exit_ * .055, 'hose' if a else 'red', 6)
+def mesh(name, faces, uvs):
+    """A thing of its own out of some of the faces."""
+    used = sorted({i for f in faces for i in f}); new = {i: k for k, i in enumerate(used)}; me = bpy.data.meshes.new(name); me.from_pydata([V[i][:] for i in used], [], [tuple(new[i] for i in f) for f in faces]); me.uv_layers.new(name='uv').data.foreach_set('uv', np.array(uvs, np.float32).ravel())
+    b = bmesh.new(); b.from_mesh(me); bmesh.ops.remove_doubles(b, verts=b.verts, dist=.0005); bmesh.ops.dissolve_degenerate(b, dist=.0005, edges=b.edges); bmesh.ops.triangulate(b, faces=b.faces); b.to_mesh(me); b.free(); me.validate(); me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(38)); o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o); o.select_set(True); return o
+def depth(parts, pts, tri):
+    """How deep each corner lies between everything in `pts` and `tri`: rays into the half of space in front of it. It becomes the colour of the corners."""
+    tree = BVHTree.FromPolygons(pts, tri, all_triangles=True); RAYS = [Vector((math.sqrt(q) * math.cos(i * 2.39996), math.sqrt(q) * math.sin(i * 2.39996), math.sqrt(1 - q))) for i in range(20) for q in ((i + .5) / 20,)]; FAR = 1.3
+    for o in parts:
+        me = o.data; k = np.ones((len(me.vertices), 4), np.float32)
+        for v in me.vertices:
+            m = v.normal.to_track_quat('Z', 'X').to_matrix(); start = v.co + v.normal * .012; lost = 0
+            for r in RAYS:
+                d = tree.ray_cast(start, m @ r, FAR)[3]
+                if d is not None: lost += 1 - (d / FAR) ** .7
+            k[v.index, :3] = max(0, 1 - lost / len(RAYS))
+        ao = me.color_attributes.new('Color', 'BYTE_COLOR', 'POINT'); ao.data.foreach_set('color', k.ravel()); me.color_attributes.active_color = ao; me.color_attributes.render_color_index = 0; print('AO', o.name, k[:, 0].min(), k[:, 0].mean(), len(me.polygons), 'triangles', len(me.vertices), 'corners')
+def pack(path, step=.001):
+    """The same file with whole numbers in place of floats: places in steps of a millimetre, or larger ones for what is wider than 65 metres, directions in a byte, and no more corners than 16 bits can count."""
+    import json, struct
+    raw = open(path, 'rb').read(); n = struct.unpack('<I', raw[12:16])[0]; j = json.loads(raw[20:20 + n]); old = raw[28 + n:]; out = bytearray(); views, accs = [], []
+    def read(i): a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; t = {5126: '<f4', 5125: '<u4', 5123: '<u2', 5121: 'u1'}[a['componentType']]; w = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]; return np.frombuffer(old, t, a['count'] * w, v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, w)
+    def view(b, **more): out.extend(b'\0' * (-len(out) % 4)); views.append({'buffer': 0, 'byteOffset': len(out), 'byteLength': len(b), **more}); out.extend(b); return len(views) - 1
+    def put(a, kind, comp, **more): accs.append({'bufferView': view(a.tobytes(), target=34963 if kind == 'SCALAR' else 34962, **({} if kind == 'SCALAR' else {'byteStride': a.strides[0]})), 'componentType': comp, 'count': len(a), 'type': kind, **more}); return len(accs) - 1
+    for m in j['meshes']:
+        q = m['primitives'][0]; A = q['attributes']; P, N_, U, C_ = (read(A[k]) for k in ('POSITION', 'NORMAL', 'TEXCOORD_0', 'COLOR_0')); I = read(q['indices'])[:, 0]; assert len(P) < 65536, len(P)
+        four = lambda a, t: np.c_[a, np.zeros(len(a))].astype(t); mm = four((P / step).round(), '<i2'); depth = C_[:, 0].astype(float) / (1 if C_.dtype.kind == 'f' else np.iinfo(C_.dtype).max)
+        q['attributes'] = {'POSITION': put(mm, 'VEC3', 5122, min=[int(x) for x in mm[:, :3].min(0)], max=[int(x) for x in mm[:, :3].max(0)]), 'NORMAL': put(four((N_ * 127).round(), 'i1'), 'VEC3', 5120, normalized=True), 'TEXCOORD_0': put((U.clip(0, 1) * 65535).round().astype('<u2'), 'VEC2', 5123, normalized=True), 'COLOR_0': put(np.repeat((depth * 255).round()[:, None], 4, 1).astype('u1'), 'VEC4', 5121, normalized=True)}; q['indices'] = put(I.astype('<u2'), 'SCALAR', 5123)
+    for i in j.get('images', []): v = j['bufferViews'][i['bufferView']]; i['bufferView'] = view(old[v['byteOffset']:v['byteOffset'] + v['byteLength']])
+    for x in j['nodes']: x['scale'] = [step] * 3
+    for k in ('extensionsUsed', 'extensionsRequired'): j[k] = [*j.get(k, []), 'KHR_mesh_quantization']
+    out.extend(b'\0' * (-len(out) % 4)); j['accessors'], j['bufferViews'], j['buffers'] = accs, views, [{'byteLength': len(out)}]; t = json.dumps(j, separators=(',', ':')).encode(); t += b' ' * (-len(t) % 4); open(path, 'wb').write(struct.pack('<III', 0x46546C67, 2, 28 + len(t) + len(out)) + struct.pack('<II', len(t), 0x4E4F534A) + t + struct.pack('<II', len(out), 0x004E4942) + bytes(out))

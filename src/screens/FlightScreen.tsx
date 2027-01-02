@@ -7,8 +7,10 @@ import { Reel, paceFor } from '@/game/rendering/Reel';
 import { useBack } from '@/hooks/useBack';
 import { useMusic } from '@/hooks/useMusic';
 import { useT } from '@/hooks/useT';
+import { useRocket } from '@/store/rocket';
 import { useSettings } from '@/store/settings';
 import { ENDS, endOf, pixelMine } from '@/world/rocket/links';
+import { arrive } from '@/world/rocket/plan';
 import { FLIGHT, FlightView, realness } from '@/world/view/FlightView';
 
 /** From which second on a line is read. On the way to Berlin the picture gets sharper, on the way back it does the opposite. */
@@ -28,11 +30,13 @@ export function FlightScreen() {
     if (!to) { void go('/berlin', { replace: true, state: { landed: from } }); return; }
     const url = pixelMine(to);
     // another address answers without saying what: that it answers is enough
-    try { await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(6000) }); location.assign(url); } catch { setLost(true); }
+    try { await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(6000) }); const { mark } = useRocket.getState(); mark(arrive(useRocket.getState(), to)); location.assign(url); } catch { setLost(true); }
   }, [go, to, from]);
-  useBack(useCallback(() => { if (lost) void go('/berlin', { replace: true }); else void land(); }, [go, land, lost]));
+  useBack(useCallback(() => { if (lost) void go('/berlin', { replace: true, state: { landed: to, lost: true } }); else void land(); }, [go, land, lost, to]));
   useEffect(() => {
     if (!to && way !== 'berlin') { void go('/', { replace: true }); return; }
+    // nobody gets there by typing the address: it takes a rocket that has taken off
+    if (to && useRocket.getState().aloft !== to) { void go('/berlin', { replace: true }); return; }
     let gone = false, end = () => {}; over.current = false; cinematics.close();
     void (async () => {
       try {
@@ -53,6 +57,6 @@ export function FlightScreen() {
     <div className="absolute inset-x-0 top-0 h-[7.5%] bg-black" /><div className="absolute inset-x-0 bottom-0 grid h-[17%] place-items-center bg-black px-6 text-center"><p className="text-[clamp(1rem,2.6vh,1.5rem)] leading-snug" role="status">{line && t(line)}</p></div>
     <div className="absolute inset-x-0 bottom-[17%] flex items-center gap-3 px-[8%] pb-4"><span className="label text-[0.9rem]">{t(home ? 'Berlin' : ENDS[from])}</span><div className="h-1.5 flex-1 bg-paper/20" aria-hidden="true"><div ref={bar} className="h-full w-0 bg-gradient-to-r from-[#17c9ff] to-[#ff3fa4]" data-testid="flight-bar" /></div><span className="label text-[0.9rem]">{t(to ? ENDS[to] : 'Berlin')}</span></div>
     {!lost && <div className="absolute right-[max(1rem,env(safe-area-inset-right))] top-2"><button type="button" className="btn min-h-11" data-testid="flight-skip" onClick={() => void land()}>{t('Überspringen')}</button></div>}
-    {lost && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/80 p-4"><div className="sheet max-w-lg p-6" role="alertdialog" aria-label={t('Keine Landeerlaubnis')}><h1 className="title text-3xl">{t('Keine Landeerlaubnis')}</h1><p className="mt-3 leading-relaxed">{t('PixelMine antwortet gerade nicht. Du fliegst zurück nach Berlin, Deine Rakete bleibt heil.')}</p><button type="button" className="btn btn-red mt-4" autoFocus data-testid="flight-back" onClick={() => void go('/berlin', { replace: true, state: { landed: to } })}>{t('Zurück nach Berlin')}</button></div></div>}
+    {lost && <div className="absolute inset-0 z-10 grid place-items-center bg-ink/80 p-4"><div className="sheet max-w-lg p-6" role="alertdialog" aria-label={t('Keine Landeerlaubnis')}><h1 className="title text-3xl">{t('Keine Landeerlaubnis')}</h1><p className="mt-3 leading-relaxed">{t('PixelMine antwortet gerade nicht. Du fliegst zurück nach Berlin, Deine Rakete bleibt heil.')}</p><button type="button" className="btn btn-red mt-4" autoFocus data-testid="flight-back" onClick={() => void go('/berlin', { replace: true, state: { landed: to, lost: true } })}>{t('Zurück nach Berlin')}</button></div></div>}
   </div>;
 }

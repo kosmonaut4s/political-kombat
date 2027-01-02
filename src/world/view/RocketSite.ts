@@ -2,11 +2,13 @@ import { type BufferGeometry, ConeGeometry, CylinderGeometry, Group, Mesh, type 
 import { tr } from '@/i18n';
 import { audio } from '@/game/audio/AudioManager';
 import type { Ground } from '../core/Ground';
-import { AXIS, DESK, GROWN, KIT, lying, PAD, PARTS, type Part, type Rocket, STAND, has } from '../rocket/plan';
+import { AXIS, DESK, GROWN, KIT, LIFT, lying, next, PAD, PARTS, type Part, type Rocket, SIDES, STAND, TOWER, has } from '../rocket/plan';
+import { APRON, PUMP, TEST } from '../rocket/port';
 import type { Extra } from '../WorldSession';
 import { box, part, warm } from './city/LifeShape';
 import type { Shared } from './city/shared';
 import { block, Kit, ramp, type Screen, write } from './EggKit';
+import { RocketPort } from './RocketPort';
 import { Blast, jets } from './RocketFire';
 import { capLook, capShape, FLOODS, ghostLook, type Model, padLook, type Piece, piece, rocketLook, site, thingLook, towerLook, words } from './RocketLook';
 
@@ -23,8 +25,8 @@ export const climb = (t: number): number => (t <= 0 ? 0 : 1.9 * t ** 2.1);
 export class RocketSite implements Extra {
   private readonly root = new Group(); private readonly port = new Group(); private readonly ship = new Group(); private readonly foot = { value: new Vector3() };
   private readonly kit: Kit; private readonly state = site(); private gone = false; private asked = false; private ready = false;
-  private board: Screen | null = null; private sky: { power(k: number): void } | null = null; private blast: Blast | null = null; private jets: Mesh[] = [];
-  private lies: { part: Part; kit: Kit; body: Object3D; ping: number; glow: { power(k: number): void }; y: number } | null = null; private loading: string | null = null;
+  private board: Screen | null = null; private sky: { power(k: number): void } | null = null; private blast: Blast | null = null; private yard: RocketPort | null = null; private jets: Mesh[] = [];
+  private lies: { part: Part; kit: Kit; body: Object3D; ping: number; glow: { power(k: number): void }; y: number } | null = null; private loading: string | null = null; private far = 0;
   /** how many parts the picture shows, and seconds since the last one was put in */ private shown = 0; private weld = Infinity; private act: { land: boolean; t: number } | null = null;
   constructor(world: Object3D, private readonly s: Shared, private readonly ground: Ground, private readonly rocket: () => Rocket, private readonly fine: boolean) {
     this.kit = new Kit(fine); this.root.userData.layer = true; this.port.userData.layer = true; this.root.add(this.port); this.port.position.set(AXIS.x, 0, AXIS.z); this.port.visible = false; world.add(this.root); this.shown = rocket().built;
@@ -58,15 +60,16 @@ export class RocketSite implements Extra {
     this.blast = new Blast(kit.d, this.fine, s.uniforms.uTime, state.uFire, PAD.top); port.add(this.blast.group, kit.group);
     for (const m of all) await this.warm(m);
     if (this.gone) return; for (const m of all) m.visible = true; for (const m of this.jets) m.visible = false; this.ready = true; port.visible = true;
+    this.yard = new RocketPort(s, state, foot, rocket.maps!, this.fine); port.add(this.yard.group); await this.yard.build(this.root);
   }
   /** `warm` takes a shape out of its place for that, so it is put back. */
   private async warm(m: Mesh): Promise<void> { const home = m.parent!; await warm(this.s, this.root, m).catch(() => undefined); home.add(m); }
   /** What stands on the board at the foot of the tower. */
-  private says(): string { const r = this.rocket(), kitted = KIT.filter((p) => has(r, p)).length; return !r.begun ? 'x' : `${r.built}|${kitted}`; }
+  private says(): string { const r = this.rocket(), kitted = KIT.filter((p) => has(r, p)).length; return !r.begun ? 'x' : `${r.built}|${kitted}|${r.fuel}|${next(r).do}`; }
   private write(c: CanvasRenderingContext2D, w: number, h: number, state: string) {
     c.fillStyle = '#04070d'; c.fillRect(0, 0, w, h); const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#0bd0ff'); g.addColorStop(1, '#ff2f9e'); c.fillStyle = g; c.fillRect(0, h - 10, w, 10); c.fillRect(0, 0, w, 5);
-    write(c, tr('RAUMHAFEN BERLIN-MITTE'), w / 2, h * 0.28, h * 0.34, w * 0.94, '#eaf8ff', 900); const [built, kitted] = state.split('|').map(Number), full = built === PARTS.length && kitted === KIT.length;
-    write(c, state === 'x' ? tr('ERÖFFNUNG: NÄCHSTES JAHR. WIE JEDES JAHR.') : full ? tr('STARTKLAR. ZIEL: PIXELWELT') : tr('RAKETE {a}/{b} · AUSRÜSTUNG {c}/{d}', { a: built, b: PARTS.length, c: kitted, d: KIT.length }), w / 2, h * 0.68, h * 0.25, w * 0.92, full ? '#7dff9b' : '#ffc14d', 700);
+    write(c, tr('RAUMHAFEN BERLIN-MITTE'), w / 2, h * 0.28, h * 0.34, w * 0.94, '#eaf8ff', 900); const [built, kitted, fuel, step] = state.split('|'), done = Number(built) === PARTS.length && Number(kitted) === KIT.length, full = step === 'fly' || step === 'suit';
+    write(c, state === 'x' ? tr('ERÖFFNUNG: NÄCHSTES JAHR. WIE JEDES JAHR.') : full ? tr('STARTKLAR. ZIEL: PIXELWELT') : done ? tr('TANK {n} % · FREIGABE STEHT AUS', { n: fuel }) : tr('RAKETE {a}/{b} · AUSRÜSTUNG {c}/{d}', { a: built, b: PARTS.length, c: kitted, d: KIT.length }), w / 2, h * 0.68, h * 0.25, w * 0.92, full ? '#7dff9b' : '#ffc14d', 700);
   }
   /** Something is put in, with sparks and a light that can be seen from far away. */
   install() { this.shown = this.rocket().built; this.weld = 0; }
@@ -79,14 +82,19 @@ export class RocketSite implements Extra {
 
   /** What lies in front of somebody and can be picked up. */
   nearest(x: number, z: number): Part | null { const l = this.lies; if (!l || !('find' in l.part.how)) return null; const [a, b] = l.part.how.find; return Math.hypot(a - x, b - z) < TAKE ? l.part : null; }
-  atDesk(x: number, y: number, z: number): boolean { return Math.hypot(DESK.x - x, DESK.z - z) < DESK.reach && Math.abs(y - PAD.top) < 1; }
+  /** Which place to work at somebody stands at. */
+  at(x: number, y: number, z: number): 'desk' | 'pump' | 'test' | 'up' | 'down' | null {
+    const near = (p: { x: number; z: number }, reach: number, high: number) => Math.hypot(AXIS.x + p.x - x, AXIS.z + p.z - z) < reach && Math.abs(y - high) < 1;
+    if (Math.hypot(DESK.x - x, DESK.z - z) < DESK.reach && Math.abs(y - PAD.top) < 1) return 'desk'; if (near(LIFT.deck, LIFT.reach, PAD.top + TOWER.deck)) return 'up'; if (near(LIFT.roof, 9, PAD.top + TOWER.high)) return 'down';
+    return !this.yard?.ready ? null : near(PUMP, 1.9, APRON.top) ? 'pump' : near(TEST, 1.6, APRON.top + 0.16) ? 'test' : null;
+  }
 
   private async lay(p: Part, x: number, z: number): Promise<void> {
     this.loading = p.id; const kit = new Kit(this.fine);
     try {
       const m: Piece = await piece(kit.d, p.model as Model), y = this.ground.height(x, z); if (this.gone || this.loading !== p.id || y === null) { kit.dispose(); return; }
       const state = site(), foot = { value: new Vector3() }, body = new Group(), g = kit.group; state.uFlood.value = 0; g.position.set(x, y, z); this.root.add(g); g.add(body);
-      const k = ({ helmet: 1.7, oxygen: 1.35 } as Partial<Record<Model, number>>)[p.model!] ?? 1; for (const q of [m, ...(m.also ?? [])]) { const mesh = new Mesh(q.shape, thingLook(kit.d, this.s, state, q.maps!, foot, q.glow)); mesh.onBeforeRender = () => foot.value.setFromMatrixPosition(g.matrixWorld); mesh.scale.setScalar(k); body.add(mesh); }
+      const k = ({ helmet: 1.7, oxygen: 1.35 } as Partial<Record<string, number>>)[p.model!] ?? 1; for (const q of [m, ...(m.also ?? [])]) { const mesh = new Mesh(q.shape, thingLook(kit.d, this.s, state, q.maps!, foot, q.glow)); mesh.onBeforeRender = () => foot.value.setFromMatrixPosition(g.matrixWorld); mesh.scale.setScalar(k); body.add(mesh); }
       kit.solid([part(new CylinderGeometry(0.85, 0.95, 0.16, 32).translate(0, 0.08, 0), [0.07, 0.075, 0.09]), part(new CylinderGeometry(0.87, 0.87, 0.03, 32).translate(0, 0.145, 0), [0.1, 0.8, 1], 1.3)]);
       kit.clear(new CylinderGeometry(0.5, 0.75, 26, 20, 1, true).translate(0, 13, 0), '#19c8ff', 0.2, g, -1); const glow = kit.halo('#2ad0ff', 3.4, 0, 1, 0); kit.shade(3, 3);
       for (const q of [...body.children]) await this.warm(q as Mesh); if (this.gone || this.loading !== p.id) { kit.dispose(); return; } body.visible = true; this.lies = { part: p, kit, body, ping: 0, glow, y };
@@ -94,7 +102,7 @@ export class RocketSite implements Extra {
   }
 
   update(dt: number, x: number, z: number): void {
-    const time = this.s.uniforms.uTime.value, r = this.rocket(), d = Math.hypot(x - AXIS.x, z - AXIS.z); this.kit.time.value = time;
+    const time = this.s.uniforms.uTime.value, r = this.rocket(), d = this.far = Math.hypot(x - AXIS.x, z - AXIS.z); this.kit.time.value = time;
     if (!this.asked && d < FAR) { this.asked = true; this.build().catch((e: unknown) => console.error('Raumhafen', e)); }
     if (this.ready) this.move(dt, r, time);
     // at most one part lies near: they are in different districts
@@ -109,15 +117,15 @@ export class RocketSite implements Extra {
   private move(dt: number, r: Rocket, time: number) {
     const { state: u, act, ship, blast } = this; this.weld += dt;
     const k = ramp(this.weld, 0, WELD), was = Math.max(0, this.shown - 1), welding = this.weld < WELD; if (!welding) this.shown = r.built;
-    let up: number = welding ? GROWN[was] + (GROWN[this.shown] - GROWN[was]) * k : GROWN[this.shown], side = this.shown > 3 || (this.shown === 3 && !welding) ? SIDE : this.shown === 3 ? 3.4 + (SIDE - 3.4) * k : 0, fire = 0, rise = 0, puff = -1, show = 0;
+    let up: number = welding ? GROWN[was] + (GROWN[this.shown] - GROWN[was]) * k : GROWN[this.shown], side = this.shown > SIDES || (this.shown === SIDES && !welding) ? SIDE : this.shown === SIDES ? 3.4 + (SIDE - 3.4) * k : 0, fire = 0, rise = 0, puff = -1, show = 0;
     if (act) {
       up = GROWN[PARTS.length]; side = SIDE; const { t } = act;
       if (act.land) { rise = climb((LANDING.down - t) * 1.05); fire = 1 - ramp(t, LANDING.down, LANDING.down + 0.9); puff = t - LANDING.down + 2.6; show = 0.8 * ramp(t, LANDING.down - 3, LANDING.down - 1); } else { rise = climb(t - LAUNCH.lift); fire = ramp(t, LAUNCH.fire, LAUNCH.fire + 0.7); puff = t - LAUNCH.fire; show = ramp(t, 3, 4.5) * (0.6 + 0.4 * ramp(t, LAUNCH.fire, LAUNCH.fire + 0.5)); }
     }
     u.uUp.value = up; u.uSide.value = side; u.uWeld.value = welding ? 0.6 + 0.4 * Math.sin(time * 47) * Math.sin(time * 31) : 0; u.uFire.value = fire; u.uRise.value = rise + STAND.y;
     ship.position.y = PAD.top + STAND.y + rise + (fire > 0 && rise < 0.5 ? 0.02 * Math.sin(time * 90) * fire : 0); for (const j of this.jets) { j.visible = fire > 0.01; j.scale.y = ((5 + 27 * Math.min(1, rise / 24)) * fire + 0.01) * (j.userData.share as number); }
-    blast?.set(puff, rise, show, time);
+    blast?.set(puff, rise, show, time); this.yard?.update(dt, r, time, this.far);
     this.sky?.power(Math.sin(time * 2.6) > 0.2 ? 1.3 : 0.06); this.board?.put(this.says());
   }
-  dispose(): void { this.gone = true; this.loading = null; this.lies?.kit.dispose(); this.lies = null; this.kit.dispose(); this.root.removeFromParent(); }
+  dispose(): void { this.gone = true; this.loading = null; this.lies?.kit.dispose(); this.lies = null; this.yard?.dispose(); this.kit.dispose(); this.root.removeFromParent(); }
 }
