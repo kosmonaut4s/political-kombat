@@ -34,11 +34,11 @@ export class Blast {
     // light on the meadow, and the ring that runs out into it
     flat(95, 0.16, `float flick = 0.86 + 0.14 * sin( uTime * 37.0 ) * sin( uTime * 23.0 ), k = 1.0 - smoothstep( 8.0, 95.0, r ), ring = exp( - pow( ( r - 13.0 - 34.0 * uT ) / 3.5, 2.0 ) ) * ( 1.0 - smoothstep( 0.6, 2.3, uT ) ) * step( 0.0, uT ); c = vec3( 1.0, 0.36, 0.1 ) * k * k * uFire * uLow * 0.55 * flick * ( 0.7 + 0.5 * puff( vec3( vP * 0.5, 2.0 ) ) ) + vec3( 0.5, 0.75, 1.0 ) * ring * 0.5; c += mix( vec3( 0.05, 0.6, 1.0 ), vec3( 1.0, 0.1, 0.6 ), 0.5 + 0.5 * sin( r * 0.3 - uTime * 3.0 ) ) * uShow * 0.12 * k * pow( max( 0.0, 0.5 + 0.5 * sin( r * 0.9 - uTime * 7.0 ) ), 6.0 );`);
     // flames that roll over deck and stand
-    for (const [y, r] of [[top + 4.42, 11], [top + 0.06, 21]] as const) flat(r, y, `float n = turmoil( vec3( cos( a ) * 3.0, r * 0.45 - uTime * 7.0, sin( a ) * 3.0 ) ), heat = clamp( ( 1.0 - r / ${r.toFixed(1)} ) * 1.5 * ( 0.25 + 1.3 * n ), 0.0, 1.0 ) * uFire * uLow; c = blaze( heat ) * heat * 1.3;`);
+    for (const [y, r] of [[top + 4.42, 11], [top + 0.06, 17]] as const) flat(r, y, `float n = turmoil( vec3( cos( a ) * 3.0, r * 0.45 - uTime * 7.0, sin( a ) * 3.0 ) ), heat = clamp( ( 1.0 - r / ${r.toFixed(1)} ) * 1.5 * ( 0.25 + 1.3 * n ), 0.0, 1.0 ) * uFire * uLow; c = blaze( heat * 0.85 ) * heat * 0.8;`);
     this.smoke(fine ? 260 : 90, u, top); this.sparks(fine ? 260 : 90, u, top);
     // beams of the light show
     this.rays.position.set(4, top, 0); this.group.add(this.rays); const beam = d.add(new ConeGeometry(1.9, 95, 16, 1, true).rotateX(Math.PI).translate(0, 47.5, 0)), hues = ['1.0, 0.1, 0.15', '1.0, 0.62, 0.05', '0.05, 0.7, 1.0', '1.0, 0.15, 0.65'];
-    for (let i = 0; i < 12; i++) { const m = new Mesh(beam, d.add(new ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, vertexShader: 'varying float vY; varying vec3 vN, vTo; void main() { vY = position.y / 95.0; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vTo = - p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: `uniform float uShow; varying float vY; varying vec3 vN, vTo; void main() { float f = pow( abs( dot( normalize( vN ), normalize( vTo ) ) ), 2.0 ); gl_FragColor = vec4( vec3( ${hues[i % 4]} ) * f * pow( max( 0.0, 1.0 - vY ), 1.5 ) * uShow * 0.34, 1.0 ); }` }))), a = (i / 12) * Math.PI * 2; m.position.set(Math.cos(a) * 15.5, -1, Math.sin(a) * 15.5); m.userData.a = a; m.renderOrder = 3; m.frustumCulled = false; this.rays.add(m); }
+    for (let i = 0; i < 12; i++) { const m = new Mesh(beam, d.add(new ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, vertexShader: 'varying float vY; varying vec3 vN, vTo; void main() { vY = position.y / 95.0; vec4 p = modelViewMatrix * vec4( position, 1.0 ); vN = normalMatrix * normal; vTo = - p.xyz; gl_Position = projectionMatrix * p; }', fragmentShader: `uniform float uShow; varying float vY; varying vec3 vN, vTo; void main() { float f = pow( abs( dot( normalize( vN ), normalize( vTo ) ) ), 2.0 ); gl_FragColor = vec4( vec3( ${hues[i % 4]} ) * f * pow( max( 0.0, 1.0 - vY ), 1.5 ) * uShow * 0.26, 1.0 ); }` }))), a = (i / 12) * Math.PI * 2; m.position.set(Math.cos(a) * 15.5, -1, Math.sin(a) * 15.5); m.userData.a = a; m.renderOrder = 3; m.frustumCulled = false; this.rays.add(m); }
     this.group.visible = false;
   }
   private add(m: Mesh, y = 0): Mesh { m.position.y = y; m.renderOrder = 3; m.frustumCulled = false; this.meshes.push(m); this.group.add(m); return m; }
@@ -48,14 +48,15 @@ export class Blast {
   }
   private smoke(n: number, uniforms: Record<string, IUniform>, top: number) {
     const m = this.add(new Mesh(this.many(n), this.d.add(new ShaderMaterial({ uniforms, transparent: true, depthWrite: false,
-      vertexShader: /* glsl */`attribute vec4 aSeed; uniform float uT; varying vec2 vQ; varying vec3 vAt; varying float vAge, vOdd, vTurn;
+      vertexShader: /* glsl */`attribute vec4 aSeed; uniform float uT; varying vec2 vQ; varying vec3 vAt; varying float vAge, vOdd, vTurn, vNear;
         void main() {
           float age = uT - aSeed.w * 6.5, a = aSeed.x * 6.2832, k = 1.0 - exp( - max( 0.0, age ) * 0.85 ); vAge = age; vQ = uv * 2.0 - 1.0; vOdd = aSeed.y; float out1 = 5.0 + ( 20.0 + 26.0 * aSeed.y ) * k;
           vec3 p = vec3( cos( a ) * out1 + 4.0 * k, 0.0, sin( a ) * out1 ); p.y = mix( 3.0, -${top.toFixed(1)} + 2.0, smoothstep( 14.0, 20.0, out1 ) ) + 2.0 * k + max( 0.0, age ) * ( 0.25 + 1.7 * aSeed.z * aSeed.z ); vAt = p; float s = age < 0.0 || age > 10.0 ? 0.0 : 4.0 + 11.0 * k; vTurn = a + age * 0.25 * ( aSeed.z - 0.5 );
-          vec4 e = modelViewMatrix * vec4( p, 1.0 ); e.xy += position.xy * s; gl_Position = projectionMatrix * e; }`,
-      fragmentShader: /* glsl */`uniform float uFire, uLow, uTime, uShow; varying vec2 vQ; varying vec3 vAt; varying float vAge, vOdd, vTurn; ${NOISE}
+          vec4 e = modelViewMatrix * vec4( p, 1.0 ); vNear = smoothstep( 9.0, 26.0, - e.z ); e.xy += position.xy * s; gl_Position = projectionMatrix * e; }`,
+      fragmentShader: /* glsl */`uniform float uFire, uLow, uTime, uShow; varying vec2 vQ; varying vec3 vAt; varying float vAge, vOdd, vTurn, vNear; ${NOISE}
         void main() {
-          float r = length( vQ ); if ( r > 1.0 ) discard; float c = cos( vTurn ), s = sin( vTurn ); vec2 q = mat2( c, s, - s, c ) * vQ; float n = turmoil( vec3( q * 2.1 + vOdd * 31.0, vAge * 0.35 ) ), a = smoothstep( 0.1, 0.62, ( 1.0 - r ) * 1.05 + n - 0.5 ) * 0.62 * smoothstep( 0.0, 0.3, vAge ) * ( 1.0 - smoothstep( 4.5, 10.0, vAge ) ); if ( a < 0.005 ) discard;
+          float r = length( vQ ); if ( r > 1.0 ) discard; float c = cos( vTurn ), s = sin( vTurn ); vec2 q = mat2( c, s, - s, c ) * vQ; float n = turmoil( vec3( q * 2.1 + vOdd * 31.0, vAge * 0.35 ) ), a = smoothstep( 0.1, 0.62, ( 1.0 - r ) * 1.05 + n - 0.5 ) * 0.62 * smoothstep( 0.0, 0.3, vAge ) * ( 1.0 - smoothstep( 4.5, 10.0, vAge ) ) * vNear; // what floats into the camera would hide the whole picture
+          if ( a < 0.005 ) discard;
           // it is a ball: bright where it looks to the fire, and lit by the city from both sides
           vec2 g = vQ + ( n - 0.5 ) * 1.4; float up = 0.5 + 0.5 * g.y, near = exp( - length( vAt.xz ) * 0.055 - max( 0.0, vAt.y ) * 0.05 );
           vec3 body = mix( vec3( 0.045, 0.045, 0.075 ), vec3( 0.2, 0.2, 0.28 ), up ) * ( 0.65 + 0.7 * n ) + vec3( 0.3, 0.04, 0.2 ) * max( 0.0, g.x ) * 0.35 + vec3( 0.02, 0.2, 0.34 ) * max( 0.0, - g.x ) * 0.35;
