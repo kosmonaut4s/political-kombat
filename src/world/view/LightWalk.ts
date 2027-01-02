@@ -11,7 +11,7 @@ const WAITS = 3, FADES = 45, FRESH = 25;
 const STEP = 3, JUMP = 60, HIGH = 40, KEEP = 4;
 /** What each size of the wave breaks as. */
 const BURST: readonly Cat[] = ['platz', 'platz', 'bahn', 'strom', 'leute', 'klang'];
-const SHOW: Readonly<Record<Show['hue'], Cat>> = { cyan: 'platz', gold: 'haus', pink: 'leute', green: 'klang', ampel: 'bahn' };
+const SHOW: Readonly<Record<Show['hue'], Cat>> = { cyan: 'platz', gold: 'haus', pink: 'leute', green: 'klang', ampel: 'bahn', akte: 'klang' };
 
 /** How large the wave is, 0 to 5, and how much of the district somebody is in they have been to, 0 to 1. */
 export interface Wave { level: number; share: number }

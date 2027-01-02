@@ -4,6 +4,8 @@ import { beams } from '@/game/arenas/kitCity';
 import { useSettings } from '@/store/settings';
 import type { SkyRide } from '../../play/seat';
 import type { Offer } from './CarsTaken';
+import { inDistrict } from '../../city/life';
+import { life } from './LifeField';
 import { type Frame, type Layer, type Shared, uStill } from './shared';
 import { skyCity } from './SkyCity';
 import { dome } from './SkyDome';
@@ -20,6 +22,9 @@ const SEARCH: readonly (readonly [number, number, number, string, number])[] = [
   [-219.4, 41.4, -18.2, '#4fd8ff', 0.15], [-276, 104, 1034, '#ff4fc0', 0.24], [-223, 41.4, 97.6, '#ff58c4', 0.13], [-249, 75, 1149, '#46e6ff', 0.2], [2760, 4, -620, '#7fd4ff', 0.13], [-420, 4, -1560, '#b9a6ff', 0.13], [-760, 4, 2760, '#ff7ad0', 0.13], [900, 4, 2710, '#9fb4ff', 0.13],
   [-654, 37, -144, '#ffa04a', 0.18], [-240, 74, 965, '#9a6bff', 0.22], [-2620, 4, 1290, '#8ff0ff', 0.13], [420, 4, -1540, '#ff8ad8', 0.13], [180, 4, 2840, '#a4b8ff', 0.13], [-2600, 4, -440, '#c79bff', 0.13], [2740, 4, 720, '#ffb48a', 0.13],
 ];
+
+/** which of them stand in a district that waits for its light */
+const NEAR = SEARCH.map(([x, , z]) => inDistrict(x, z));
 
 /** Metres around the airship, on the ground, within which it takes somebody up. */
 const BELOW = 110, RAY = new Color('#7fe8ff');
@@ -58,7 +63,7 @@ export class Sky implements Layer {
     uStill.value = useSettings.getState().graphics.reducedMotion ? 1 : 0;
     for (let i = 0; i < search.mesh.count; i++) {
       const t = f.time * (0.07 + i * 0.006) + i * 2.1, lean = 0.5 + 0.3 * Math.sin(t * 1.3), turn = i * 1.7 + Math.sin(t) * 1.3, [x, y, z, , power] = SEARCH[i];
-      search.aim(i, [x, y, z], dir.set(Math.sin(turn) * lean, 1, Math.cos(turn) * lean).normalize(), colors[i], power * (1 - calm.value));
+      search.aim(i, [x, y, z], dir.set(Math.sin(turn) * lean, 1, Math.cos(turn) * lean).normalize(), colors[i], power * (1 - calm.value) * (NEAR[i] ? life.power(x, z) ** 2 : 1));
     }
     search.commit(); this.dome.update(f.time); this.traffic.update(f); this.ship.update(f, this.taken); this.rain.update(f, this.ship.hang.matrix); this.ray();
   }

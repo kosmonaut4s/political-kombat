@@ -1,6 +1,6 @@
 import { tr } from '@/i18n';
 import { Rng } from '@/utils/random';
-import { CHANCELLERY, CITY_START, GATE, REICHSTAG, SIGNAL_TOWER } from '../city/places';
+import { CHANCELLERY, CITY_START, FORM, GATE, REICHSTAG, SIGNAL_TOWER } from '../city/places';
 import { STALLS } from '../city/stalls';
 import type { Chunk, Solid } from '../core/chunk';
 import { type BlowClip, BLOWS } from './blows';
@@ -64,7 +64,7 @@ const RUN = 3.6, STUMBLE = 0.45, START = 0.3;
 /** Directions they think about, away from the one they want, and how far ahead they look in each. */
 const FAN = [0, 0.3, -0.3, 0.65, -0.65, 1.05, -1.05, 1.5, -1.5], AHEAD = [0.5, 1.1, 1.9, 3];
 /** What people take pictures of, and from how far away: middle, the way its front looks to. */
-const VIEWS = [{ ...GATE, near: 16, far: 62 }, { ...REICHSTAG, near: 62, far: 140 }, { ...CHANCELLERY, near: 30, far: 100 }, { ...SIGNAL_TOWER, near: 7, far: 24 }];
+const VIEWS = [{ ...GATE, near: 16, far: 62 }, { ...REICHSTAG, near: 62, far: 140 }, { ...CHANCELLERY, near: 30, far: 100 }, { ...SIGNAL_TOWER, near: 7, far: 24 }, { ...FORM, near: 9, far: 30 }];
 const ALONE: readonly Clip[] = ['look', 'text', 'phone', 'wait', 'idle', 'text'], PARTY: readonly Clip[] = ['dance', 'dance', 'dance', 'laugh', 'clap', 'drink'];
 /** Metres from the middle of a group of so many. */
 const WIDTH = [0, 0, 0.55, 0.68, 0.8];

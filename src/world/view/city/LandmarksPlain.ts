@@ -56,6 +56,9 @@ export function chancellery(fine: boolean): BufferGeometry {
   return s.done();
 }
 
+/** The monument to the unknown form as long as its model is not there: a slab of stone on a step. */
+export function formSlab(): BufferGeometry { const s = new Shape(); s.as('pale', 0, 2, 2.4).box(-6.5, -1, -2.9, 6.5, 0.28, 2.9); s.as('green', 0.3, 15, 1.5).box(-4.6, 0.28, -0.3, 4.6, 14.3, 0.1); return s.done(); }
+
 /** The old traffic light tower: a green shaft with five corners, a cabin for the policeman, a clock and three lights across on each side. */
 export function signalTower(): BufferGeometry {
   const s = new Shape(), at = (k: number, r: number, y: number): [number, number, number] => [Math.sin((k * Math.PI * 2) / 5) * r, y, Math.cos((k * Math.PI * 2) / 5) * r];

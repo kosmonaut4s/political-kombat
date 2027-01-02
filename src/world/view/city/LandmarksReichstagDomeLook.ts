@@ -4,6 +4,7 @@ import { DOME } from '../../city/dome';
 import { REICHSTAG } from '../../city/places';
 import { DOME_LOOK } from './LandmarksReichstagDome';
 import { LOOK } from './LandmarksShape';
+import { LIFE_GLSL, uLife } from './LifeField';
 import { AROUND_GLSL, type Shared } from './shared';
 import { SKY_GLSL } from './SkyDome';
 
@@ -13,6 +14,10 @@ const PLAN = /* glsl */`
 const float TAU = 6.2831853, Y = ${f(Y)}, UP = ${f(UP)};
 float domeAt( float y ) { return ${f(r)} * sqrt( max( 0.0, 1.0 - pow( max( 0.0, ( y - Y ) * ${f(open / high)} ), ${f(bend)} ) ) ); }
 float rampOut( float y ) { return min( domeAt( y ) - 1.2, domeAt( y + 2.1 ) - 0.55 ); }`;
+
+/** What is left of all that light where nobody has brought it back. Everything stands on one house. */
+const AWAKE = /* glsl */`${LIFE_GLSL}
+float awakeAt( float y ) { return mix( 0.035, 1.0, flooded( vec2( ${f(REICHSTAG.x)}, ${f(REICHSTAG.z)} ), y ) ); }`;
 
 /** The light in there at night: the chamber shines up through the glass floor, the mirrors of the cone throw it outwards, and small lamps stand along the ramps. */
 const INSIDE = /* glsl */`
@@ -32,7 +37,7 @@ vec3 night( vec3 k ) { vec3 c = skyAt( k ); float w = atan( k.z, k.x ), edge = e
 /** Steel, ramps, floor and mirrors. What is seen in a mirror is worked out from the plan: the floor, the two ramps, the ribs, and the night behind them. */
 export function domeLook(d: Disposer, s: Shared): ShaderMaterial {
   return d.add(new ShaderMaterial({
-    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime }, fog: true, side: DoubleSide,
+    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, uLife }, fog: true, side: DoubleSide,
     vertexShader: /* glsl */`attribute vec4 aLook; flat varying int vKind; flat varying vec3 vLit; varying vec3 vN, vAt, vEye; varying vec2 vM; uniform float uTime;
       #include <fog_pars_vertex>
       void main() {
@@ -44,7 +49,7 @@ export function domeLook(d: Disposer, s: Shared): ShaderMaterial {
       }`,
     fragmentShader: /* glsl */`flat varying int vKind; flat varying vec3 vLit; varying vec3 vN, vAt, vEye; varying vec2 vM; uniform float uTime;
       #include <fog_pars_fragment>
-      ${NIGHT} ${PLAN} ${INSIDE}
+      ${NIGHT} ${PLAN} ${INSIDE} ${AWAKE}
       float dice( vec2 p ) { return fract( sin( dot( p, vec2( 12.99, 78.23 ) ) ) * 437.5 ); }
       vec3 paved( vec2 p, float soft ) { vec2 q = p / 0.9, g = 0.5 - abs( fract( q ) - 0.5 ); return vec3( 0.62, 0.56, 0.47 ) * ( 0.9 + 0.16 * dice( floor( q ) ) ) * ( 1.0 - 0.4 * ( 1.0 - smoothstep( 0.012, 0.02 + soft, min( g.x, g.y ) ) ) / ( 1.0 + soft * 12.0 ) ); }
       /** the glass over the chamber: beams that run to the middle, and the bright hall below */
@@ -73,7 +78,7 @@ export function domeLook(d: Disposer, s: Shared): ShaderMaterial {
           if ( r > ${f(ring)} && vAt.y < Y + 0.3 ) { float h = Y + 3.9 - vAt.y; light *= r > ${f(r)} ? 1.0 : 0.72 + 0.28 * smoothstep( ${f(r - 0.8)}, ${f(r - 3.4)}, r ); if ( r > ${f(r - 0.2)} ) light += vec3( 1.0, 0.88, 0.7 ) * 0.5 * exp( ( ${f(r)} - r ) * 0.55 ); }
           c = base * light + ( night( world( reflect( - v, n ) ) ) + inside( vAt, reflect( - v, n ) ) * 0.5 ) * ( gloss + 0.6 * rim ) + base * hazeAt( world( n ) ) * ( ${is('steel')} ? 0.08 : 0.2 );
         }
-        gl_FragColor = vec4( c, 1.0 );
+        gl_FragColor = vec4( c * awakeAt( vAt.y ), 1.0 );
         #include <fog_fragment>
       }`,
   }));
@@ -82,7 +87,7 @@ export function domeLook(d: Disposer, s: Shared): ShaderMaterial {
 /** The visitors: they walk up one ramp and down the other, or stand at a rail and look. */
 export function guestLook(d: Disposer, s: Shared): ShaderMaterial {
   return d.add(new ShaderMaterial({
-    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime }, fog: true,
+    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, uLife }, fog: true,
     vertexShader: /* glsl */`attribute vec4 aWay, aAt; varying vec3 vN, vAt, vC; uniform float uTime;
       #include <fog_pars_vertex>
       ${PLAN}
@@ -104,9 +109,9 @@ export function guestLook(d: Disposer, s: Shared): ShaderMaterial {
       }`,
     fragmentShader: /* glsl */`varying vec3 vN, vAt, vC;
       #include <fog_pars_fragment>
-      ${PLAN} ${INSIDE}
+      ${PLAN} ${INSIDE} ${AWAKE}
       void main() { vec3 n = normalize( vN ); float far = max( 0.1, length( vAt.xz ) ); // on the roof the light comes from the dome and from the floor
-        gl_FragColor = vec4( vC * ( inside( vAt, n ) * 1.2 + 0.06 + smoothstep( ${f(r - 0.5)}, ${f(r + 1)}, far ) * vec3( 1.0, 0.86, 0.68 ) * ( 0.22 + 0.75 * max( 0.0, dot( n.xz, - vAt.xz / far ) ) * exp( ( ${f(r)} - far ) * 0.03 ) ) ), 1.0 );
+        gl_FragColor = vec4( vC * awakeAt( vAt.y ) * ( inside( vAt, n ) * 1.2 + 0.06 + smoothstep( ${f(r - 0.5)}, ${f(r + 1)}, far ) * vec3( 1.0, 0.86, 0.68 ) * ( 0.22 + 0.75 * max( 0.0, dot( n.xz, - vAt.xz / far ) ) * exp( ( ${f(r)} - far ) * 0.03 ) ) ), 1.0 );
         #include <fog_fragment>
       }`,
   }));
@@ -116,14 +121,14 @@ export function guestLook(d: Disposer, s: Shared): ShaderMaterial {
 export function paneLook(d: Disposer, s: Shared): ShaderMaterial {
   const city = s.q.detail;
   return d.add(new ShaderMaterial({
-    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, ...(city && s.around) }, fog: true, transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    uniforms: { ...UniformsUtils.clone(UniformsLib.fog), uTime: s.uniforms.uTime, uLife, ...(city && s.around) }, fog: true, transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     vertexShader: /* glsl */`attribute vec4 aLook; flat varying int vKind; flat varying vec3 vPane; flat varying float vOwn; varying vec3 vN, vAt, vTo, vSpot; varying vec2 vM; varying float vFar;
       void main() { vKind = int( aLook.x + 0.5 ); vPane = aLook.yzw; vM = uv; vAt = position; vOwn = fract( sin( dot( normal, vec3( 12.99, 78.23, 37.7 ) ) ) * 437.5 ); vec4 at = modelMatrix * vec4( position, 1.0 ), p = viewMatrix * at; vSpot = at.xyz; vN = mat3( modelMatrix ) * normal; vTo = cameraPosition - at.xyz; vFar = - p.z; gl_Position = projectionMatrix * p; }`,
     fragmentShader: /* glsl */`flat varying int vKind; flat varying vec3 vPane; flat varying float vOwn; varying vec3 vN, vAt, vTo, vSpot; varying vec2 vM; varying float vFar; uniform float uTime, fogDensity;
-      ${SKY_GLSL} ${PLAN} ${city ? AROUND_GLSL : ''}
+      ${SKY_GLSL} ${PLAN} ${AWAKE} ${city ? AROUND_GLSL : ''}
       void main() {
         vec3 v = normalize( vTo ), n = normalize( vN ); if ( dot( n, v ) < 0.0 ) n = - n;
-        float px = max( length( dFdx( vM ) ), length( dFdy( vM ) ) ), low = exp( ( Y - vAt.y ) * 0.13 ); vec3 c; float a;
+        float px = max( length( dFdx( vM ) ), length( dFdy( vM ) ) ), low = exp( ( Y - vAt.y ) * 0.13 ), awake = awakeAt( vAt.y ); vec3 c; float a;
         if ( vKind == ${LOOK.relief} ) { float f = pow( max( 0.0, 1.0 - abs( dot( n, v ) ) ), 4.0 ); c = vec3( 0.7, 0.86, 0.88 ) * ( 0.018 + 0.22 * f ); a = 0.05 + 0.3 * f; }
         else {
           // no pane is quite flat: what one sees in it bends a little
@@ -132,10 +137,10 @@ export function paneLook(d: Disposer, s: Shared): ShaderMaterial {
           ${city ? 'vec4 town = cityIn( vSpot, k, 0.8 ); sky = mix( sky, town.rgb * 1.8, town.a );' : 'sky += vec3( 0.5, 0.55, 0.7 ) * pow( max( 0.0, dot( k, normalize( vec3( -0.78, 0.36, 0.42 ) ) ) ), 400.0 );'}
           // rain and dust on the panes catch the light of the chamber
           vec3 dust = vec3( 1.0, 0.93, 0.82 ) * ( 0.014 + 0.05 * low ) * ( 0.75 + 0.5 * vOwn ) * ( 1.0 + 3.6 * smoothstep( 40.0, 260.0, vFar ) ); // from afar the whole dome glows
-          c = sky * f + dust; a = f * 0.85 + 0.045;
+          c = sky * f + dust * awake; a = f * 0.85 + 0.045;
           // the polished edge at the foot of each scale glows green-white, and there is a dark joint to the next one
           float half_ = mix( vPane.x, vPane.y, vM.y / vPane.z ), side = half_ - abs( vM.x ), foot = min( vM.y, 1e3 ), soft = px * 1.2, thin = min( 1.0, 0.03 / ( px + 1e-4 ) );
-          float edge = ( 1.0 - smoothstep( 0.025, 0.025 + soft, foot ) ) * thin, joint = ( 1.0 - smoothstep( 0.02, 0.02 + soft, side ) ) * thin; c += vec3( 0.62, 0.95, 0.86 ) * edge * ( 0.1 + 0.5 * low ); a = max( a, max( edge * 0.5, joint * 0.8 ) ); c *= 1.0 - 0.8 * joint;
+          float edge = ( 1.0 - smoothstep( 0.025, 0.025 + soft, foot ) ) * thin, joint = ( 1.0 - smoothstep( 0.02, 0.02 + soft, side ) ) * thin; c += vec3( 0.62, 0.95, 0.86 ) * edge * ( 0.1 + 0.5 * low ) * awake; a = max( a, max( edge * 0.5, joint * 0.8 ) ); c *= 1.0 - 0.8 * joint;
         }
         float fog = exp( - fogDensity * fogDensity * vFar * vFar ); gl_FragColor = vec4( c * fog, a );
       }`,

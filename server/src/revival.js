@@ -26,6 +26,10 @@ export const DISTRICTS = {
     sparlaterne: ['strom', -162.5, 857.9], aggregat: ['strom', -214.6, 898.6], ausverkauf: ['haus', 26, 1010], zeltdach: ['haus', -392, 998], rasen: ['natur', -95, 1005], schraege: ['natur', -211, 1218],
     imbiss: ['leute', -190.3, 1000.9], wahlsaeule: ['leute', -55.1, 1114], ampelturm: ['bahn', -142.5, 1027], rolltreppe: ['bahn', -195.5, 1016.5], geldbrunnen: ['platz', -43, 1087], sparpaket: ['platz', -32, 1020.5], brummbaer: ['klang', -190, 1082], durchsage: ['klang', -188.5, 1027],
   } },
+  regierung: { x: -425, z: -12, r: 280, spots: {
+    notleuchte: ['strom', -262, 10], machtwort: ['strom', -572, -118], glaskuppel: ['haus', -272, 40], buero: ['haus', -300, -79], grasnarbe: ['natur', -470, 20], zwangbaum: ['natur', -500, -165], feld7: ['platz', -418, 32],
+    kaffee: ['leute', -257, 101], schlange: ['leute', -300, 92], kanzlerbahn: ['bahn', -371.5, -43.5], schranke: ['bahn', -557, -88], teppich: ['platz', -548, -152], mikrofon: ['klang', -362, 28], glocke: ['klang', -275, 113],
+  } },
 };
 const TOP = 5;
 

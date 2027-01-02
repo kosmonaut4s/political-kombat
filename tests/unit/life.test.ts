@@ -10,8 +10,8 @@ import { AWAKENING, AWAKENING_SPOT, awakening } from '@/world/cinema/awakening';
 import { ARENAS } from '@/world/city/arenas';
 import { readCity } from '@/world/city/City';
 import { SURF } from '@/world/city/format';
-import { ALIVE, CAT_NAMES, CATS, DISTRICTS, inDistrict, type Light, lightKey, lightPrize, litReach, meanOf, ownLife, parseLife, PREVIEW, SENT, SIGNAL_TOWER, SITE, roundOf, SITES, STAGES, stageOf, tally, within } from '@/world/city/life';
-import { BOARDS, placesIn, STILL } from '@/world/city/places';
+import { ALIVE, CAT_NAMES, CATS, DISTRICTS, FORM, inDistrict, type Light, lightKey, lightPrize, litReach, meanOf, ownLife, parseLife, PREVIEW, SENT, SIGNAL_TOWER, SITE, roundOf, SITES, STAGES, stageOf, tally, TILES, middleOf, within } from '@/world/city/life';
+import { BOARDS, placesIn, STILL, WAR_MEMORIAL, WAR_PLAN } from '@/world/city/places';
 import { STALLS } from '@/world/city/stalls';
 import { CHUNK, type Chunk, chunkOf, keyOf } from '@/world/core/chunk';
 import { Ground } from '@/world/core/Ground';
@@ -99,7 +99,15 @@ describe('what stands in the districts', () => {
     const { x, z } = SIGNAL_TOWER, y = ground.height(x - 6, z)! + 1; expect(ground.sweep(x - 6, y, z, 1, 0, 0, 12, 0.3)).toBeLessThan(6); expect(ground.sweep(x - 6, y, z + 5, 1, 0, 0, 12, 0.3)).toBe(12);
     expect([0, 4.9, 5, 6.9, 7, 12.9, 13, 18].map(signal)).toEqual([0, 0, 1, 1, 2, 2, 0, 1]);
   });
+  it('has a monument to the unknown form that nobody walks through, with a field for each place', () => {
+    const d = DISTRICTS.find((e) => e.heart === FORM)!, y = ground.height(FORM.x + 8, FORM.z)! + 1; expect(d.spots).toHaveLength(14); expect(d.spots[6].id).toBe('feld7');
+    expect(ground.sweep(FORM.x + 8, y, FORM.z, -1, 0, 0, 16, 0.3)).toBeLessThan(8); expect(ground.sweep(FORM.x + 8, y, FORM.z - 10, -1, 0, 0, 16, 0.3)).toBe(16); // a mound lies on its other side
+  });
+  it('can be walked awake: nine tenths of each district lie close enough to where somebody can stand', () => {
+    for (const d of DISTRICTS) { const near = TILES[d.id].filter((k) => { const [x, z] = middleOf(k); return [0, 1, 2, 3, 4, 5, 6, 7, 8].some((i) => ground.height(x + (i ? Math.sin(i) * 20 : 0), z + (i ? Math.cos(i) * 20 : 0)) !== null); }); expect(near.length / TILES[d.id].length, d.id).toBeGreaterThan(0.95); }
+  });
   it('leaves the calm places alone', () => {
+    for (let a = 0; a < 6.28; a += 0.2) expect(inDistrict(WAR_MEMORIAL.x + Math.sin(a) * WAR_PLAN.quiet, WAR_MEMORIAL.z + Math.cos(a) * WAR_PLAN.quiet)).toBe(false);
     // the memorial in the north of Potsdamer Platz and the church in its west
     for (const [x, z] of [[-65, 565], [-65, 645], [-200, 645], [70, 645], [-780, 1180]]) expect(inDistrict(x, z)).toBe(false);
     for (const d of DISTRICTS) for (const s of STILL) expect(within(d, s.x, s.z)).toBe(0);
